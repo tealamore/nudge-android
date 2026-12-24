@@ -29,6 +29,7 @@ import org.robolectric.annotation.Config
 import java.io.File
 import java.time.Duration
 import java.time.Instant
+import java.util.concurrent.TimeUnit
 import kotlin.concurrent.thread
 
 /** The app updating itself, against a fake assistant over real HTTP, up to handing Android the build. */
@@ -97,7 +98,7 @@ class UpdaterTest {
         nudge.stopPlaying()
         assertFalse(run())
         assertEquals(1, sessions.size)
-        val paths = generateSequence { fake.server.takeRequest(10, java.util.concurrent.TimeUnit.MILLISECONDS) }.map { it.path!! }
+        val paths = generateSequence { fake.server.takeRequest(10, TimeUnit.MILLISECONDS) }.map { it.path!! }
         assertEquals(1, paths.count { it.endsWith("/file") })
     }
 
@@ -112,10 +113,21 @@ class UpdaterTest {
     fun `another app, or another version than it says, is never installed`() {
         offer(42, name = "com.example.other")
         run()
+        assertTrue(nudge.updater.refused)
         offer(43, inside = 40)
         run()
         assertEquals(0, sessions.size)
         assertTrue(nudge.updater.refused)
+    }
+
+    @Test
+    fun `a build that changed on the way is refused, and not fetched again the same day`() {
+        fake.build = fake.build!!.copy(first = "something else".toByteArray())
+        repeat(2) { assertFalse(run()) }
+        assertTrue(nudge.updater.refused)
+        assertEquals(0, sessions.size)
+        val paths = generateSequence { fake.server.takeRequest(10, TimeUnit.MILLISECONDS) }.map { it.path!! }
+        assertEquals(1, paths.count { it.endsWith("/file") })
     }
 
     @Test

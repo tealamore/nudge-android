@@ -5,7 +5,6 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageInstaller
-import android.content.pm.PackageManager
 import androidx.work.BackoffPolicy
 import androidx.work.Constraints
 import androidx.work.ExistingPeriodicWorkPolicy
@@ -88,16 +87,17 @@ class Updater(
             if (!build.exists()) {
                 clean()
                 folder.mkdirs()
-                client.download(offer, build)
+                try {
+                    client.download(offer, build)
+                } catch (e: WrongBuild) {
+                    saved.update { it.copy(tried = offer.version, triedAt = now(), refused = true) }
+                    return false
+                }
             }
-            if (!isThisApp(build, offer.version)) throw WrongBuild()
-            if (busy()) return true
-            saved.update { it.copy(tried = offer.version, triedAt = now(), refused = false) }
-            install(build)
-            false
-        } catch (e: WrongBuild) {
-            clean()
-            refuse()
+            val fits = isThisApp(build, offer.version)
+            if (fits && busy()) return true
+            saved.update { it.copy(tried = offer.version, triedAt = now(), refused = !fits) }
+            if (fits) install(build) else clean()
             false
         } catch (e: Unreachable) {
             false
@@ -122,8 +122,10 @@ class Updater(
     /** A test copy has another key than the real builds, so none of them could install over it. */
     private fun isOn() = have() != TEST_COPY && client() != null
 
+    // The newer form of this call only differs in the type of its flags, and there are none.
+    @Suppress("DEPRECATION")
     private fun isThisApp(build: File, version: Int): Boolean {
-        val found = context.packageManager.getPackageArchiveInfo(build.path, PackageManager.PackageInfoFlags.of(0))
+        val found = context.packageManager.getPackageArchiveInfo(build.path, 0)
         return found != null && found.packageName == context.packageName && found.longVersionCode == version.toLong()
     }
 
