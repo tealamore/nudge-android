@@ -285,7 +285,7 @@ class Nudge(
         val planned = assistant.state.value
         alarms.set(
             // While it's checking whether to ring, the alarm for that has gone off already.
-            ringAt = listOfNotNull(own.session?.ringAt, planned.nextRing.takeIf { checking?.isActive != true })
+            ringAt = listOfNotNull(own.session?.ringAt, planned.nextRing?.takeIf { checking?.isActive != true || it > now() })
                 .minOrNull(),
             tickAt = listOfNotNull(rules.nextTickAt(own), GamePlan().nextTickAt(planned)).minOrNull()
         )
