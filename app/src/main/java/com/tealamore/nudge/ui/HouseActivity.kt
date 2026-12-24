@@ -16,6 +16,7 @@ import com.tealamore.nudge.NudgeApp
 import com.tealamore.nudge.R
 import com.tealamore.nudge.assistant.AssistantClient
 import com.tealamore.nudge.contract.HouseStatus
+import com.tealamore.nudge.contract.PartVersion
 import com.tealamore.nudge.contract.Question
 import com.tealamore.nudge.contract.QuietHours
 import com.tealamore.nudge.contract.RestRequest
@@ -26,8 +27,6 @@ import com.tealamore.nudge.phone.Nudge
 import com.tealamore.nudge.phone.Outcome
 import com.tealamore.nudge.phone.Updater
 import kotlinx.coroutines.launch
-import kotlinx.serialization.json.JsonPrimitive
-import kotlinx.serialization.json.contentOrNull
 import java.time.Instant
 import java.time.LocalTime
 import java.time.format.DateTimeParseException
@@ -139,10 +138,16 @@ class HouseActivity : AppCompatActivity() {
         binding.versions.text = listOfNotNull(
             if (build == Updater.TEST_COPY) getString(R.string.this_app_test) else getString(R.string.this_app, build),
             getString(R.string.update_refused).takeIf { nudge.updater.refused },
-            *parts.map { (part, name) ->
-                (status?.versions?.get(part) as? JsonPrimitive)?.contentOrNull?.let { getString(R.string.part_version, getString(name), it) }
+            *parts.flatMap { (part, name) ->
+                status?.versions.orEmpty().filter { it.part == part }.map { showVersion(getString(name), it) }
             }.toTypedArray()
         ).joinToString("\n")
+    }
+
+    private fun showVersion(name: String, has: PartVersion): String = when {
+        has.version == 0 -> getString(R.string.part_by_hand, name)
+        has.part == "watcher" && has.device != null -> getString(R.string.part_version_on, name, has.device, has.version)
+        else -> getString(R.string.part_version, name, has.version)
     }
 
     private fun showMessages(questions: List<Question>) {

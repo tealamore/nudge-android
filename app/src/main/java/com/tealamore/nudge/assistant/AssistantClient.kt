@@ -43,7 +43,10 @@ import java.nio.file.StandardCopyOption
 import java.time.Duration
 
 /** The assistant didn't answer as itself: no network, it's off, or something else is there. Try later. */
-class Unreachable(message: String, cause: Throwable? = null) : Exception(message, cause)
+open class Unreachable(message: String, cause: Throwable? = null) : Exception(message, cause)
+
+/** Something answered, but not in a way this version understands. */
+class Unreadable(message: String, cause: Throwable? = null) : Unreachable(message, cause)
 
 /** The key is wrong (401) or isn't the app's (403). Trying again won't help until it's changed. */
 class KeyRefused : Exception("The assistant refused the key")
@@ -179,7 +182,7 @@ class AssistantClient(http: OkHttpClient, private val address: HttpUrl, private 
             try {
                 ContractJson.decodeFromString(reply, read(response))
             } catch (e: IllegalArgumentException) {
-                throw Unreachable("That isn't what the assistant answers", e)
+                throw Unreadable("That isn't what the assistant answers", e)
             }
         }
 

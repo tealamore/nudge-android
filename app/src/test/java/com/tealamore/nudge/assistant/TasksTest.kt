@@ -11,6 +11,7 @@ import com.tealamore.nudge.contract.Task
 import com.tealamore.nudge.data.JsonFile
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
@@ -219,6 +220,35 @@ class TasksTest {
         assertTrue(fake.completed.isEmpty())
         assertTrue(state.unsent.isEmpty())
         assertNull(state.undo)
+    }
+
+    @Test
+    fun `a part of a reply that can't be read is left out, and the rest still counts`() {
+        val good = """{"id": "q1", "kind": "nudge", "text": "Study?", "options": [{"id": "doing"}, {"id": "snooze", "label": "Snooze"}]}"""
+        fake.odd = "/v1/questions?status=open" to """{"questions": [{"id": 7, "kind": ["new"]}, $good]}"""
+        assistant.sync()
+        assertEquals(Link.OK, state.link)
+        assertEquals(listOf("snooze"), state.questions.single { it.id == "q1" }.options.map { it.id })
+        fake.odd = "/v1/current" to """{"session": {"id": "s", "ring_at": "soon"}, "question": 3}"""
+        assistant.sync()
+        assertEquals(Link.OK, state.link)
+        assertNull(state.session)
+    }
+
+    @Test
+    fun `a whole reply that can't be read doesn't hold up the others`() {
+        val tasks = state.list
+        for (path in listOf("/v1/questions?status=open", "/v1/tasks", "/v1/activity")) {
+            fake.odd = path to """{"tasks": 5, "day": []}"""
+            device = Device("token $path", "1.0")
+            assertFalse(path, assistant.sync())
+            assertEquals(path, Link.OK, state.link)
+            assertEquals("$path: the push address still goes over", "token $path", fake.devices.last().pushToken)
+        }
+        assertEquals(tasks, state.list)
+        fake.odd = "/v1/current" to "<html>Sign in to this network</html>"
+        assertTrue(assistant.sync())
+        assertEquals(Link.UNREACHABLE, state.link)
     }
 
     @Test

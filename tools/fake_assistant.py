@@ -28,7 +28,7 @@ def now(plus=0):
 def task(gid, name, minutes, first_due="2026-12-23", pick=None):
     return {
         "gid": gid, "name": name, "minutes": minutes, "minutes_done": 0, "due_on": "2026-12-23",
-        "first_due_on": first_due, "self_running": name == "Laundry", "subtasks": [],
+        "first_due_on": first_due, "url": f"https://app.asana.com/0/0/{gid}", "self_running": name == "Laundry", "subtasks": [],
         "pick": pick or {"label": name, "minutes": minutes, "subtask": None, "block_minutes": None},
     }
 
@@ -96,7 +96,7 @@ class FakeAssistant:
             return 200, {"session": None, "question": self.due()}
         if method == "GET" and len(parts) == 3 and parts[1] == "questions":
             found = self.questions.get(parts[2])
-            return (200, found) if found else error(404, "unknown_question")
+            return (200, found) if found else error(404, "not_found")
         if method == "POST" and len(parts) == 4 and parts[1] == "questions" and parts[3] == "answer":
             return self.answer(parts[2], body)
         if (method, path) == ("GET", "/v1/questions?status=open"):
@@ -117,8 +117,9 @@ class FakeAssistant:
         if (method, path) == ("GET", "/v1/status"):
             return 200, {"rest_until": None, "quiet_hours": {"start": "22:30", "end": "08:30"}, "quiet_now": False,
                          "nudges_today": 0, "nudge_cap": 6, "nudge_engine": "rules",
-                         "asana": {"on": False, "last_sync": None, "failures": 0}, "weather_updated_at": None,
-                         "updates": "on", "versions": {"assistant": 1}}
+                         "asana": {"on": True, "last_sync": now(), "failures": 0}, "weather_updated_at": None,
+                         "updates": "on", "versions": [
+                             {"part": "assistant", "device": None, "version": 1, "seen_at": None}]}
         if method == "GET" and path.startswith("/v1/updates/app?have="):
             if not self.build or self.build[0] <= int(path.split("=")[1]):
                 return 200, {"version": None}
@@ -137,18 +138,18 @@ class FakeAssistant:
             return 200, {"status": "completed", "undo_until": until}
         if method == "DELETE" and len(parts) == 3 and parts[1] == "completions":
             if parts[2] not in self.completions:
-                return error(404, "unknown_completion")
+                return error(404, "not_found")
             if self.completions[parts[2]][1] < now():
                 return error(409, "too_late")
             del self.completions[parts[2]]
             print("undone:", parts[2], flush=True)
-            return 200, {}
+            return 200, {"status": "undone"}
         return error(404, "no_such_path")
 
     def answer(self, question_id, body):
         asked = self.questions.get(question_id)
         if asked is None:
-            return error(404, "unknown_question")
+            return error(404, "not_found")
         if body["answer_id"] not in self.replies:
             status = "ignored"
             if asked["status"] == "open":
