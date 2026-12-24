@@ -42,6 +42,7 @@ class FakeAssistant : AutoCloseable {
     val answers = mutableListOf<Pair<String, Answer>>()
 
     var tasks = listOf<Task>()
+    var day = "2026-12-23"
     val devices = mutableListOf<Device>()
 
     /** What Asana would have been told, by completion id. An undo in time takes it out again. */
@@ -178,7 +179,7 @@ class FakeAssistant : AutoCloseable {
             path.size == 3 && path[1] == "timers" && hasReminders ->
                 if (timers.remove(path[2]) == null) error(409, "too_late") else MockResponse().setResponseCode(204)
             request.path == "/v1/tasks" ->
-                json(ContractJson.encodeToString(TaskList.serializer(), TaskList("2026-12-23", tasks)))
+                json(ContractJson.encodeToString(TaskList.serializer(), TaskList(day, tasks)))
             request.path == "/v1/device" && request.method == "PUT" -> {
                 devices += ContractJson.decodeFromString(Device.serializer(), request.body.readUtf8())
                 MockResponse().setResponseCode(204)

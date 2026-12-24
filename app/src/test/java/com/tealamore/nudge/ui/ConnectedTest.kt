@@ -6,6 +6,8 @@ import android.app.Notification
 import android.app.NotificationManager
 import android.content.Intent
 import android.util.Log
+import android.os.SystemClock
+import android.view.MotionEvent
 import android.view.View
 import android.view.WindowManager
 import android.widget.TextView
@@ -49,7 +51,9 @@ import org.robolectric.annotation.Config
 import org.robolectric.shadows.ShadowAlarmManager
 import org.robolectric.shadows.ShadowLog
 import org.robolectric.shadows.ShadowLooper
+import org.robolectric.shadows.ShadowSystemClock
 import org.robolectric.shadows.ShadowToast
+import java.time.Duration
 import java.time.Instant
 import java.util.concurrent.Executors
 import kotlin.concurrent.thread
@@ -363,6 +367,103 @@ class ConnectedTest {
         }
     }
 
+    // ---- Taps while the list changes ----
+
+    /** A finger comes down now, and the button under it gets the tap. */
+    private fun ActivityScenario<MainActivity>.touch(button: String) = onActivity { a ->
+        val now = SystemClock.uptimeMillis()
+        a.dispatchTouchEvent(MotionEvent.obtain(now, now, MotionEvent.ACTION_DOWN, 0f, 0f, 0))
+        a.dispatchTouchEvent(MotionEvent.obtain(now, now, MotionEvent.ACTION_CANCEL, 0f, 0f, 0))
+        a.window.decorView.all().first { it.contentDescription == button || (it is TextView && it.text.toString() == button) }.performClick()
+        ShadowLooper.idleMainLooper()
+    }
+
+    @Test
+    fun `a sync that brings nothing new leaves the rows alone`() {
+        fake.tasks = listOf(gym, study)
+        fake.ask("q1")
+        connect()
+        nudge.addChore("Dishes", 10)
+        ActivityScenario.launch(MainActivity::class.java).use { screen ->
+            val names = listOf("Complete study", "Answer: Question q1", "Remove Dishes")
+            fun rows(): List<View?> {
+                var found = emptyList<View?>()
+                screen.onActivity { a -> found = names.map { name -> a.window.decorView.all().firstOrNull { it.contentDescription == name } } }
+                return found
+            }
+            eventually { null !in rows() }
+            val before = rows()
+            val reachedAt = nudge.assistant.state.value.reachedAt
+            nudge.sync()
+            eventually { nudge.assistant.state.value.reachedAt != reachedAt }
+            ShadowLooper.idleMainLooper()
+            assertTrue(before.zip(rows()).all { (old, new) -> old === new })
+        }
+    }
+
+    @Test
+    fun `a tap right after the list moved completes and removes nothing`() {
+        fake.tasks = listOf(gym, study)
+        connect()
+        nudge.addChore("Dishes", 10)
+        ActivityScenario.launch(MainActivity::class.java).use { screen ->
+            eventually { "Question q1" !in screen.reads() && "study, 30 min" in screen.reads() }
+            fake.ask("q1")
+            nudge.sync()
+            eventually { "Question q1" in screen.reads() }
+            screen.touch("Complete study")
+            screen.touch("Remove Dishes")
+            // This one stayed where it was, so it counts at once.
+            screen.touch("Start laundry")
+            eventually { screen.reads().any { "Washing" in it } }
+            assertTrue("study, 30 min" in screen.reads() && "Dishes, 10 min" in screen.reads())
+            ShadowSystemClock.advanceBy(Duration.ofSeconds(1))
+            screen.touch("Remove Dishes")
+            assertFalse("Dishes, 10 min" in screen.reads())
+            ShadowSystemClock.advanceBy(Duration.ofSeconds(1))
+            screen.touch("Complete study")
+            eventually { fake.completed.size == 1 }
+        }
+    }
+
+    @Test
+    fun `tapping Undo twice does nothing to the row that comes into view under it`() {
+        fake.tasks = listOf(gym, study)
+        fake.undoUntil = Instant.now().plusSeconds(30).toString()
+        connect()
+        nudge.addChore("Dishes", 10)
+        ActivityScenario.launch(MainActivity::class.java).use { screen ->
+            eventually { "study, 30 min" in screen.reads() }
+            ShadowSystemClock.advanceBy(Duration.ofSeconds(1))
+            screen.touch("Complete study")
+            eventually { fake.completed.size == 1 && "Undo" in screen.reads() }
+            ShadowSystemClock.advanceBy(Duration.ofSeconds(1))
+            screen.touch("Undo")
+            assertFalse("Undo" in screen.reads())
+            screen.touch("Remove Dishes")
+            screen.touch("Complete Gym")
+            assertTrue("${screen.reads()}", "Dishes, 10 min" in screen.reads() && "Gym, 60 min" in screen.reads())
+            eventually { fake.completed.isEmpty() }
+        }
+    }
+
+    @Test
+    fun `a question slides over the screen only when its place in the list isn't on it`() {
+        connect()
+        ActivityScenario.launch(MainActivity::class.java).use {
+            fake.ask("q1")
+            nudge.sync()
+            eventually { shown() != null }
+            assertEquals(Notifications.IN_VIEW_CHANNEL, shown()?.channelId)
+            val channel = notifications.getNotificationChannel(Notifications.IN_VIEW_CHANNEL)
+            assertEquals("a sound, and no banner", NotificationManager.IMPORTANCE_DEFAULT, channel.importance)
+        }
+        fake.ask("q2")
+        nudge.sync()
+        eventually { shown("q2") != null }
+        assertEquals(Notifications.QUESTION_CHANNEL, shown("q2")?.channelId)
+    }
+
     // ---- A break that the assistant planned for a game ----
 
     private fun playingOnThePc(ringIn: Long) {
@@ -543,16 +644,20 @@ class ConnectedTest {
     }
 
     @Test
-    fun `an overfull day lets you move other tasks than the ones it suggests`() {
+    fun `an overfull day lets you move other tasks that are due today, not only the ones it suggests`() {
         val read = study.copy(pick = Pick("read", 30, "read (30)"))
-        fake.tasks = listOf(gym, study, read)
+        // The assistant only moves what's due today.
+        val late = Task("3", "Vacuum", 20, dueOn = "2026-12-22")
+        fake.tasks = listOf(gym, late, study, read)
         fake.ask("full", "morning", "move", "keep")
-        fake.questions["full"] = fake.questions.getValue("full").copy(tasks = listOf(gym))
+        // Moved to a later day in Asana since it asked, which doesn't make that day today.
+        fake.questions["full"] = fake.questions.getValue("full").copy(tasks = listOf(gym.copy(dueOn = "2026-12-30")))
         connect()
         eventually { nudge.assistant.state.value.list != null && shown("full") != null }
         ActivityScenario.launch<QuestionActivity>(QuestionActivity.intent(app, "full")).use { screen ->
             val seen = screen.reads()
             assertEquals("$seen", listOf("Gym, 60 min", "Or pick others", "Research, 120 min"), seen.drop(1).take(3))
+            assertFalse("$seen", seen.any { "Vacuum" in it })
             screen.tap("Gym, 60 min")
             screen.tap("Research, 120 min")
             screen.tap("move")

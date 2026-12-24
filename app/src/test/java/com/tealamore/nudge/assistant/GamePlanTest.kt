@@ -144,6 +144,34 @@ class GamePlanTest {
     }
 
     @Test
+    fun `with a PC whose clock is far behind it keeps ringing, until the PC says it's over`() {
+        fake.notDue += "ring-1"
+        askTimeUp()
+        at(60)
+        assistant.sync()
+        assertEquals("the PC's clock isn't there yet", "ring-1", ring?.id)
+        assertNull(state.nextRing)
+        fake.notDue.clear()
+        assistant.sync()
+        assertEquals("ring-1", ring?.id)
+        assertEquals(1, state.questions.size)
+        fake.questions.clear()
+        assistant.sync()
+        assertNull("answered on the PC", ring)
+        assertNull(state.nextRing)
+    }
+
+    @Test
+    fun `closing the game ends a ring that the PC's clock isn't at yet`() {
+        fake.notDue += "ring-1"
+        askTimeUp()
+        at(60)
+        fake.session = fake.session!!.copy(state = SessionState.CLOSED)
+        assistant.sync()
+        assertNull(ring)
+    }
+
+    @Test
     fun `an answer to a slow PC's late list doesn't end the phone's ring`() {
         pcOff()
         at(60)

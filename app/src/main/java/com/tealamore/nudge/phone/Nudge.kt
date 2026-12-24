@@ -67,7 +67,11 @@ class Nudge(
     private val http by lazy { AssistantClient.http() }
     private val alarms = Alarms(context)
     private val background = CoroutineScope(SupervisorJob() + Dispatchers.IO)
-    private val notifications = Notifications(context) { settings }
+    private val notifications = Notifications(context, inView = { questionsInView }) { settings }
+
+    /** Set by the main screen, while the place where a new question goes is on it. */
+    @Volatile
+    var questionsInView = false
 
     /** Asking the assistant whether to ring. */
     @Volatile

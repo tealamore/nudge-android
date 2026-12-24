@@ -122,13 +122,6 @@ def connect():
     """Types the stand-in's address and key, unless they're still there from an earlier test."""
     open_app()
     tap("Settings")
-    # A question that just came in slides over the top of the screen, and takes the tap.
-    for _ in range(3):
-        if "SettingsActivity" in on_top():
-            break
-        time.sleep(8)
-        open_app()
-        tap("Settings")
     if "Key (saved, type a new one to replace it)" in texts():
         sh("input keyevent KEYCODE_BACK")
         time.sleep(1)
