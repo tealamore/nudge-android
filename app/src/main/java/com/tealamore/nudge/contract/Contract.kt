@@ -138,8 +138,45 @@ data class Answer(
     val answerId: String,
     val option: String,
     val taskGid: String? = null,
+    /** The picked part of a task, since one task can be listed once for each subtask. */
+    val subtask: String? = null,
     val taskGids: List<String> = emptyList(),
     val changeIds: List<String> = emptyList(),
     val text: String? = null,
     val answeredAt: Time
 )
+
+/** A game or a video, as the assistant sees it. The times are null until there's a plan. */
+@Serializable
+data class Session(
+    val id: String,
+    val kind: String,
+    val state: String,
+    val startedAt: Time? = null,
+    val headsUpAt: Time? = null,
+    val ringAt: Time? = null,
+    val ringQuestionId: String? = null,
+    val chore: SessionChore? = null,
+    val snoozesLeft: Int = 0
+)
+
+/** [gid] is null for a chore you typed. */
+@Serializable
+data class SessionChore(val gid: String? = null, val name: String)
+
+@Serializable
+data class Current(val session: Session? = null, val question: Question? = null)
+
+/** [status] is `accepted`, or `ignored` for an answer to an old question. */
+@Serializable
+data class AnswerReply(
+    val status: String,
+    val session: Session? = null,
+    val question: Question? = null
+)
+
+@Serializable
+data class ErrorReply(val error: ErrorDetail)
+
+@Serializable
+data class ErrorDetail(val code: String, val message: String = "")

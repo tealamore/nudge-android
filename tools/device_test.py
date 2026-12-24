@@ -7,15 +7,21 @@ It installs a fresh copy, taps through the real screens, then locks the phone, p
 sleep, restarts it and takes permissions away. It wipes the app's data and changes the lock screen
 and time zone, so it refuses to run on a real phone.
 """
+import os
 import re
 import subprocess
 import sys
 import time
 import xml.etree.ElementTree as ET
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import fake_assistant  # noqa: E402
+
 APP = "com.tealamore.nudge"
 PIN = "1234"
 SHOTS = "device-screenshots"
+KEY = "device-test-key-4711"
+PORT = 8420
 
 
 def adb(*args, check=True, timeout=120):
@@ -273,6 +279,60 @@ def rings_after_a_restart():
     tap("I've stopped playing")
 
 
+def asks_what_the_assistant_asks():
+    """Over real HTTP: connects, answers, loses the assistant, and catches up when it's back."""
+    fake, stop = fake_assistant.serve(PORT, KEY)
+    try:
+        open_app()
+        tap("Settings")
+        type_into("Address", f"http://10.0.2.2:{PORT}")
+        type_into("Key", KEY)
+        tap("Save")
+        find("Connected to your assistant")
+        find("Nothing crossed off since 6:30. Study for 30 minutes?")
+        picture("7-assistant-question")
+        assert notification_showing("Nothing crossed off since 6:30")
+        tap("Answer")
+        tap("Not this")
+        find("What's blocking you?")
+        assert fake.answers == ["not_this"], fake.answers
+    finally:
+        stop()
+    tap("I'm hungry")
+    open_app()
+    find("Can't reach your assistant right now. 1 answer is saved and goes once it's back.")
+    picture("8-answer-saved")
+    sh(f"am force-stop {APP}")
+
+    # The same assistant, back on the same port with what it knew.
+    server = fake_assistant.ThreadingHTTPServer(("127.0.0.1", PORT), fake_assistant.handler(fake))
+    fake_assistant.threading.Thread(target=server.serve_forever, daemon=True).start()
+    try:
+        open_app()
+        find("Connected to your assistant")
+        assert fake.answers == ["not_this", "hungry"], fake.answers
+    finally:
+        server.shutdown()
+        server.server_close()
+
+
+def keeps_the_key_to_itself():
+    files = sh(f"run-as {APP} sh -c 'cat files/* shared_prefs/* databases/* 2>/dev/null' | strings", check=False)
+    assert "10.0.2.2" in files, "The app's files should have been readable for this check"
+    assert KEY not in files, "The key is in the app's files"
+    assert KEY not in adb("logcat", "-d"), "The key is in the phone's log"
+    open_app()
+    tap("Settings")
+    assert KEY not in " ".join(texts()), "The key is shown in Settings"
+    find("Key (saved, type a new one to replace it)")
+    sh("input keyevent KEYCODE_BACK")
+    backup = sh(f"dumpsys package {APP}")
+    assert "ALLOW_BACKUP" not in backup, "Backups should be off"
+    exported = sh(f"am start -n {APP}/.ui.QuestionActivity", check=False) + \
+        sh(f"am broadcast -n {APP}/.phone.AnswerReceiver", check=False)
+    print("    another app trying to get in:", " | ".join(exported.split("\n"))[:300])
+
+
 def says_so_when_permissions_are_off():
     open_app()
     sh(f"cmd appops set {APP} USE_FULL_SCREEN_INTENT deny")
@@ -295,7 +355,7 @@ def says_so_when_permissions_are_off():
     if "Don’t allow" in texts() or "Don't allow" in texts():
         tap("Don’t allow" if "Don’t allow" in texts() else "Don't allow")
     find("Notifications are off, so breaks can't ring.")
-    picture("7-notifications-off")
+    picture("9-notifications-off")
     assert "FATAL EXCEPTION" not in adb("logcat", "-d", "-b", "crash"), "The app crashed"
 
 
@@ -305,6 +365,8 @@ TESTS = [
     snoozes_from_the_notification_while_in_use,
     keeps_the_alarm_through_a_time_zone_change,
     rings_after_a_restart,
+    asks_what_the_assistant_asks,
+    keeps_the_key_to_itself,
     says_so_when_permissions_are_off,
 ]
 

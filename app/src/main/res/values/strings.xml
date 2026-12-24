@@ -45,6 +45,26 @@
     <string name="example_answer">Example only. You tapped: %1$s</string>
     <string name="question_over">That question is over.</string>
 
+    <string name="sending">One moment…</string>
+    <string name="answer_saved">Saved. Your assistant gets it once the phone can reach it.</string>
+    <string name="link_ok">Connected to your assistant</string>
+    <string name="link_unreachable">Can\'t reach your assistant right now</string>
+    <plurals name="link_unreachable_saved">
+        <item quantity="one">Can\'t reach your assistant right now. %d answer is saved and goes once it\'s back.</item>
+        <item quantity="other">Can\'t reach your assistant right now. %d answers are saved and go once it\'s back.</item>
+    </plurals>
+    <string name="link_key_refused">Your assistant didn\'t accept the key. Check it in Settings.</string>
+
+    <string name="connection">Your assistant</string>
+    <string name="connection_note">Leave the address empty to use the app by itself.</string>
+    <string name="address">Address</string>
+    <string name="key">Key</string>
+    <string name="key_saved">Key (saved, type a new one to replace it)</string>
+    <string name="address_wrong">Type the whole address, like https://my-pc.example.ts.net</string>
+    <string name="address_not_private">Use an address that starts with https, or a Tailscale name ending in ts.net. Anything else would show your key to other people on the network.</string>
+    <string name="key_missing">Type the key for the app</string>
+    <string name="key_wrong">A key has no spaces or special letters</string>
+
     <string name="break_timer">Break timer</string>
     <string name="in_minutes">All in minutes.</string>
     <string name="lock_screen">Lock screen</string>

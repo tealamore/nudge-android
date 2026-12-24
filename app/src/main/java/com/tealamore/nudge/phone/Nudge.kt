@@ -1,34 +1,62 @@
 package com.tealamore.nudge.phone
 
 import android.content.Context
+import android.security.NetworkSecurityPolicy
+import com.tealamore.nudge.assistant.Address
+import com.tealamore.nudge.assistant.Assistant
+import com.tealamore.nudge.assistant.AssistantClient
+import com.tealamore.nudge.assistant.AssistantState
+import com.tealamore.nudge.assistant.KeyVault
+import com.tealamore.nudge.assistant.Sealer
 import com.tealamore.nudge.breaks.BreakRules
 import com.tealamore.nudge.breaks.BreakState
 import com.tealamore.nudge.breaks.Chore
 import com.tealamore.nudge.contract.Answer
+import com.tealamore.nudge.contract.Question
 import com.tealamore.nudge.data.AppSettings
 import com.tealamore.nudge.data.JsonFile
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
 import java.io.File
 import java.time.Instant
 import java.util.UUID
 
 /**
- * Joins the rules to the phone. Every tap and every alarm comes through here: the rules work out
- * the new state, it's saved, and then the alarms and notifications are made to match it.
+ * Joins the two sides that ask questions, the phone's own break timer and the assistant, to the
+ * alarms, the notifications and the screens. Every tap and every alarm comes through here.
  */
-class Nudge(context: Context, private val now: () -> Instant) {
+class Nudge(private val context: Context, sealer: () -> Sealer, private val now: () -> Instant) {
 
     private val savedState = JsonFile(File(context.filesDir, "breaks.json"), BreakState.serializer()) { BreakState() }
     private val savedSettings = JsonFile(File(context.filesDir, "settings.json"), AppSettings.serializer()) { AppSettings() }
+    private val savedAssistant =
+        JsonFile(File(context.filesDir, "assistant.json"), AssistantState.serializer()) { AssistantState() }
+    private val vault by lazy { KeyVault(File(context.filesDir, "assistant.key"), sealer()) }
+    private val http by lazy { AssistantClient.http() }
     private val alarms = Alarms(context)
     private val notifications = Notifications(context)
+    private val background = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     private val _state = MutableStateFlow(savedState.read())
+
+    /** The phone's own break timer. */
     val state: StateFlow<BreakState> = _state.asStateFlow()
 
+    val assistant = Assistant(savedAssistant, ::client) { before, after ->
+        if (before.question?.id != after.question?.id) notifications.showAssistantQuestion(after.question)
+    }
+
     val settings: AppSettings get() = savedSettings.read()
+    val hasKey: Boolean get() = vault.read() != null
+
+    /** Both sides can ask at once. The phone's own timer goes first, because it's about right now. */
+    val questions: List<Question> get() = listOfNotNull(state.value.question, assistant.state.value.question)
 
     // Made fresh each time, so a changed setting or time zone counts from the next tap.
     private val rules get() = BreakRules(settings.breaks)
@@ -37,16 +65,29 @@ class Nudge(context: Context, private val now: () -> Instant) {
 
     fun stopPlaying() = change { rules.stop(it) }
 
+    /** Answers whichever side asked. Returns the sending, for a caller that has to wait for it. */
     fun answer(
         questionId: String,
         option: String,
         taskGid: String? = null,
+        subtask: String? = null,
         text: String? = null,
         taskGids: List<String> = emptyList(),
         changeIds: List<String> = emptyList()
-    ) = change {
-        rules.answer(it, questionId, Answer(newId(), option, taskGid, taskGids, changeIds, text, now()))
+    ): Job? {
+        val answer = Answer(newId(), option, taskGid, subtask, taskGids, changeIds, text, now())
+        if (questionId == state.value.question?.id) {
+            change { rules.answer(it, questionId, answer) }
+            return null
+        }
+        if (questionId != assistant.state.value.question?.id) return null
+        assistant.answer(questionId, answer)
+        SendWorker.schedule(context)
+        return sync()
     }
+
+    /** Sends saved answers and asks the assistant what's current. */
+    fun sync(): Job = background.launch { assistant.sync() }
 
     /** An alarm went off. */
     fun tick() = change { it }
@@ -56,6 +97,7 @@ class Nudge(context: Context, private val now: () -> Instant) {
     fun restore() {
         change { it }
         notifications.showAgain(_state.value)
+        notifications.showAssistantQuestion(assistant.state.value.question)
     }
 
     /** Sets the alarms again without touching notifications that are already up. */
@@ -74,10 +116,23 @@ class Nudge(context: Context, private val now: () -> Instant) {
 
     fun removeChore(id: String) = change { state -> state.copy(chores = state.chores.filterNot { it.id == id }) }
 
+    /** [newKey] is null when the saved key stays. An empty address disconnects and forgets the key. */
     @Synchronized
-    fun saveSettings(settings: AppSettings) {
+    fun saveSettings(settings: AppSettings, newKey: String? = null) {
+        val moved = settings.assistantAddress != this.settings.assistantAddress || newKey != null
         savedSettings.write(settings.copy(breaks = settings.breaks.cleaned()))
+        if (settings.assistantAddress.isEmpty()) vault.save(null) else newKey?.let(vault::save)
         change { it }
+        if (moved) {
+            assistant.forget()
+            sync()
+        }
+    }
+
+    private fun client(): AssistantClient? {
+        val address = parseAddress(settings.assistantAddress) as? Address.Good ?: return null
+        val key = vault.read() ?: return null
+        return AssistantClient(http, address.url, key)
     }
 
     @Synchronized
@@ -92,4 +147,9 @@ class Nudge(context: Context, private val now: () -> Instant) {
     }
 
     private fun newId() = UUID.randomUUID().toString()
+
+    companion object {
+        fun parseAddress(text: String): Address =
+            Address.parse(text, NetworkSecurityPolicy.getInstance()::isCleartextTrafficPermitted)
+    }
 }

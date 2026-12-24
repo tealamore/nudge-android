@@ -48,9 +48,11 @@ class Notifications(private val context: Context) {
         showNote(state.note)
     }
 
-    private fun showQuestion(question: Question?) {
-        manager.cancel(QUESTION)
-        if (question != null) post(QUESTION, build(question))
+    fun showAssistantQuestion(question: Question?) = showQuestion(question, ASSISTANT_QUESTION)
+
+    private fun showQuestion(question: Question?, id: Int = QUESTION) {
+        manager.cancel(id)
+        if (question != null) post(id, build(question))
     }
 
     private fun showNote(note: String?) {
@@ -180,6 +182,7 @@ class Notifications(private val context: Context) {
         const val SILENT_CHANNEL = "silent"
         const val QUESTION = 1
         const val NOTE = 2
+        const val ASSISTANT_QUESTION = 3
         private const val FLAGS = PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
 
         fun mayNotify(context: Context) = ContextCompat.checkSelfPermission(

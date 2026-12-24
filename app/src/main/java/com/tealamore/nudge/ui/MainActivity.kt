@@ -13,6 +13,8 @@ import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import com.tealamore.nudge.NudgeApp
 import com.tealamore.nudge.R
+import com.tealamore.nudge.assistant.AssistantState
+import com.tealamore.nudge.assistant.Link
 import com.tealamore.nudge.breaks.BreakState
 import com.tealamore.nudge.breaks.Chore
 import com.tealamore.nudge.databinding.ActivityMainBinding
@@ -21,6 +23,7 @@ import com.tealamore.nudge.databinding.ItemProblemBinding
 import com.tealamore.nudge.phone.Notifications
 import com.tealamore.nudge.phone.Nudge
 import com.tealamore.nudge.phone.Problem
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
 import java.time.Instant
 import java.util.Date
@@ -50,7 +53,12 @@ class MainActivity : AppCompatActivity() {
         binding.choreMinutes.setOnEditorActionListener { _, _, _ -> addChore(); true }
 
         lifecycleScope.launch {
-            repeatOnLifecycle(Lifecycle.State.STARTED) { nudge.state.collect(::show) }
+            repeatOnLifecycle(Lifecycle.State.STARTED) {
+                combine(nudge.state, nudge.assistant.state, ::Pair).collect { (own, assistant) ->
+                    show(own)
+                    showLink(assistant)
+                }
+            }
         }
         if (savedInstanceState == null && !Notifications.mayNotify(this)) {
             askToNotify.launch(Manifest.permission.POST_NOTIFICATIONS)
@@ -60,11 +68,26 @@ class MainActivity : AppCompatActivity() {
     override fun onResume() {
         super.onResume()
         nudge.refresh()
+        nudge.sync()
         showProblems()
     }
 
+    private fun showLink(assistant: AssistantState) {
+        val saved = assistant.unsent.size
+        val message = when (assistant.link) {
+            Link.UNREACHABLE ->
+                if (saved == 0) getString(R.string.link_unreachable)
+                else resources.getQuantityString(R.plurals.link_unreachable_saved, saved, saved)
+            Link.KEY_REFUSED -> getString(R.string.link_key_refused)
+            Link.OK -> getString(R.string.link_ok)
+            Link.NOT_SET_UP, Link.UNKNOWN -> null
+        }
+        binding.link.isVisible = message != null
+        binding.link.text = message
+    }
+
     private fun show(state: BreakState) {
-        val question = state.question
+        val question = nudge.questions.firstOrNull()
         val session = state.session
         val ringAt = session?.ringAt
         binding.status.text = when {

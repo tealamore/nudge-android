@@ -1,0 +1,103 @@
+package com.tealamore.nudge.assistant
+
+import com.tealamore.nudge.contract.Answer
+import com.tealamore.nudge.contract.AnswerReply
+import com.tealamore.nudge.contract.ContractJson
+import com.tealamore.nudge.contract.Current
+import com.tealamore.nudge.contract.ErrorReply
+import com.tealamore.nudge.contract.Question
+import kotlinx.serialization.KSerializer
+import okhttp3.HttpUrl
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.RequestBody
+import okhttp3.RequestBody.Companion.toRequestBody
+import okhttp3.Response
+import java.io.IOException
+import java.time.Duration
+
+/** The assistant didn't answer as itself: no network, it's off, or something else is there. Try later. */
+class Unreachable(message: String, cause: Throwable? = null) : Exception(message, cause)
+
+/** The key is wrong (401) or isn't the app's (403). Trying again won't help until it's changed. */
+class KeyRefused : Exception("The assistant refused the key")
+
+/** The assistant understood and said no. Never sent again. */
+class Rejected(val status: Int, val code: String) : Exception("$status $code")
+
+/**
+ * The app's calls to the assistant, as "App to assistant" in the contract lists them. Every call
+ * blocks, so make them off the main thread. Nothing here writes to the log.
+ */
+class AssistantClient(http: OkHttpClient, private val address: HttpUrl, private val key: String) {
+
+    // A redirect could take the key somewhere else, so none is followed.
+    private val http = http.newBuilder().followRedirects(false).followSslRedirects(false).build()
+
+    fun current(): Current = call(Current.serializer(), "current")
+
+    fun question(id: String): Question = call(Question.serializer(), "questions/${segment(id)}")
+
+    fun answer(questionId: String, answer: Answer): AnswerReply = call(
+        AnswerReply.serializer(),
+        "questions/${segment(questionId)}/answer",
+        "POST",
+        ContractJson.encodeToString(Answer.serializer(), answer).toRequestBody(JSON)
+    )
+
+    private fun <T> call(reply: KSerializer<T>, path: String, method: String = "GET", body: RequestBody? = null): T =
+        send(path, method, body) { response ->
+            try {
+                ContractJson.decodeFromString(reply, read(response))
+            } catch (e: IllegalArgumentException) {
+                throw Unreachable("That isn't what the assistant answers", e)
+            }
+        }
+
+    private fun <T> send(path: String, method: String, body: RequestBody?, onSuccess: (Response) -> T): T {
+        val request = Request.Builder()
+            .url(requireNotNull(address.resolve("v1/$path")))
+            .header("Authorization", "Bearer $key")
+            .method(method, body)
+            .build()
+        try {
+            http.newCall(request).execute().use { response ->
+                if (response.isSuccessful) return onSuccess(response)
+                throw problem(response)
+            }
+        } catch (e: IOException) {
+            throw Unreachable("No answer from the assistant", e)
+        }
+    }
+
+    private fun problem(response: Response): Exception {
+        if (response.code !in 400..499) return Unreachable("The assistant answered ${response.code}")
+        // Only the assistant's own errors count as a no. Another server's 404 must not drop an answer.
+        val error = try {
+            ContractJson.decodeFromString(ErrorReply.serializer(), read(response)).error
+        } catch (e: IllegalArgumentException) {
+            return Unreachable("Something else answered ${response.code}", e)
+        }
+        return if (response.code == 401 || response.code == 403) KeyRefused() else Rejected(response.code, error.code)
+    }
+
+    private fun read(response: Response): String {
+        val source = response.body?.source() ?: return ""
+        if (source.request(LARGEST_REPLY + 1)) throw Unreachable("The reply is too large")
+        return source.readUtf8()
+    }
+
+    private fun segment(id: String) =
+        HttpUrl.Builder().scheme("https").host("x").addPathSegment(id).build().encodedPathSegments.single()
+
+    companion object {
+        private val JSON = "application/json; charset=utf-8".toMediaType()
+        private const val LARGEST_REPLY = 1024L * 1024
+
+        fun http(): OkHttpClient = OkHttpClient.Builder()
+            .connectTimeout(Duration.ofSeconds(5))
+            .callTimeout(Duration.ofSeconds(10))
+            .build()
+    }
+}
