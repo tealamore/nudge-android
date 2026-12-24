@@ -182,6 +182,7 @@ data class Change(
     val to: String? = null
 )
 
+/** Anything the app asks or tells you, with the buttons to answer it in [options]. A plain message is one too, with just an OK button. */
 @Serializable
 data class Question(
     val id: String,

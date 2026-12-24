@@ -133,15 +133,17 @@ class HouseActivity : AppCompatActivity() {
         // Shows what the assistant has, like the switches above.
         binding.pauseUpdates.isEnabled = status?.updates != null
         binding.pauseUpdates.isChecked = status?.updates == Updater.PAUSED
+        binding.versions.text = versions(status?.versions.orEmpty()).joinToString("\n")
+    }
+
+    /** This app comes first, then each part on the PC. */
+    private fun versions(parts: List<PartVersion>): List<String> = buildList {
         val build = (application as NudgeApp).buildNumber
-        val parts = listOf("assistant" to R.string.part_assistant, "watcher" to R.string.part_watcher, "addon" to R.string.part_addon)
-        binding.versions.text = listOfNotNull(
-            if (build == Updater.TEST_COPY) getString(R.string.this_app_test) else getString(R.string.this_app, build),
-            getString(R.string.update_refused).takeIf { nudge.updater.refused },
-            *parts.flatMap { (part, name) ->
-                status?.versions.orEmpty().filter { it.part == part }.map { showVersion(getString(name), it) }
-            }.toTypedArray()
-        ).joinToString("\n")
+        add(if (build == Updater.TEST_COPY) getString(R.string.this_app_test) else getString(R.string.this_app, build))
+        if (nudge.updater.refused) add(getString(R.string.update_refused))
+        parts.filter { it.part == "assistant" }.forEach { add(showVersion(getString(R.string.part_assistant), it)) }
+        parts.filter { it.part == "watcher" }.forEach { add(showVersion(getString(R.string.part_watcher), it)) }
+        parts.filter { it.part == "addon" }.forEach { add(showVersion(getString(R.string.part_addon), it)) }
     }
 
     private fun showVersion(name: String, has: PartVersion): String = when {
