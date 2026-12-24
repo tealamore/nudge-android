@@ -115,6 +115,40 @@ def open_app():
     time.sleep(1)
 
 
+def connect():
+    """Types the stand-in's address and key, unless they're still there from an earlier test."""
+    open_app()
+    tap("Settings")
+    if "Key (saved, type a new one to replace it)" in texts():
+        sh("input keyevent KEYCODE_BACK")
+        time.sleep(1)
+    else:
+        type_into("Address", f"http://10.0.2.2:{PORT}")
+        type_into("Key", KEY)
+        tap("Save")
+
+
+def become_root():
+    """Lets adb act as the system. The connection drops for a moment, and sometimes on the first try."""
+    for _ in range(5):
+        adb("root", check=False)
+        time.sleep(3)
+        adb("wait-for-device")
+        if sh("id -u", check=False).strip() == "0":
+            return
+    raise AssertionError("adb can't become root")
+
+
+def stop_being_root():
+    for _ in range(5):
+        adb("unroot", check=False)
+        time.sleep(3)
+        adb("wait-for-device")
+        if sh("id -u", check=False).strip() not in ("0", ""):
+            return
+    raise AssertionError("adb is still root, which would hide what other apps can't do")
+
+
 def phone_time():
     return float(sh("date +%s.%N").strip()[:14])
 
@@ -377,11 +411,7 @@ def asks_what_the_assistant_asks():
     """Over real HTTP: connects, answers, loses the assistant, and catches up when it's back."""
     fake, stop = fake_assistant.serve(PORT, KEY)
     try:
-        open_app()
-        tap("Settings")
-        type_into("Address", f"http://10.0.2.2:{PORT}")
-        type_into("Key", KEY)
-        tap("Save")
+        connect()
         find("Connected to your assistant. Pushes aren't set up in this build, so questions show when you open the app.")
         find("Nothing crossed off since 6:30. Study for 30 minutes?")
         picture("7-assistant-question")
@@ -414,7 +444,7 @@ def completes_undoes_and_takes_a_push():
     """Today's list over real HTTP, then a push made the way Google Play services delivers one."""
     fake, stop = fake_assistant.serve(PORT, KEY)
     try:
-        open_app()
+        connect()
         find("Connected to your assistant. Pushes aren't set up in this build, so questions show when you open the app.")
         find("late since Dec 21")
         picture("9-today")
@@ -435,18 +465,14 @@ def completes_undoes_and_takes_a_push():
         fake.ask(asked)
         assert not notification_showing("Asked by a push")
         # Only the system may do this, so the test has to be root. No other app can.
-        adb("root")
-        adb("wait-for-device")
-        time.sleep(3)
+        become_root()
         print("   ", sh(f"am broadcast -a com.google.android.c2dm.intent.RECEIVE "
                         f"-n {APP}/com.google.firebase.iid.FirebaseInstanceIdReceiver "
                         f"--es google.message_id test-1 --es type question --es id {asked['id']}").strip()[-90:])
         wait_until(lambda: notification_showing("Asked by a push"), 30, "the push brings the question")
     finally:
         stop()
-        adb("unroot", check=False)
-        adb("wait-for-device")
-        time.sleep(3)
+        stop_being_root()
 
 
 def shows_laundry_and_timers():
@@ -454,7 +480,7 @@ def shows_laundry_and_timers():
     fake, stop = fake_assistant.serve(PORT, KEY)
     fake.questions.clear()
     try:
-        open_app()
+        connect()
         tap("Start laundry")
         find_starting("Washing, until")
         tap("Timer")
