@@ -394,6 +394,22 @@ class ConnectedTest {
     }
 
     @Test
+    fun `a break that the assistant has moved by the time it's due rings at its new time`() {
+        ShadowAlarmManager.setCanScheduleExactAlarms(true)
+        playingOnThePc(ringIn = 600)
+        connect()
+        eventually { nudge.assistant.state.value.nextRing != null }
+        playingOnThePc(ringIn = 7200)
+        fake.session = fake.session!!.copy(ringQuestionId = "ring-2")
+        app.now = { Instant.now().plusSeconds(600) }
+        val checked = nudge.onAlarm()!!
+        eventually { checked.isCompleted }
+        assertNull(shown("ring-1"))
+        val alarm = app.getSystemService(AlarmManager::class.java).nextAlarmClock
+        assertEquals(fake.session!!.ringAt!!.toEpochMilli() / 1000, alarm.triggerTime / 1000)
+    }
+
+    @Test
     fun `a push that the game closed counts even if the PC is off by then`() {
         ShadowAlarmManager.setCanScheduleExactAlarms(true)
         playingOnThePc(ringIn = 3600)
