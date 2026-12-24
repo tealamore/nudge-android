@@ -3,6 +3,11 @@ plugins {
     alias(libs.plugins.kotlin.serialization)
 }
 
+// Android only installs a build over one with a lower number. The time of the commit always goes up,
+// and is the same wherever it's built. Counted from 2026, which leaves room until 2094.
+val secondsSince2026 = providers.exec { commandLine("git", "log", "-1", "--format=%ct") }
+    .standardOutput.asText.map { (it.trim().toLong() - 1_767_225_600).toInt() }
+
 android {
     namespace = "com.tealamore.nudge"
     // The app works on Android 17 while targeting 16. Targeting 17 would add a "nearby devices"
@@ -14,7 +19,7 @@ android {
         // The Pixel 7a shipped with Android 13.
         minSdk = 33
         targetSdk = 36
-        versionCode = 1
+        versionCode = secondsSince2026.get()
         versionName = "1.0"
     }
 
