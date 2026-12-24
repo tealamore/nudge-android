@@ -17,6 +17,7 @@ import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import com.tealamore.nudge.R
+import com.tealamore.nudge.breaks.BreakRules
 import com.tealamore.nudge.breaks.BreakState
 import com.tealamore.nudge.contract.Alert
 import com.tealamore.nudge.contract.Kind
@@ -29,7 +30,7 @@ import java.time.Duration
 import java.time.Instant
 
 /** Shows the current question and note as notifications: one that rings, one normal, one silent. */
-class Notifications(private val context: Context) {
+class Notifications(private val context: Context, private val showNames: () -> Boolean) {
 
     private val manager = NotificationManagerCompat.from(context)
 
@@ -58,9 +59,10 @@ class Notifications(private val context: Context) {
     private fun showNote(note: String?) {
         manager.cancel(NOTE)
         if (note == null) return
+        val text = if (namesAllowed() || BreakRules.isHeadsUp(note)) note else context.getString(R.string.open_for_note)
         post(
             NOTE,
-            base(SILENT_CHANNEL, note)
+            base(SILENT_CHANNEL, text)
                 .setContentIntent(openMain())
                 .setAutoCancel(true)
                 .setSilent(true)
@@ -70,12 +72,13 @@ class Notifications(private val context: Context) {
 
     private fun build(question: Question): Notification {
         val rings = question.alert == Alert.RING
+        val names = namesAllowed()
         val channel = when (question.alert) {
             Alert.RING -> RING_CHANNEL
             Alert.SILENT -> SILENT_CHANNEL
             else -> QUESTION_CHANNEL
         }
-        val builder = base(channel, question.text)
+        val builder = base(channel, if (names) question.text else context.getString(publicText(question)))
             .setContentIntent(openQuestion(question))
             .setOngoing(rings || question.kind == Kind.IN_PROGRESS)
             .setSilent(question.alert == Alert.SILENT)
@@ -84,7 +87,8 @@ class Notifications(private val context: Context) {
         question.expiresAt?.let {
             builder.setTimeoutAfter(Duration.between(Instant.now(), it).toMillis().coerceAtLeast(1))
         }
-        quickOptions(question).forEach { builder.addAction(action(question, it)) }
+        // Without the question its buttons would make no sense, and some name a chore. The ring's don't.
+        if (names || rings) quickOptions(question).forEach { builder.addAction(action(question, it)) }
         if (rings) {
             builder.setCategory(NotificationCompat.CATEGORY_ALARM)
                 .setPriority(NotificationCompat.PRIORITY_MAX)
@@ -95,6 +99,12 @@ class Notifications(private val context: Context) {
             if (rings) flags = flags or Notification.FLAG_INSISTENT
         }
     }
+
+    /**
+     * A phone that shows notifications in full while it's locked would show the chore too, public
+     * version or not. On such a phone no notification names one, unless Settings allows it.
+     */
+    private fun namesAllowed() = showNames() || !phoneShowsThemLocked(context)
 
     private fun publicVersion(question: Question, channel: String): Notification =
         NotificationCompat.Builder(context, channel)
@@ -188,6 +198,16 @@ class Notifications(private val context: Context) {
         fun mayNotify(context: Context) = ContextCompat.checkSelfPermission(
             context, Manifest.permission.POST_NOTIFICATIONS
         ) == PackageManager.PERMISSION_GRANTED
+
+        /** The phone's own lock screen setting. When it can't be read, the careful answer. */
+        fun phoneShowsThemLocked(context: Context): Boolean {
+            fun isOn(setting: String) = try {
+                Settings.Secure.getInt(context.contentResolver, setting, 1) != 0
+            } catch (e: SecurityException) {
+                true
+            }
+            return isOn("lock_screen_show_notifications") && isOn("lock_screen_allow_private_notifications")
+        }
 
         /** What a locked screen may say: that something is asked, never what. */
         fun publicText(question: Question) =
