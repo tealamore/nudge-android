@@ -88,6 +88,10 @@ class FakeAssistant : AutoCloseable {
     @Volatile
     var broken: (() -> MockResponse)? = null
 
+    /** Answers this one path with this instead. */
+    @Volatile
+    var odd: Pair<String, String>? = null
+
     var undoUntil = "2026-12-24T01:30:30Z"
 
     private val replies = mutableMapOf<String, String>()
@@ -118,6 +122,7 @@ class FakeAssistant : AutoCloseable {
             return MockResponse().setSocketPolicy(SocketPolicy.DISCONNECT_AFTER_REQUEST)
         }
         broken?.let { return it() }
+        odd?.let { (path, body) -> if (request.path == path) return json(body) }
         if (request.getHeader("Authorization") != "Bearer $key") return error(401, "bad_key")
         val path = request.path!!.trim('/').split('/')
         return when {

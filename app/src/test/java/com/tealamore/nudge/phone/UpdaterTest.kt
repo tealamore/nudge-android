@@ -122,6 +122,13 @@ class UpdaterTest {
     }
 
     @Test
+    fun `an update doesn't depend on a status it can't read`() {
+        fake.status = """{"versions": "new"}"""
+        assertFalse(run())
+        assertEquals(1, sessions.size)
+    }
+
+    @Test
     fun `a build that changed on the way is refused, and not fetched again the same day`() {
         fake.build = fake.build!!.copy(first = "something else".toByteArray())
         repeat(2) { assertFalse(run()) }
