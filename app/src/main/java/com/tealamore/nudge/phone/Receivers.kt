@@ -6,12 +6,26 @@ import android.content.Intent
 import com.tealamore.nudge.NudgeApp
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 
+private const val LONGEST_HOLD = 8_000L
+
+/** Android may stop the app once a receiver returns, so this holds on while [work] is under way. */
+private fun BroadcastReceiver.stayFor(work: Job) {
+    val hold: BroadcastReceiver.PendingResult? = goAsync()
+    CoroutineScope(Dispatchers.Default).launch {
+        withTimeoutOrNull(LONGEST_HOLD) { work.join() }
+        hold?.finish()
+    }
+}
+
 /** One of the app's own alarms went off. */
 class AlarmReceiver : BroadcastReceiver() {
-    override fun onReceive(context: Context, intent: Intent) = NudgeApp.nudge(context).tick()
+    override fun onReceive(context: Context, intent: Intent) {
+        NudgeApp.nudge(context).onAlarm()?.let { stayFor(it) }
+    }
 }
 
 /** A button on a notification. An answer to an old question changes nothing. */
@@ -19,18 +33,11 @@ class AnswerReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val questionId = intent.getStringExtra(QUESTION_ID) ?: return
         val option = intent.getStringExtra(OPTION) ?: return
-        val sending = NudgeApp.nudge(context).answer(questionId, option) ?: return
-        // Android may stop the app once this returns, so hold on while the answer is on its way.
         // It's saved already, so one that takes longer goes later.
-        val hold: PendingResult? = goAsync()
-        CoroutineScope(Dispatchers.Default).launch {
-            withTimeoutOrNull(LONGEST_HOLD) { sending.join() }
-            hold?.finish()
-        }
+        NudgeApp.nudge(context).answer(questionId, option)?.let { stayFor(it) }
     }
 
     companion object {
-        private const val LONGEST_HOLD = 8_000L
         const val QUESTION_ID = "question_id"
         const val OPTION = "option"
     }

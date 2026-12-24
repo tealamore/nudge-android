@@ -53,6 +53,14 @@ class BreakRules(
         )
     }
 
+    /**
+     * The assistant saw you start a game and asks from now on. A chore you're in the middle of keeps
+     * its "Paused for" until you say you're done.
+     */
+    fun handOver(state: BreakState): BreakState =
+        if (state.session == null || state.question?.kind == Kind.IN_PROGRESS) state
+        else state.copy(session = null, question = null, note = null)
+
     /** Applies an answer. An answer to an old question changes nothing, so a double tap is safe. */
     fun answer(state: BreakState, questionId: String, answer: Answer): BreakState {
         val question = state.question

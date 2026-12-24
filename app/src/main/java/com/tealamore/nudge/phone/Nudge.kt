@@ -10,6 +10,7 @@ import com.tealamore.nudge.assistant.Address
 import com.tealamore.nudge.assistant.Assistant
 import com.tealamore.nudge.assistant.AssistantClient
 import com.tealamore.nudge.assistant.AssistantState
+import com.tealamore.nudge.assistant.GamePlan
 import com.tealamore.nudge.assistant.KeyRefused
 import com.tealamore.nudge.assistant.KeyVault
 import com.tealamore.nudge.assistant.Link
@@ -18,6 +19,8 @@ import com.tealamore.nudge.assistant.Sealer
 import com.tealamore.nudge.assistant.Unreachable
 import com.tealamore.nudge.assistant.UpdateRules
 import com.tealamore.nudge.assistant.UpdateState
+import com.tealamore.nudge.assistant.nextRing
+import com.tealamore.nudge.assistant.runsBreaks
 import com.tealamore.nudge.breaks.BreakRules
 import com.tealamore.nudge.breaks.BreakState
 import com.tealamore.nudge.breaks.Chore
@@ -38,6 +41,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import java.io.File
 import java.time.Instant
 import java.util.UUID
@@ -65,6 +69,10 @@ class Nudge(
     private val background = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val notifications = Notifications(context) { settings }
 
+    /** Asking the assistant whether to ring. */
+    @Volatile
+    private var checking: Job? = null
+
     private val _state = MutableStateFlow(savedState.read())
 
     /** The phone's own break timer. */
@@ -74,6 +82,7 @@ class Nudge(
         saved = savedAssistant,
         now = now,
         device = { pushAddress().get()?.let { Device(it, BuildConfig.VERSION_NAME) } },
+        gamePlan = { GamePlan(settings.breaks) },
         onChange = ::onAssistantChange,
         client = ::client
     )
@@ -157,9 +166,9 @@ class Nudge(
         if (type !in PUSH_TYPES) return
         assistant.sync()
         val state = assistant.state.value
-        if (type == QUESTION_PUSH && state.link == Link.UNREACHABLE && state.questions.isEmpty()) {
-            notifications.showPlainCheckIn()
-        }
+        if (state.link != Link.UNREACHABLE) return
+        if (type == QUESTION_PUSH && state.questions.isEmpty()) notifications.showPlainCheckIn()
+        if (type != QUESTION_PUSH) assistant.heard(closed = type == CLOSED_PUSH)
     }
 
     /** Android wants a tap before it installs the update. */
@@ -169,14 +178,31 @@ class Nudge(
         notifications.updateAssistant(before.questions, after.questions)
         // Now it's known what the plain "Time for a check-in" was about.
         if (before.link != Link.OK && after.link == Link.OK) notifications.clearPlainCheckIn()
+        if (before.plan.note != after.plan.note) notifications.showPlanNote(after)
         if (before.list != after.list) change { rules.withTasks(it, after.list?.tasks.orEmpty()) }
+        else if (after.runsBreaks && _state.value.session != null) change { it }
+        else setAlarms()
     }
 
     /** Sends saved answers and asks the assistant what's current. */
     fun sync(): Job = background.launch { assistant.sync() }
 
-    /** An alarm went off. */
-    fun tick() = change { it }
+    /**
+     * An alarm went off. When it's for the assistant's plan, this asks for a few seconds whether
+     * you're still playing, and rings if there's no answer. Returns that, for a caller that has to
+     * wait for it.
+     */
+    fun onAlarm(): Job? {
+        change { it }
+        assistant.tick()
+        if (!assistant.ringIsDue) return null
+        checking?.takeIf { it.isActive }?.let { return it }
+        val check = background.launch { assistant.checkRing() }
+        return background.launch {
+            withTimeoutOrNull(LONGEST_CHECK) { check.join() }
+            assistant.ring()
+        }.also { checking = it }
+    }
 
     /** After a restart or an update, when Android has forgotten the alarms and notifications. */
     @Synchronized
@@ -185,6 +211,7 @@ class Nudge(
         updater.clean()
         notifications.showAgain(_state.value)
         notifications.updateAssistant(emptyList(), assistant.state.value.questions)
+        notifications.showPlanNote(assistant.state.value)
     }
 
     /** Sets the alarms again without touching notifications that are already up. */
@@ -243,18 +270,33 @@ class Nudge(
     private fun change(edit: (BreakState) -> BreakState) {
         val before = _state.value
         // The tap counts first: tapping just as a question runs out is still an answer.
-        val after = rules.tick(edit(before), now())
+        val after = rules.tick(edit(before).let { if (assistant.state.value.runsBreaks) rules.handOver(it) else it }, now())
         savedState.write(after)
         _state.value = after
-        alarms.set(ringAt = after.session?.ringAt, tickAt = rules.nextTickAt(after))
+        setAlarms()
         notifications.update(before, after)
+    }
+
+    @Synchronized
+    private fun setAlarms() {
+        val own = _state.value
+        val planned = assistant.state.value
+        alarms.set(
+            // While it's checking whether to ring, the alarm for that has gone off already.
+            ringAt = listOfNotNull(own.session?.ringAt, planned.nextRing?.takeIf { checking?.isActive != true || it > now() })
+                .minOrNull(),
+            tickAt = listOfNotNull(rules.nextTickAt(own), GamePlan().nextTickAt(planned)).minOrNull()
+        )
     }
 
     private fun newId() = UUID.randomUUID().toString()
 
     companion object {
+        /** "Still playing?" gets this long before it rings anyway. */
+        private const val LONGEST_CHECK = 4_000L
         private const val QUESTION_PUSH = "question"
-        private val PUSH_TYPES = setOf(QUESTION_PUSH, "session", "session_closed")
+        private const val CLOSED_PUSH = "session_closed"
+        private val PUSH_TYPES = setOf(QUESTION_PUSH, "session", CLOSED_PUSH)
 
         fun parseAddress(text: String): Address =
             Address.parse(text, NetworkSecurityPolicy.getInstance()::isCleartextTrafficPermitted)

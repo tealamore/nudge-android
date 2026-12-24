@@ -20,9 +20,12 @@ import com.tealamore.nudge.R
 import com.tealamore.nudge.assistant.AssistantClient
 import com.tealamore.nudge.assistant.AssistantState
 import com.tealamore.nudge.assistant.Link
+import com.tealamore.nudge.assistant.nextRing
+import com.tealamore.nudge.assistant.runsBreaks
 import com.tealamore.nudge.breaks.BreakState
 import com.tealamore.nudge.breaks.Chore
 import com.tealamore.nudge.contract.NewTimer
+import com.tealamore.nudge.contract.SessionState
 import com.tealamore.nudge.contract.label
 import com.tealamore.nudge.databinding.ActivityMainBinding
 import com.tealamore.nudge.databinding.DialogTimerBinding
@@ -76,7 +79,7 @@ class MainActivity : AppCompatActivity() {
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
                 combine(nudge.state, nudge.assistant.state, ::Pair).collect { (own, assistant) ->
-                    show(own)
+                    show(own, assistant)
                     showAsking(assistant)
                     showLink(assistant)
                     showTasks(assistant)
@@ -126,17 +129,20 @@ class MainActivity : AppCompatActivity() {
         binding.link.text = message
     }
 
-    private fun show(state: BreakState) {
+    private fun show(state: BreakState, assistant: AssistantState) {
         val question = state.question
         val session = state.session
         val ringAt = session?.ringAt
         binding.status.text = when {
             question != null -> question.text
+            assistant.runsBreaks -> planned(assistant)
             ringAt != null && session.chore != null ->
                 getString(R.string.next_break_for, clock(ringAt), session.chore.name)
             ringAt != null -> getString(R.string.next_break, clock(ringAt))
             else -> state.note ?: getString(R.string.nothing_planned)
         }
+        // The assistant sees by itself when you start and stop.
+        binding.mainButton.isVisible = question != null || !assistant.runsBreaks
         binding.mainButton.setText(
             when {
                 question != null -> R.string.answer
@@ -155,6 +161,20 @@ class MainActivity : AppCompatActivity() {
             }
         }
         showChores(state.chores)
+    }
+
+    private fun planned(assistant: AssistantState): String {
+        val session = assistant.session ?: return getString(R.string.nothing_planned)
+        val ringAt = assistant.nextRing
+        val chore = session.chore?.name
+        return when {
+            session.state == SessionState.PAUSED ->
+                if (chore == null) getString(R.string.on_a_break) else getString(R.string.on_a_break_for, chore)
+            session.state == SessionState.CLOSED -> getString(R.string.game_closed)
+            ringAt == null -> getString(R.string.playing)
+            chore == null -> getString(R.string.next_break, clock(ringAt))
+            else -> getString(R.string.next_break_for, clock(ringAt), chore)
+        }
     }
 
     private fun showTasks(assistant: AssistantState) {

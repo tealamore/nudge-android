@@ -1,8 +1,10 @@
 package com.tealamore.nudge.ui
 
 import android.Manifest
+import android.app.AlarmManager
 import android.app.Notification
 import android.app.NotificationManager
+import android.content.Intent
 import android.util.Log
 import android.view.View
 import android.view.WindowManager
@@ -19,8 +21,14 @@ import com.tealamore.nudge.R
 import com.tealamore.nudge.assistant.FakeAssistant
 import com.tealamore.nudge.assistant.Link
 import com.tealamore.nudge.assistant.TestSealer
+import com.tealamore.nudge.assistant.nextRing
 import com.tealamore.nudge.contract.Pick
+import com.tealamore.nudge.contract.Session
+import com.tealamore.nudge.contract.SessionChore
+import com.tealamore.nudge.contract.SessionState
 import com.tealamore.nudge.contract.Task
+import com.tealamore.nudge.phone.AlarmReceiver
+import com.tealamore.nudge.phone.Alarms
 import com.tealamore.nudge.phone.AnswerReceiver
 import com.tealamore.nudge.phone.FakePushAddress
 import com.tealamore.nudge.phone.Notifications
@@ -38,6 +46,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import org.robolectric.shadows.ShadowAlarmManager
 import org.robolectric.shadows.ShadowLog
 import org.robolectric.shadows.ShadowLooper
 import org.robolectric.shadows.ShadowToast
@@ -354,6 +363,83 @@ class ConnectedTest {
         }
     }
 
+    // ---- A break that the assistant planned for a game ----
+
+    private fun playingOnThePc(ringIn: Long) {
+        fake.session = Session(
+            "s1", "game", SessionState.PLAYING, startedAt = Instant.now(), ringAt = Instant.now().plusSeconds(ringIn),
+            ringQuestionId = "ring-1", chore = SessionChore("101", "Laundry"), snoozesLeft = 2
+        )
+    }
+
+    @Test
+    fun `it rings for the assistant's plan with the PC asleep`() {
+        ShadowAlarmManager.setCanScheduleExactAlarms(true)
+        playingOnThePc(ringIn = 3600)
+        connect()
+        eventually { nudge.assistant.state.value.session != null }
+        val alarm = app.getSystemService(AlarmManager::class.java).nextAlarmClock
+        assertEquals(fake.session!!.ringAt!!.toEpochMilli() / 1000, alarm.triggerTime / 1000)
+
+        fake.dropNext = 1000
+        app.now = { Instant.now().plusSeconds(3600) }
+        AlarmReceiver().onReceive(app, Intent(Alarms.RING))
+        eventually { shown("ring-1") != null }
+        val ring = shown("ring-1")!!
+        assertEquals(Notifications.RING_CHANNEL, ring.channelId)
+        assertEquals(listOf("Doing it", "Snooze", "I've stopped"), ring.actions.map { it.title.toString() })
+        AnswerReceiver().onReceive(app, shadowOf(ring.actions[1].actionIntent).savedIntent)
+        eventually { shown("ring-1") == null }
+        assertNotNull("it rings again in 15 minutes", nudge.assistant.state.value.nextRing)
+    }
+
+    @Test
+    fun `a break that the assistant has moved by the time it's due rings at its new time`() {
+        ShadowAlarmManager.setCanScheduleExactAlarms(true)
+        playingOnThePc(ringIn = 600)
+        connect()
+        eventually { nudge.assistant.state.value.nextRing != null }
+        playingOnThePc(ringIn = 7200)
+        fake.session = fake.session!!.copy(ringQuestionId = "ring-2")
+        app.now = { Instant.now().plusSeconds(600) }
+        val checked = nudge.onAlarm()!!
+        eventually { checked.isCompleted }
+        assertNull(shown("ring-1"))
+        val alarm = app.getSystemService(AlarmManager::class.java).nextAlarmClock
+        assertEquals(fake.session!!.ringAt!!.toEpochMilli() / 1000, alarm.triggerTime / 1000)
+    }
+
+    @Test
+    fun `a push that the game closed counts even if the PC is off by then`() {
+        ShadowAlarmManager.setCanScheduleExactAlarms(true)
+        playingOnThePc(ringIn = 3600)
+        connect()
+        eventually { nudge.assistant.state.value.nextRing != null }
+        fake.dropNext = 1000
+        push("session_closed")
+        eventually { nudge.assistant.state.value.nextRing == null }
+        assertEquals(
+            "Game closed",
+            shadowOf(notifications).getNotification(Notifications.PLAN_NOTE)!!.extras.getCharSequence(Notification.EXTRA_TITLE).toString()
+        )
+        assertNull(app.getSystemService(AlarmManager::class.java).nextAlarmClock)
+    }
+
+    @Test
+    fun `the phone's own timer makes way for a game that the assistant sees`() {
+        connect()
+        nudge.startPlaying()
+        nudge.answer(nudge.state.value.question!!.id, "60")
+        playingOnThePc(ringIn = 1800)
+        nudge.sync()
+        eventually { nudge.state.value.session == null }
+        ActivityScenario.launch(MainActivity::class.java).use { screen ->
+            val seen = screen.reads()
+            assertTrue("$seen", seen.any { it.startsWith("Next break at") && it.endsWith(": Laundry") })
+            assertFalse("$seen", "I'm starting to play" in seen)
+        }
+    }
+
     @Test
     fun `a task finished in a break counts even if it has left the list since`() {
         fake.tasks = listOf(study)
@@ -362,7 +448,7 @@ class ConnectedTest {
         nudge.startPlaying()
         nudge.answer(nudge.state.value.question!!.id, "60")
         app.now = { Instant.now().plusSeconds(3600) }
-        nudge.tick()
+        nudge.onAlarm()
         nudge.answer(nudge.state.value.question!!.id, "doing")
         fake.tasks = emptyList()
         nudge.sync()
@@ -381,7 +467,7 @@ class ConnectedTest {
         nudge.startPlaying()
         nudge.answer(nudge.state.value.question!!.id, "60")
         app.now = { Instant.now().plusSeconds(3600) }
-        nudge.tick()
+        nudge.onAlarm()
         nudge.answer(nudge.state.value.question!!.id, "doing")
         nudge.answer(nudge.state.value.question!!.id, "completed")
         eventually { fake.completed.isNotEmpty() }

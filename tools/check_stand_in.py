@@ -56,6 +56,7 @@ def calls(fake):
     question = next(iter(fake.questions))
     done = {"id": "c1", "task_gid": "103", "subtask": None, "block_minutes": None, "completed_at": "2026-12-24T01:00:00Z"}
     answer = {"answer_id": "a1", "option": "not_this"}
+    fake.plan_break(3600)
     timer = {"id": "t1", "minutes": 20, "label": "Water"}
     for name, path, body in [
         ("GET /v1/current", None, None),

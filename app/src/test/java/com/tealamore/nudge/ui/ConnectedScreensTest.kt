@@ -1,0 +1,191 @@
+package com.tealamore.nudge.ui
+
+import android.Manifest
+import android.app.Activity
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.media.AudioManager
+import android.provider.Settings
+import android.view.View
+import android.widget.TextView
+import androidx.test.core.app.ActivityScenario
+import androidx.test.core.app.ApplicationProvider
+import androidx.work.testing.WorkManagerTestInitHelper
+import com.tealamore.nudge.NudgeApp
+import com.tealamore.nudge.R
+import com.tealamore.nudge.assistant.FakeAssistant
+import com.tealamore.nudge.assistant.Link
+import com.tealamore.nudge.assistant.TestSealer
+import com.tealamore.nudge.contract.ContractJson
+import com.tealamore.nudge.contract.HouseTimer
+import com.tealamore.nudge.contract.Pick
+import com.tealamore.nudge.contract.Question
+import com.tealamore.nudge.contract.Session
+import com.tealamore.nudge.contract.SessionChore
+import com.tealamore.nudge.contract.SessionState
+import com.tealamore.nudge.contract.Task
+import com.tealamore.nudge.contract.Workflow
+import com.tealamore.nudge.phone.FakePushAddress
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import org.junit.After
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+import org.robolectric.shadows.ShadowAlarmManager
+import org.robolectric.shadows.ShadowLooper
+import java.io.File
+import java.time.Instant
+
+/**
+ * Draws a day with the assistant at the Pixel 7a's size into build/screenshots: connecting, the
+ * main screen at different moments, the assistant's own screen, and every kind of question the way
+ * the real assistant words it. Nothing is compared, so a new look can't fail it.
+ */
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [36], qualifiers = PIXEL_7A)
+class ConnectedScreensTest {
+
+    private val app = ApplicationProvider.getApplicationContext<NudgeApp>()
+    private val fake = FakeAssistant()
+    private val assistant get() = app.nudge.assistant.state.value
+
+    @Before
+    fun setUp() {
+        shadowOf(app).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
+        // The way a phone comes: nothing in the way of a ring.
+        ShadowAlarmManager.setCanScheduleExactAlarms(true)
+        app.getSystemService(AudioManager::class.java).setStreamVolume(AudioManager.STREAM_ALARM, 5, 0)
+        Settings.System.putString(app.contentResolver, Settings.System.ALARM_ALERT, "content://media/alarm/1")
+        fake.undoUntil = Instant.now().plusSeconds(30).toString()
+        app.sealer = TestSealer()
+        app.pushAddress = FakePushAddress()
+        WorkManagerTestInitHelper.initializeTestWorkManager(app)
+        fake.tasks = listOf(
+            Task("101", "Laundry", 10, dueOn = "2026-12-24", firstDueOn = "2026-12-24", url = "https://app.asana.com/0/0/101"),
+            Task(
+                "102", "Research", 120, dueOn = "2026-12-24", firstDueOn = "2026-12-22",
+                pick = Pick("study", 30, "study (30x2)"), url = "https://app.asana.com/0/0/102"
+            ),
+            Task("103", "Vacuum the litter room and take the bags out to the bin", 20, dueOn = "2026-12-24", firstDueOn = "2026-12-24"),
+            Task("104", "Gym", 60, dueOn = "2026-12-24", firstDueOn = "2026-12-24")
+        )
+    }
+
+    @After
+    fun tearDown() = fake.close()
+
+    @Test
+    fun aDay() {
+        ActivityScenario.launch(MainActivity::class.java).use { it.save("day-1-first-open") }
+        connect(key = "not-the-key")
+        ActivityScenario.launch(MainActivity::class.java).use { it.save("day-2-wrong-key") }
+        connect()
+        eventually { assistant.list != null }
+        ActivityScenario.launch(MainActivity::class.java).use { it.save("day-3-connected") }
+
+        fake.workflows += Workflow("7", "laundry", "Washing", Instant.now().plusSeconds(1800))
+        fake.timers["t1"] = HouseTimer("t1", "Water the plants", Instant.now().plusSeconds(600))
+        fake.questions["nudge"] = recorded.first { it.kind == "nudge" }
+        fake.session = Session(
+            "s1", "game", SessionState.PLAYING, startedAt = Instant.now(), headsUpAt = Instant.now().plusSeconds(3000),
+            ringAt = Instant.now().plusSeconds(3600), ringQuestionId = "ring-1", chore = SessionChore("101", "Laundry"), snoozesLeft = 2
+        )
+        app.nudge.sync()
+        eventually { assistant.session != null && assistant.activity.timers.isNotEmpty() }
+        ActivityScenario.launch(MainActivity::class.java).use { screen ->
+            screen.save("day-4-playing")
+            app.nudge.complete(fake.tasks[1])
+            eventually { assistant.undo?.until != null }
+            screen.save("day-5-completed")
+            fake.dropNext = 1000
+            app.nudge.complete(fake.tasks[0])
+            eventually { assistant.link == Link.UNREACHABLE }
+            screen.save("day-6-no-signal")
+        }
+    }
+
+    @Test
+    @Config(qualifiers = "+h1800dp")
+    fun wholeScreens() {
+        connect()
+        fake.questions["over"] = recorded.first { it.kind == "notice" }
+        ActivityScenario.launch(HouseActivity::class.java).use { screen ->
+            eventually { screen.reads().any { it.startsWith("Nudges today") } }
+            screen.save("whole-assistant")
+        }
+        ActivityScenario.launch(SettingsActivity::class.java).use { it.save("whole-settings") }
+    }
+
+    @Test
+    fun everyQuestion() {
+        connect()
+        recorded.distinctBy { it.kind to it.options }.forEachIndexed { number, question ->
+            fake.questions.clear()
+            fake.questions[question.id] = question.copy(status = "open", expiresAt = null)
+            app.nudge.sync()
+            eventually { assistant.questions.singleOrNull()?.id == question.id }
+            ActivityScenario.launch<QuestionActivity>(QuestionActivity.intent(app, question.id)).use {
+                it.save("asked-${question.kind}-$number")
+            }
+        }
+    }
+
+    /** Every question in the replies recorded from the real assistant. */
+    private val recorded: List<Question> by lazy {
+        val replies = javaClass.getResource("/assistant_replies.json")!!.readText()
+        buildList { addQuestions(Json.parseToJsonElement(replies)) }
+    }
+
+    private fun MutableList<Question>.addQuestions(from: JsonElement) {
+        if (from is JsonArray) from.forEach { addQuestions(it) }
+        if (from is JsonObject) {
+            if ("options" in from && from["id"]?.jsonPrimitive != null) add(ContractJson.decodeFromJsonElement(Question.serializer(), from))
+            from.values.forEach { addQuestions(it) }
+        }
+    }
+
+    private fun connect(key: String = fake.key) {
+        ActivityScenario.launch(SettingsActivity::class.java).use { screen ->
+            screen.onActivity {
+                it.findViewById<TextView>(R.id.address).text = fake.server.url("/").toString()
+                it.findViewById<TextView>(R.id.key).text = key
+                it.findViewById<View>(R.id.save).performClick()
+            }
+        }
+        eventually { assistant.link == if (key == fake.key) Link.OK else Link.KEY_REFUSED }
+    }
+
+    private fun eventually(what: () -> Boolean) {
+        repeat(200) {
+            ShadowLooper.idleMainLooper()
+            if (what()) return
+            Thread.sleep(25)
+        }
+        throw AssertionError("It never happened: $assistant")
+    }
+
+    private fun <A : Activity> ActivityScenario<A>.reads(): List<String> {
+        var found = emptyList<String>()
+        onActivity { a -> found = a.window.decorView.texts().map { it.text.toString() } }
+        return found
+    }
+}
+
+/** Draws the screen as it is now into build/screenshots. */
+fun <A : Activity> ActivityScenario<A>.save(name: String) = onActivity { activity ->
+    ShadowLooper.idleMainLooper()
+    val view = activity.window.decorView
+    val picture = Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888)
+    view.draw(Canvas(picture))
+    val file = File("build/screenshots/$name.png").apply { parentFile?.mkdirs() }
+    file.outputStream().use { picture.compress(Bitmap.CompressFormat.PNG, 90, it) }
+}

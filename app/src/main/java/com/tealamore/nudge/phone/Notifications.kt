@@ -17,6 +17,8 @@ import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import com.tealamore.nudge.R
+import com.tealamore.nudge.assistant.AssistantState
+import com.tealamore.nudge.assistant.PlanNote
 import com.tealamore.nudge.breaks.BreakRules
 import com.tealamore.nudge.breaks.BreakState
 import com.tealamore.nudge.contract.Alert
@@ -56,6 +58,27 @@ class Notifications(private val context: Context, private val settings: () -> Ap
         val new = after.map { it.id }
         (old - new.toSet()).forEach { manager.cancel(it, ASSISTANT_QUESTION) }
         after.filter { it.id !in old }.forEach { post(ASSISTANT_QUESTION, build(it), tag = it.id) }
+    }
+
+    /** What the phone has to say about the assistant's plan. Nothing here names a chore. */
+    fun showPlanNote(state: AssistantState) {
+        manager.cancel(PLAN_NOTE)
+        val text = when (state.plan.note ?: return) {
+            PlanNote.HEADS_UP -> state.session?.headsUpMinutes?.let {
+                context.resources.getQuantityString(R.plurals.minutes_left, it, it)
+            } ?: return
+            PlanNote.GAME_CLOSED -> context.getString(R.string.game_closed)
+            PlanNote.NO_ANSWER -> context.getString(R.string.nobody_answered)
+        }
+        post(
+            PLAN_NOTE,
+            base(SILENT_CHANNEL, text)
+                .setContentIntent(openMain())
+                .setAutoCancel(true)
+                .setSilent(true)
+                .setTimeoutAfter(NOTE_LASTS.toMillis())
+                .build()
+        )
     }
 
     fun clearPlainCheckIn() = manager.cancel(PLAIN_CHECK_IN)
@@ -231,6 +254,8 @@ class Notifications(private val context: Context, private val settings: () -> Ap
         const val ASSISTANT_QUESTION = 3
         const val PLAIN_CHECK_IN = 4
         const val UPDATE = 5
+        const val PLAN_NOTE = 6
+        private val NOTE_LASTS: Duration = Duration.ofMinutes(10)
         private const val FLAGS = PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
 
         fun mayNotify(context: Context) = ContextCompat.checkSelfPermission(

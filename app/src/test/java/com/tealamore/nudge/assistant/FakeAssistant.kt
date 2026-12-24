@@ -76,6 +76,9 @@ class FakeAssistant : AutoCloseable {
     @Volatile
     var onAnswer: () -> Unit = {}
 
+    /** Questions it has, but whose time hasn't come by its own clock. */
+    val notDue = mutableSetOf<String>()
+
     /** Happens once it has made its list of open questions, and before the app has that. */
     @Volatile
     var afterList: () -> Unit = {}
@@ -144,7 +147,7 @@ class FakeAssistant : AutoCloseable {
             !hasTaskCalls -> error(404, "no_such_path")
             request.path == "/v1/questions?status=open" && hasReminders -> json(
                 ContractJson.encodeToString(
-                    QuestionList.serializer(), QuestionList(questions.values.reversed().filter { it.status == "open" })
+                    QuestionList.serializer(), QuestionList(questions.values.reversed().filter { it.status == "open" && it.id !in notDue })
                 )
             ).also { afterList() }
             request.path == "/v1/questions?status=recent" -> json(

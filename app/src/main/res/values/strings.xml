@@ -12,6 +12,15 @@
     <string name="nothing_planned">No break planned</string>
     <string name="next_break">Next break at %1$s</string>
     <string name="next_break_for">Next break at %1$s: %2$s</string>
+    <string name="on_a_break">On a break</string>
+    <string name="on_a_break_for">On a break: %1$s</string>
+    <string name="playing">You\'re playing</string>
+    <string name="game_closed">Game closed</string>
+    <string name="nobody_answered">Nobody answered, so it stopped ringing.</string>
+    <plurals name="minutes_left">
+        <item quantity="one">%d minute left, find a place to save.</item>
+        <item quantity="other">%d minutes left, find a place to save.</item>
+    </plurals>
     <string name="start_playing">I\'m starting to play</string>
     <string name="stopped_playing">I\'ve stopped playing</string>
     <string name="answer">Answer</string>

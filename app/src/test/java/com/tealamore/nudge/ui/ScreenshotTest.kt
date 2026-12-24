@@ -1,9 +1,6 @@
 package com.tealamore.nudge.ui
 
 import android.Manifest
-import android.app.Activity
-import android.graphics.Bitmap
-import android.graphics.Canvas
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import com.tealamore.nudge.NudgeApp
@@ -16,8 +13,6 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
-import org.robolectric.shadows.ShadowLooper
-import java.io.File
 
 /**
  * Draws each screen at the Pixel 7a's size into build/screenshots, to see a layout change without
@@ -63,16 +58,5 @@ class ScreenshotTest {
     @Test
     fun settings() {
         ActivityScenario.launch(SettingsActivity::class.java).use { it.save("settings") }
-    }
-
-    private fun <A : Activity> ActivityScenario<A>.save(name: String) {
-        onActivity { activity ->
-            ShadowLooper.idleMainLooper()
-            val view = activity.window.decorView
-            val picture = Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888)
-            view.draw(Canvas(picture))
-            val file = File("build/screenshots/$name.png").apply { parentFile?.mkdirs() }
-            file.outputStream().use { picture.compress(Bitmap.CompressFormat.PNG, 90, it) }
-        }
     }
 }
