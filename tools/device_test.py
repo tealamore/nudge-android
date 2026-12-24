@@ -24,6 +24,8 @@ PIN = "1234"
 SHOTS = "device-screenshots"
 KEY = "device-test-key-4711"
 PORT = 8420
+# A newer build to update to, as NEWER_BUILD=8:app-newer.apk
+NEWER = os.environ["NEWER_BUILD"].split(":") if "NEWER_BUILD" in os.environ else None
 
 
 def adb(*args, check=True, timeout=120):
@@ -523,6 +525,55 @@ def shows_laundry_and_timers():
         stop()
 
 
+def updates_itself():
+    """Takes a newer build from the assistant, once by itself and once with Android asking first."""
+    if not NEWER:
+        print("    skipped, because no newer build was given")
+        return
+    fake, stop = fake_assistant.serve(PORT, KEY)
+    fake.questions.clear()
+    version, data = int(NEWER[0]), open(NEWER[1], "rb").read()
+    try:
+        connect()
+        tap("I'm starting to play")
+        tap("No plan")
+        tap("Laundry, 10 min")
+        due = ring_alarm()
+        assert due, "No alarm is set"
+
+        def look():
+            """Opens the app and leaves it again before the build has arrived, so nothing is in the way."""
+            sh(f"am force-stop {APP}")
+            sh(f"run-as {APP} rm -f files/update.json")
+            fake.build = (version, data)
+            fake.send_build.clear()
+            open_app()
+            sh("input keyevent KEYCODE_HOME")
+            time.sleep(1)
+            fake.send_build.set()
+
+        was = installed_version()
+        sh(f"appops set {APP} REQUEST_INSTALL_PACKAGES deny")
+        look()
+        wait_until(lambda: notification_showing("An update is ready"), 60, "Android has to be asked first")
+        assert installed_version() == was
+        sh(f"appops set {APP} REQUEST_INSTALL_PACKAGES allow")
+        look()
+        wait_until(lambda: installed_version() == version, 90, "it installs by itself")
+        # The app saves whole seconds.
+        wait_until(lambda: (ring_alarm() or 0) // 1000 == due // 1000, 30, "the alarm is set again after the update")
+        print(f"    {was} became {version} by itself, and the alarm stayed at {due}")
+        open_app()
+        tap("I've stopped playing")
+        assert "Laundry, 10 min" in texts(), "The chores should still be there"
+    finally:
+        stop()
+
+
+def installed_version():
+    return int(re.search(r"versionCode=(\d+)", sh(f"dumpsys package {APP}")).group(1))
+
+
 def keeps_the_key_to_itself():
     files = sh(f"run-as {APP} sh -c 'cat files/* shared_prefs/* databases/* 2>/dev/null' | strings", check=False)
     assert "10.0.2.2" in files, "The app's files should have been readable for this check"
@@ -574,6 +625,7 @@ TESTS = [
     asks_what_the_assistant_asks,
     completes_undoes_and_takes_a_push,
     shows_laundry_and_timers,
+    updates_itself,
     keeps_the_key_to_itself,
     says_so_when_permissions_are_off,
 ]
@@ -610,7 +662,9 @@ def explain():
         "on screen": texts, "on top": on_top, "locked": locked, "alarm": ring_alarm, "awake": awake,
         "notifications": lambda: [block[:400] for block in notifications()],
         "hung": hung, "crashes": lambda: adb("logcat", "-d", "-b", "crash", check=False)[-3000:],
-        "app log": lambda: sh(f"logcat -d --pid=$(pidof {APP}) | tail -25", check=False),
+        "update": lambda: sh(f"run-as {APP} cat files/update.json", check=False).strip(),
+        "background work": lambda: sh("logcat -d | grep ' WM-' | grep -v Constraint | tail -40", check=False),
+        "app log": lambda: sh(f"logcat -d --pid=$(pidof {APP}) | grep -v ' WM-' | tail -25", check=False),
     }.items():
         try:
             print(f"    {name}: {look()}")

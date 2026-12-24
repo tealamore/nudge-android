@@ -119,6 +119,25 @@
 
             <TextView
                 style="@style/SectionTitle"
+                android:text="@string/updates" />
+
+            <com.google.android.material.materialswitch.MaterialSwitch
+                android:id="@+id/pauseUpdates"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:minHeight="56dp"
+                android:text="@string/pause_updates"
+                android:textAppearance="?attr/textAppearanceBodyLarge" />
+
+            <TextView
+                android:id="@+id/versions"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:lineSpacingMultiplier="1.3"
+                android:textAppearance="?attr/textAppearanceBodyMedium" />
+
+            <TextView
+                style="@style/SectionTitle"
                 android:text="@string/past_messages" />
 
             <LinearLayout

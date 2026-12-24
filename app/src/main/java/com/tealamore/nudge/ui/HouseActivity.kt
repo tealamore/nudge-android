@@ -16,6 +16,7 @@ import com.tealamore.nudge.NudgeApp
 import com.tealamore.nudge.R
 import com.tealamore.nudge.assistant.AssistantClient
 import com.tealamore.nudge.contract.HouseStatus
+import com.tealamore.nudge.contract.PartVersion
 import com.tealamore.nudge.contract.Question
 import com.tealamore.nudge.contract.QuietHours
 import com.tealamore.nudge.contract.RestRequest
@@ -24,6 +25,7 @@ import com.tealamore.nudge.databinding.ActivityHouseBinding
 import com.tealamore.nudge.databinding.ItemMessageBinding
 import com.tealamore.nudge.phone.Nudge
 import com.tealamore.nudge.phone.Outcome
+import com.tealamore.nudge.phone.Updater
 import kotlinx.coroutines.launch
 import java.time.Instant
 import java.time.LocalTime
@@ -61,6 +63,9 @@ class HouseActivity : AppCompatActivity() {
                 toast(getString(if (reply.status == "ok") R.string.asana_copied else R.string.asana_failed))
                 load()
             }
+        }
+        binding.pauseUpdates.setOnClickListener {
+            change(SettingsRequest(updates = if (binding.pauseUpdates.isChecked) Updater.PAUSED else Updater.ON))
         }
         showStatus(null)
         load()
@@ -107,6 +112,7 @@ class HouseActivity : AppCompatActivity() {
         listOf(binding.quietStart, binding.quietEnd).forEach { it.isEnabled = now != null }
         binding.engines.children.forEach { it.isEnabled = now != null }
         showRest(now?.restUntil)
+        showUpdates(now)
         if (now == null) return
         binding.quietStart.text = getString(R.string.quiet_from, wallClock(now.quietHours.start))
         binding.quietEnd.text = getString(R.string.quiet_until, wallClock(now.quietHours.end))
@@ -121,6 +127,29 @@ class HouseActivity : AppCompatActivity() {
                 .takeIf { now.asana.failures > 0 },
             now.weatherUpdatedAt?.let { getString(R.string.status_weather, day(it)) }
         ).joinToString("\n")
+    }
+
+    private fun showUpdates(status: HouseStatus?) {
+        // Shows what the assistant has, like the switches above.
+        binding.pauseUpdates.isEnabled = status?.updates != null
+        binding.pauseUpdates.isChecked = status?.updates == Updater.PAUSED
+        binding.versions.text = versions(status?.versions.orEmpty()).joinToString("\n")
+    }
+
+    /** This app comes first, then each part on the PC. */
+    private fun versions(parts: List<PartVersion>): List<String> = buildList {
+        val build = (application as NudgeApp).buildNumber
+        add(if (build == Updater.TEST_COPY) getString(R.string.this_app_test) else getString(R.string.this_app, build))
+        if (nudge.updater.refused) add(getString(R.string.update_refused))
+        parts.filter { it.part == "assistant" }.forEach { add(showVersion(getString(R.string.part_assistant), it)) }
+        parts.filter { it.part == "watcher" }.forEach { add(showVersion(getString(R.string.part_watcher), it)) }
+        parts.filter { it.part == "addon" }.forEach { add(showVersion(getString(R.string.part_addon), it)) }
+    }
+
+    private fun showVersion(name: String, has: PartVersion): String = when {
+        has.version == 0 -> getString(R.string.part_by_hand, name)
+        has.part == "watcher" && has.device != null -> getString(R.string.part_version_on, name, has.device, has.version)
+        else -> getString(R.string.part_version, name, has.version)
     }
 
     private fun showMessages(questions: List<Question>) {

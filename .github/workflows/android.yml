@@ -51,18 +51,19 @@ jobs:
           ./gradlew -q :app:dependencies --configuration releaseRuntimeClasspath > deps.txt
           python3 tools/check_known_holes.py deps.txt
 
+      - name: Compare the emulator's stand-in for the assistant with the real one
+        run: python3 tools/check_stand_in.py
+
       - name: Build once more with a made-up Firebase file
         run: |
           python3 tools/made_up_firebase_file.py > app/google-services.json
-          mkdir -p kept && cp app/build/outputs/apk/debug/app-debug.apk kept/
           ./gradlew assembleDebug
-          cp kept/app-debug.apk app/build/outputs/apk/debug/
           rm app/google-services.json
 
       - name: Build the version for your phone, not signed yet
         if: github.event_name == 'push'
         env:
-          APP_VERSION: ${{ github.event_name == 'push' && github.run_number || 1 }}
+          APP_VERSION: ${{ github.run_number }}
           FIREBASE_FILE: ${{ secrets.FIREBASE_FILE }}
         run: |
           if [ -n "$FIREBASE_FILE" ]; then printf '%s' "$FIREBASE_FILE" > app/google-services.json; fi

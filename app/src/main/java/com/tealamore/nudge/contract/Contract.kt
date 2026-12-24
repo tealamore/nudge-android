@@ -4,11 +4,16 @@ import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerializationException
+import kotlinx.serialization.builtins.ListSerializer
+import kotlinx.serialization.builtins.nullable
 import kotlinx.serialization.descriptors.PrimitiveKind
 import kotlinx.serialization.descriptors.PrimitiveSerialDescriptor
 import kotlinx.serialization.encoding.Decoder
 import kotlinx.serialization.encoding.Encoder
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonDecoder
+import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNamingStrategy
 import java.time.Instant
 import java.time.format.DateTimeParseException
@@ -46,6 +51,37 @@ object InstantSerializer : KSerializer<Instant> {
 }
 
 typealias Time = @Serializable(with = InstantSerializer::class) Instant
+
+/** A list where an entry this version can't read is left out, so it doesn't take the others with it. */
+class ReadableList<T>(private val entry: KSerializer<T>) : KSerializer<List<T>> {
+    private val whole = ListSerializer(entry)
+    override val descriptor = whole.descriptor
+    override fun serialize(encoder: Encoder, value: List<T>) = whole.serialize(encoder, value)
+    override fun deserialize(decoder: Decoder): List<T> {
+        val from = decoder as JsonDecoder
+        val entries = from.decodeJsonElement() as? JsonArray ?: return emptyList()
+        return entries.mapNotNull { from.json.readOrNull(entry, it) }
+    }
+}
+
+/** Null when it's there but can't be read, for the same reason. */
+abstract class OrNull<T : Any>(private val entry: KSerializer<T>) : KSerializer<T?> {
+    override val descriptor = entry.nullable.descriptor
+    override fun serialize(encoder: Encoder, value: T?) = entry.nullable.serialize(encoder, value)
+    override fun deserialize(decoder: Decoder): T? {
+        val from = decoder as JsonDecoder
+        return from.json.readOrNull(entry, from.decodeJsonElement())
+    }
+}
+
+private fun <T> Json.readOrNull(entry: KSerializer<T>, from: JsonElement): T? = try {
+    decodeFromJsonElement(entry, from)
+} catch (e: IllegalArgumentException) {
+    null
+}
+
+object QuestionOrNull : OrNull<Question>(Question.serializer())
+object SessionOrNull : OrNull<Session>(Session.serializer())
 
 object Kind {
     const val HOW_LONG = "how_long"
@@ -146,6 +182,7 @@ data class Change(
     val to: String? = null
 )
 
+/** Anything the app asks or tells you, with the buttons to answer it in [options]. A plain message is one too, with just an OK button. */
 @Serializable
 data class Question(
     val id: String,
@@ -154,9 +191,9 @@ data class Question(
     val sessionId: String? = null,
     val alert: String = Alert.NORMAL,
     val text: String,
-    val options: List<Option> = emptyList(),
-    val tasks: List<Task> = emptyList(),
-    val changes: List<Change> = emptyList(),
+    @Serializable(with = ReadableList::class) val options: List<Option> = emptyList(),
+    @Serializable(with = ReadableList::class) val tasks: List<Task> = emptyList(),
+    @Serializable(with = ReadableList::class) val changes: List<Change> = emptyList(),
     val allowText: Boolean = false,
     val reasons: List<String> = emptyList(),
     val createdAt: Time? = null,
@@ -195,14 +232,17 @@ data class Session(
 data class SessionChore(val gid: String? = null, val name: String)
 
 @Serializable
-data class Current(val session: Session? = null, val question: Question? = null)
+data class Current(
+    @Serializable(with = SessionOrNull::class) val session: Session? = null,
+    @Serializable(with = QuestionOrNull::class) val question: Question? = null
+)
 
 /** [status] is `accepted`, or `ignored` for an answer to an old question. */
 @Serializable
 data class AnswerReply(
     val status: String,
-    val session: Session? = null,
-    val question: Question? = null
+    @Serializable(with = SessionOrNull::class) val session: Session? = null,
+    @Serializable(with = QuestionOrNull::class) val question: Question? = null
 )
 
 @Serializable
@@ -213,7 +253,7 @@ data class ErrorDetail(val code: String, val message: String = "")
 
 /** The tasks due on [day], the assistant's date. The app never works out "today" itself. */
 @Serializable
-data class TaskList(val day: String, val tasks: List<Task> = emptyList())
+data class TaskList(val day: String, @Serializable(with = ReadableList::class) val tasks: List<Task> = emptyList())
 
 /** Completes a whole task, one [subtask], or one block of [blockMinutes]. */
 @Serializable
@@ -234,7 +274,7 @@ data class Device(val pushToken: String, val appVersion: String, val kinds: List
 
 /** Newest first. */
 @Serializable
-data class QuestionList(val questions: List<Question>)
+data class QuestionList(@Serializable(with = ReadableList::class) val questions: List<Question>)
 
 /** A chore that's going by itself. [dueAt] is null while it waits for the answer to [questionId]. */
 @Serializable
@@ -250,7 +290,10 @@ data class Workflow(
 data class HouseTimer(val id: String, val label: String, val dueAt: Time)
 
 @Serializable
-data class Activity(val workflows: List<Workflow> = emptyList(), val timers: List<HouseTimer> = emptyList())
+data class Activity(
+    @Serializable(with = ReadableList::class) val workflows: List<Workflow> = emptyList(),
+    @Serializable(with = ReadableList::class) val timers: List<HouseTimer> = emptyList()
+)
 
 @Serializable
 data class StartWorkflow(val kind: String)
@@ -279,8 +322,12 @@ data class RestReply(val restUntil: Time? = null)
 @Serializable
 data class QuietHours(val start: String, val end: String)
 
-/** Only what changes is sent. The engine is `rules`, `shadow` or `learned`. */
-data class SettingsRequest(val quietHours: QuietHours? = null, val nudgeEngine: String? = null)
+/** Only what changes is sent. The engine is `rules`, `shadow` or `learned`, and updates are `on` or `paused`. */
+data class SettingsRequest(val quietHours: QuietHours? = null, val nudgeEngine: String? = null, val updates: String? = null)
+
+/** A newer build of this app. [version] is null when there's none. */
+@Serializable
+data class Update(val version: Int? = null, val sha256: String? = null, val size: Long? = null)
 
 @Serializable
 data class AsanaStatus(val on: Boolean = false, val lastSync: Time? = null, val failures: Int = 0)
@@ -294,8 +341,15 @@ data class HouseStatus(
     val nudgeCap: Int = 0,
     val nudgeEngine: String = "",
     val asana: AsanaStatus = AsanaStatus(),
-    val weatherUpdatedAt: Time? = null
+    val weatherUpdatedAt: Time? = null,
+    /** `on` or `paused`. Null from an assistant that can't update anything yet. */
+    val updates: String? = null,
+    @Serializable(with = ReadableList::class) val versions: List<PartVersion> = emptyList()
 )
+
+/** What a part last said it has. The watcher is there once for each computer, by its [device]. */
+@Serializable
+data class PartVersion(val part: String, val device: String? = null, val version: Int, val seenAt: Time? = null)
 
 /** [status] is `ok` or `failed`. */
 @Serializable

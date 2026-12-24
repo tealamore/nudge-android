@@ -22,6 +22,7 @@ import com.tealamore.nudge.contract.SettingsRequest
 import com.tealamore.nudge.contract.StartWorkflow
 import com.tealamore.nudge.contract.TaskList
 import com.tealamore.nudge.contract.TimerReply
+import com.tealamore.nudge.contract.Update
 import com.tealamore.nudge.contract.WorkflowReply
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.json.JsonObjectBuilder
@@ -35,14 +36,23 @@ import okhttp3.Request
 import okhttp3.RequestBody
 import okhttp3.RequestBody.Companion.toRequestBody
 import okhttp3.Response
+import java.io.File
 import java.io.IOException
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
 import java.time.Duration
 
 /** The assistant didn't answer as itself: no network, it's off, or something else is there. Try later. */
-class Unreachable(message: String, cause: Throwable? = null) : Exception(message, cause)
+open class Unreachable(message: String, cause: Throwable? = null) : Exception(message, cause)
+
+/** Something answered, but not in a way this version understands. */
+class Unreadable(message: String, cause: Throwable? = null) : Unreachable(message, cause)
 
 /** The key is wrong (401) or isn't the app's (403). Trying again won't help until it's changed. */
 class KeyRefused : Exception("The assistant refused the key")
+
+/** What was downloaded isn't the build that was offered. */
+class WrongBuild : Exception("The build isn't what was offered")
 
 /** The assistant understood and said no. Never sent again. */
 class Rejected(val status: Int, val code: String) : Exception("$status $code")
@@ -55,6 +65,9 @@ class AssistantClient(http: OkHttpClient, private val address: HttpUrl, private 
 
     // A redirect could take the key somewhere else, so none is followed.
     private val http = http.newBuilder().followRedirects(false).followSslRedirects(false).build()
+
+    /** For a whole build, which takes longer than an answer. */
+    private val patient by lazy { this.http.newBuilder().callTimeout(Duration.ofMinutes(10)).build() }
 
     fun current(): Current = call(Current.serializer(), "current")
 
@@ -119,10 +132,45 @@ class AssistantClient(http: OkHttpClient, private val address: HttpUrl, private 
                 }
             }
             request.nudgeEngine?.let { put("nudge_engine", it) }
+            request.updates?.let { put("updates", it) }
         }
     )
 
     fun copyAsana(): CopyReply = call(CopyReply.serializer(), "sync", "POST", NOTHING)
+
+    /** Whether there's a build of this app newer than [have]. */
+    fun update(have: Int): Update = call(Update.serializer(), "updates/app?have=$have")
+
+    /**
+     * Saves a build as [to]. Nothing is there under that name until all of it has arrived and is
+     * exactly what was offered, or it throws [WrongBuild].
+     */
+    fun download(offer: Offer, to: File) {
+        val unfinished = File(to.path + ".part")
+        try {
+            send("updates/app/${offer.version}/file", "GET", null, patient) { save(it, offer, unfinished) }
+            Files.move(unfinished.toPath(), to.toPath(), StandardCopyOption.REPLACE_EXISTING)
+        } finally {
+            unfinished.delete()
+        }
+    }
+
+    private fun save(response: Response, offer: Offer, to: File) {
+        val from = response.body?.byteStream() ?: throw WrongBuild()
+        var size = 0L
+        to.outputStream().use { file ->
+            val buffer = ByteArray(64 * 1024)
+            while (true) {
+                val read = from.read(buffer)
+                if (read < 0) break
+                size += read
+                // Never more than was offered, whatever keeps coming.
+                if (size > offer.size) throw WrongBuild()
+                file.write(buffer, 0, read)
+            }
+        }
+        if (!offer.isIn(to)) throw WrongBuild()
+    }
 
     /** For calls where leaving a field out means something else than sending null. */
     private fun fields(fill: JsonObjectBuilder.() -> Unit) = buildJsonObject(fill).toString().toRequestBody(JSON)
@@ -134,11 +182,17 @@ class AssistantClient(http: OkHttpClient, private val address: HttpUrl, private 
             try {
                 ContractJson.decodeFromString(reply, read(response))
             } catch (e: IllegalArgumentException) {
-                throw Unreachable("That isn't what the assistant answers", e)
+                throw Unreadable("That isn't what the assistant answers", e)
             }
         }
 
-    private fun <T> send(path: String, method: String, body: RequestBody?, onSuccess: (Response) -> T): T {
+    private fun <T> send(
+        path: String,
+        method: String,
+        body: RequestBody?,
+        http: OkHttpClient = this.http,
+        onSuccess: (Response) -> T
+    ): T {
         val request = Request.Builder()
             .url(requireNotNull(address.resolve("v1/$path")))
             .header("Authorization", "Bearer $key")

@@ -8,6 +8,7 @@ On an emulator, set the app's address to http://10.0.2.2:8420. It asks one nudge
 """
 import argparse
 import hmac
+import hashlib
 import json
 import threading
 import uuid
@@ -27,7 +28,7 @@ def now(plus=0):
 def task(gid, name, minutes, first_due="2026-12-23", pick=None):
     return {
         "gid": gid, "name": name, "minutes": minutes, "minutes_done": 0, "due_on": "2026-12-23",
-        "first_due_on": first_due, "self_running": name == "Laundry", "subtasks": [],
+        "first_due_on": first_due, "url": f"https://app.asana.com/0/0/{gid}", "self_running": name == "Laundry", "subtasks": [],
         "pick": pick or {"label": name, "minutes": minutes, "subtask": None, "block_minutes": None},
     }
 
@@ -70,6 +71,9 @@ class FakeAssistant:
         self.completions = {}
         self.workflows = []
         self.timers = {}
+        # A newer build of the app, as (version, bytes). It's sent once `send_build` is set.
+        self.build = None
+        self.send_build = threading.Event()
         self.tasks = [
             task("101", "Laundry", 10),
             task("102", "Research", 120, pick={
@@ -92,7 +96,7 @@ class FakeAssistant:
             return 200, {"session": None, "question": self.due()}
         if method == "GET" and len(parts) == 3 and parts[1] == "questions":
             found = self.questions.get(parts[2])
-            return (200, found) if found else error(404, "unknown_question")
+            return (200, found) if found else error(404, "not_found")
         if method == "POST" and len(parts) == 4 and parts[1] == "questions" and parts[3] == "answer":
             return self.answer(parts[2], body)
         if (method, path) == ("GET", "/v1/questions?status=open"):
@@ -110,6 +114,17 @@ class FakeAssistant:
             return 200, {"timer": self.timers.setdefault(body["id"], timer)}
         if method == "DELETE" and len(parts) == 3 and parts[1] == "timers":
             return (204, None) if self.timers.pop(parts[2], None) else error(409, "too_late")
+        if (method, path) == ("GET", "/v1/status"):
+            return 200, {"rest_until": None, "quiet_hours": {"start": "22:30", "end": "08:30"}, "quiet_now": False,
+                         "nudges_today": 0, "nudge_cap": 6, "nudge_engine": "rules",
+                         "asana": {"on": True, "last_sync": now(), "failures": 0}, "weather_updated_at": None,
+                         "updates": "on", "versions": [
+                             {"part": "assistant", "device": None, "version": 1, "seen_at": None}]}
+        if method == "GET" and path.startswith("/v1/updates/app?have="):
+            if not self.build or self.build[0] <= int(path.split("=")[1]):
+                return 200, {"version": None}
+            version, data = self.build
+            return 200, {"version": version, "sha256": hashlib.sha256(data).hexdigest(), "size": len(data)}
         if (method, path) == ("GET", "/v1/tasks"):
             done = {(c["task_gid"], c["subtask"]) for c, _ in self.completions.values()}
             open_tasks = [t for t in self.tasks if (t["gid"], t["pick"]["subtask"]) not in done]
@@ -123,18 +138,18 @@ class FakeAssistant:
             return 200, {"status": "completed", "undo_until": until}
         if method == "DELETE" and len(parts) == 3 and parts[1] == "completions":
             if parts[2] not in self.completions:
-                return error(404, "unknown_completion")
+                return error(404, "not_found")
             if self.completions[parts[2]][1] < now():
                 return error(409, "too_late")
             del self.completions[parts[2]]
             print("undone:", parts[2], flush=True)
-            return 200, {}
+            return 200, {"status": "undone"}
         return error(404, "no_such_path")
 
     def answer(self, question_id, body):
         asked = self.questions.get(question_id)
         if asked is None:
-            return error(404, "unknown_question")
+            return error(404, "not_found")
         if body["answer_id"] not in self.replies:
             status = "ignored"
             if asked["status"] == "open":
@@ -155,9 +170,9 @@ def error(status, code):
 def handler(fake):
     class Handler(BaseHTTPRequestHandler):
         def reply(self, status, body):
-            data = b"" if body is None else json.dumps(body).encode()
+            data = b"" if body is None else body if isinstance(body, bytes) else json.dumps(body).encode()
             self.send_response(status)
-            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Type", "application/json" if data is not body else "application/octet-stream")
             self.send_header("Content-Length", str(len(data)))
             self.end_headers()
             self.wfile.write(data)
@@ -167,6 +182,9 @@ def handler(fake):
                 return self.reply(200, {"ok": True})
             if not hmac.compare_digest(self.headers.get("Authorization", ""), f"Bearer {fake.key}"):
                 return self.reply(*error(401, "bad_key"))
+            if fake.build and self.path == f"/v1/updates/app/{fake.build[0]}/file":
+                fake.send_build.wait(9)
+                return self.reply(200, fake.build[1])
             size = int(self.headers.get("Content-Length") or 0)
             if size > LARGEST_BODY:
                 return self.reply(*error(400, "too_large"))
