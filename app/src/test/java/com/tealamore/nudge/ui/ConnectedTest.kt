@@ -39,6 +39,7 @@ import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.shadows.ShadowLog
 import org.robolectric.shadows.ShadowLooper
+import org.robolectric.shadows.ShadowToast
 import java.time.Instant
 import java.util.concurrent.Executors
 import kotlin.concurrent.thread
@@ -322,6 +323,98 @@ class ConnectedTest {
         nudge.saveSettings(nudge.settings.copy(assistantAddress = ""))
         eventually { pushes.token == null && nudge.assistant.state.value.list == null }
         assertTrue(nudge.state.value.chores.isEmpty())
+    }
+
+    // ---- Reminders that used to come through Telegram ----
+
+    private fun <A : android.app.Activity> ActivityScenario<A>.reads(): List<String> {
+        var found = emptyList<String>()
+        onActivity { a -> found = a.window.decorView.texts().map { it.text.toString() } }
+        return found
+    }
+
+    private fun <A : android.app.Activity> ActivityScenario<A>.tap(label: String) = onActivity { a ->
+        a.window.decorView.texts().first { it.isClickable && (it.text.toString() == label || it.contentDescription == label) }
+            .performClick()
+        ShadowLooper.idleMainLooper()
+    }
+
+    @Test
+    fun `laundry and a deadline are two notifications, and each goes with its question`() {
+        fake.ask("wash", "workflow", "dryer", "hang", "snooze")
+        fake.ask("bill", "deadline", "completed", "snooze", "dismiss")
+        connect()
+        eventually { shown("wash") != null && shown("bill") != null }
+        assertEquals(listOf("dryer", "hang", "snooze"), shown("wash")!!.actions.map { it.title })
+        fake.questions["wash"] = fake.questions.getValue("wash").copy(status = "replaced")
+        push("question")
+        assertNull(shown("wash"))
+        assertNotNull(shown("bill"))
+    }
+
+    @Test
+    fun `a kind this version has never heard of still shows its buttons and takes the answer`() {
+        fake.ask("dish", "dishwasher_tablet", "unload", "later", "broken", "ask_me_tomorrow")
+        connect()
+        eventually { shown("dish") != null }
+        assertEquals(3, shown("dish")!!.actions.size)
+        ActivityScenario.launch<QuestionActivity>(QuestionActivity.intent(app, "dish")).use { screen ->
+            assertTrue(screen.reads().containsAll(listOf("Question dish", "unload", "later", "broken", "ask_me_tomorrow")))
+            screen.tap("ask_me_tomorrow")
+            eventually { fake.answers.isNotEmpty() }
+        }
+        assertEquals("ask_me_tomorrow", fake.answers.single().second.option)
+    }
+
+    @Test
+    fun `answering one question on its screen doesn't open another that's waiting`() {
+        fake.ask("wash", "workflow", "dryer", "hang", "snooze")
+        fake.ask("bill", "deadline", "completed", "snooze", "dismiss")
+        connect()
+        eventually { shown("wash") != null }
+        ActivityScenario.launch<QuestionActivity>(QuestionActivity.intent(app, "wash")).use { screen ->
+            assertTrue("Question wash" in screen.reads())
+            screen.onActivity { a ->
+                a.window.decorView.texts().first { it.text.toString() == "hang" }.performClick()
+                eventually { a.isFinishing }
+            }
+        }
+        assertEquals("wash", fake.answers.single().first)
+        assertNotNull(shown("bill"))
+    }
+
+    @Test
+    fun `the morning brief lists the day, and a deadline links to its task in Asana only`() {
+        fake.ask("day", "brief", "ok")
+        fake.questions["day"] = fake.questions.getValue("day").copy(tasks = listOf(gym, study))
+        fake.ask("bill", "deadline", "completed")
+        fake.questions["bill"] = fake.questions.getValue("bill").copy(tasks = listOf(gym.copy(url = "https://app.asana.com/0/1/1")))
+        connect()
+        eventually { shown("day") != null }
+        ActivityScenario.launch<QuestionActivity>(QuestionActivity.intent(app, "day")).use { screen ->
+            assertTrue(screen.reads().containsAll(listOf("Gym, 60 min", "study, 30 min", "ok")))
+            assertFalse("Open in Asana" in screen.reads())
+        }
+        ActivityScenario.launch<QuestionActivity>(QuestionActivity.intent(app, "bill")).use { screen ->
+            screen.tap("Open in Asana")
+            assertEquals("https://app.asana.com/0/1/1", shadowOf(app).nextStartedActivity.dataString)
+        }
+        listOf("http://app.asana.com/1", "https://app.asana.com.evil.example/1", "https://x@app.asana.com/1", "javascript:1", null)
+            .forEach { assertNull(it, AsanaLink.of(it)) }
+    }
+
+    @Test
+    fun `starting laundry shows it running, and with the PC off it says nothing was started`() {
+        connect()
+        ActivityScenario.launch(MainActivity::class.java).use { screen ->
+            screen.tap("Start laundry")
+            eventually { screen.reads().any { it.startsWith("Washing, until") } }
+            assertEquals(1, fake.workflows.size)
+            fake.dropNext = 1000
+            screen.tap("Start laundry")
+            eventually { ShadowToast.getTextOfLatestToast()?.startsWith("Your assistant can't be reached") == true }
+            assertTrue("never saved for later", nudge.assistant.state.value.unsent.isEmpty())
+        }
     }
 
     private fun title() = shown()?.extras?.getCharSequence(Notification.EXTRA_TITLE)?.toString()
