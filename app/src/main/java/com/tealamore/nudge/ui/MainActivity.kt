@@ -17,16 +17,27 @@ import com.tealamore.nudge.assistant.AssistantState
 import com.tealamore.nudge.assistant.Link
 import com.tealamore.nudge.breaks.BreakState
 import com.tealamore.nudge.breaks.Chore
+import com.tealamore.nudge.contract.label
 import com.tealamore.nudge.databinding.ActivityMainBinding
 import com.tealamore.nudge.databinding.ItemChoreBinding
 import com.tealamore.nudge.databinding.ItemProblemBinding
+import com.tealamore.nudge.databinding.ItemTaskBinding
 import com.tealamore.nudge.phone.Notifications
 import com.tealamore.nudge.phone.Nudge
 import com.tealamore.nudge.phone.Problem
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import java.time.Duration
 import java.time.Instant
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
+import java.time.format.DateTimeParseException
 import java.util.Date
+import java.util.Locale
 
 /** What's planned, the chores, and the one button that starts or stops it all. */
 class MainActivity : AppCompatActivity() {
@@ -57,6 +68,18 @@ class MainActivity : AppCompatActivity() {
                 combine(nudge.state, nudge.assistant.state, ::Pair).collect { (own, assistant) ->
                     show(own)
                     showLink(assistant)
+                    showTasks(assistant)
+                }
+            }
+        }
+        binding.undo.setOnClickListener { nudge.undo() }
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.STARTED) {
+                nudge.assistant.state.map { it.undo }.distinctUntilChanged().collectLatest {
+                    // Takes the Undo button away once Asana is about to be told.
+                    val until = nudge.assistant.expireUndo() ?: return@collectLatest
+                    delay(Duration.between(Instant.now(), until).toMillis().coerceAtLeast(0) + 50)
+                    nudge.assistant.expireUndo()
                 }
             }
         }
@@ -79,7 +102,7 @@ class MainActivity : AppCompatActivity() {
                 if (saved == 0) getString(R.string.link_unreachable)
                 else resources.getQuantityString(R.plurals.link_unreachable_saved, saved, saved)
             Link.KEY_REFUSED -> getString(R.string.link_key_refused)
-            Link.OK -> getString(R.string.link_ok)
+            Link.OK -> getString(if (nudge.hasPushes) R.string.link_ok else R.string.link_ok_no_pushes)
             Link.NOT_SET_UP, Link.UNKNOWN -> null
         }
         binding.link.isVisible = message != null
@@ -117,9 +140,46 @@ class MainActivity : AppCompatActivity() {
         showChores(state.chores)
     }
 
+    private fun showTasks(assistant: AssistantState) {
+        val list = assistant.list
+        binding.todayTitle.isVisible = list != null
+        binding.noTasks.isVisible = list != null && list.tasks.isEmpty()
+        binding.tasks.removeAllViews()
+        list?.tasks?.forEach { task ->
+            val row = ItemTaskBinding.inflate(layoutInflater, binding.tasks, true)
+            val minutes = task.pick?.minutes ?: task.minutes
+            row.name.text = minutes?.let { getString(R.string.chore_with_minutes, task.label, it) } ?: task.label
+            val details = listOfNotNull(
+                task.name.takeIf { it != task.label },
+                task.firstDueOn?.takeIf { it != task.dueOn }?.let { getString(R.string.late_since, shortDate(it)) }
+            )
+            row.details.isVisible = details.isNotEmpty()
+            row.details.text = details.joinToString(", ")
+            row.complete.contentDescription = getString(R.string.complete_task, task.label)
+            row.complete.setOnClickListener { nudge.complete(task) }
+        }
+        val undo = assistant.undo
+        binding.undoBar.isVisible = undo != null || assistant.tooLate != null
+        binding.undo.isVisible = undo != null
+        binding.undoText.text = when {
+            undo != null -> getString(R.string.completed_task, undo.name)
+            assistant.tooLate != null -> getString(R.string.too_late, assistant.tooLate)
+            else -> null
+        }
+    }
+
+    /** "Dec 21". A date the app can't read is shown as it came. */
+    private fun shortDate(date: String): String = try {
+        LocalDate.parse(date).format(DateTimeFormatter.ofPattern(DateFormat.getBestDateTimePattern(Locale.getDefault(), "MMMd")))
+    } catch (e: DateTimeParseException) {
+        date
+    }
+
     private fun openQuestion(id: String) = startActivity(QuestionActivity.intent(this, id))
 
-    private fun showChores(chores: List<Chore>) {
+    private fun showChores(all: List<Chore>) {
+        // Tasks from your list have a place of their own above.
+        val chores = all.filter { it.task == null }
         val open = nudge.openChores().map { it.id }
         binding.noChores.isVisible = chores.isEmpty()
         binding.chores.removeAllViews()

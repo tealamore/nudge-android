@@ -50,6 +50,15 @@ class Notifications(private val context: Context) {
 
     fun showAssistantQuestion(question: Question?) = showQuestion(question, ASSISTANT_QUESTION)
 
+    /** A push came but the assistant can't be reached. Tapping it opens the app, which tries again. */
+    fun showPlainCheckIn() = post(
+        ASSISTANT_QUESTION,
+        base(QUESTION_CHANNEL, context.getString(R.string.time_for_a_check_in))
+            .setContentIntent(openMain())
+            .setAutoCancel(true)
+            .build()
+    )
+
     private fun showQuestion(question: Question?, id: Int = QUESTION) {
         manager.cancel(id)
         if (question != null) post(id, build(question))

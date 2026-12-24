@@ -105,6 +105,9 @@ data class Task(
     val pick: Pick? = null
 )
 
+/** What's being offered: "study" for one subtask of Research, or the task's own name. */
+val Task.label get() = pick?.label ?: name
+
 /** Something the start of the day did to a task: finished it, or bumped it to today. */
 @Serializable
 data class Change(
@@ -180,3 +183,24 @@ data class ErrorReply(val error: ErrorDetail)
 
 @Serializable
 data class ErrorDetail(val code: String, val message: String = "")
+
+/** The tasks due on [day], the assistant's date. The app never works out "today" itself. */
+@Serializable
+data class TaskList(val day: String, val tasks: List<Task> = emptyList())
+
+/** Completes a whole task, one [subtask], or one block of [blockMinutes]. */
+@Serializable
+data class Completion(
+    val id: String,
+    val taskGid: String,
+    val subtask: String? = null,
+    val blockMinutes: Int? = null,
+    val completedAt: Time
+)
+
+/** [status] is `completed` or `already_completed`. The second one can't be undone. */
+@Serializable
+data class CompletionReply(val status: String, val undoUntil: Time? = null)
+
+@Serializable
+data class Device(val pushToken: String, val appVersion: String)

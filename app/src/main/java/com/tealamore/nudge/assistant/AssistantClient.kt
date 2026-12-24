@@ -2,10 +2,14 @@ package com.tealamore.nudge.assistant
 
 import com.tealamore.nudge.contract.Answer
 import com.tealamore.nudge.contract.AnswerReply
+import com.tealamore.nudge.contract.Completion
+import com.tealamore.nudge.contract.CompletionReply
 import com.tealamore.nudge.contract.ContractJson
 import com.tealamore.nudge.contract.Current
+import com.tealamore.nudge.contract.Device
 import com.tealamore.nudge.contract.ErrorReply
 import com.tealamore.nudge.contract.Question
+import com.tealamore.nudge.contract.TaskList
 import kotlinx.serialization.KSerializer
 import okhttp3.HttpUrl
 import okhttp3.MediaType.Companion.toMediaType
@@ -45,6 +49,21 @@ class AssistantClient(http: OkHttpClient, private val address: HttpUrl, private 
         "POST",
         ContractJson.encodeToString(Answer.serializer(), answer).toRequestBody(JSON)
     )
+
+    fun tasks(): TaskList = call(TaskList.serializer(), "tasks")
+
+    fun complete(completion: Completion): CompletionReply = call(
+        CompletionReply.serializer(),
+        "completions",
+        "POST",
+        ContractJson.encodeToString(Completion.serializer(), completion).toRequestBody(JSON)
+    )
+
+    /** Throws [Rejected] with [TOO_LATE] once Asana has been told. */
+    fun undo(completionId: String) = send("completions/${segment(completionId)}", "DELETE", null) { }
+
+    fun register(device: Device) =
+        send("device", "PUT", ContractJson.encodeToString(Device.serializer(), device).toRequestBody(JSON)) { }
 
     private fun <T> call(reply: KSerializer<T>, path: String, method: String = "GET", body: RequestBody? = null): T =
         send(path, method, body) { response ->
@@ -93,6 +112,7 @@ class AssistantClient(http: OkHttpClient, private val address: HttpUrl, private 
 
     companion object {
         private val JSON = "application/json; charset=utf-8".toMediaType()
+        const val TOO_LATE = "too_late"
         private const val LARGEST_REPLY = 1024L * 1024
 
         fun http(): OkHttpClient = OkHttpClient.Builder()
