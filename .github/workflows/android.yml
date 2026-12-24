@@ -59,6 +59,7 @@ jobs:
 
       - name: Build the version for your phone, not signed yet
         env:
+          APP_VERSION: ${{ github.event_name == 'push' && github.run_number || 1 }}
           FIREBASE_FILE: ${{ secrets.FIREBASE_FILE }}
         run: |
           if [ -n "$FIREBASE_FILE" ]; then printf '%s' "$FIREBASE_FILE" > app/google-services.json; fi
@@ -143,6 +144,9 @@ jobs:
     env:
       SIGNING_KEY: ${{ secrets.SIGNING_KEY }}
       SIGNING_PASSWORD: ${{ secrets.SIGNING_PASSWORD }}
+      VERSION: ${{ github.run_number }}
+      # The version of the spec's contract this app depends on. Raise it when it needs something new.
+      NEEDS_CONTRACT: 1
     steps:
       - if: env.SIGNING_KEY == ''
         run: echo "::notice::There's no signing key yet, so there's nothing to install. The README has the steps."
@@ -152,23 +156,38 @@ jobs:
         with:
           name: app-unsigned
 
-      - if: env.SIGNING_KEY != ''
-        env:
-          GH_TOKEN: ${{ github.token }}
+      - name: Sign it
+        if: env.SIGNING_KEY != ''
         run: |
           tools="$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)"
           trap 'rm -f "$RUNNER_TEMP/key.p12"' EXIT
           (umask 077; printf '%s' "$SIGNING_KEY" | base64 --decode > "$RUNNER_TEMP/key.p12")
           "$tools/zipalign" -P 16 -f 4 app-release-unsigned.apk aligned.apk
+          mkdir -p signed
           "$tools/apksigner" sign --ks "$RUNNER_TEMP/key.p12" --ks-type PKCS12 \
-            --ks-pass env:SIGNING_PASSWORD --out nudge.apk aligned.apk
-          "$tools/apksigner" verify --print-certs nudge.apk
-          number="$("$tools/aapt2" dump badging nudge.apk | sed -n "s/.*versionCode='\([0-9]*\)'.*/\1/p")"
-          export GH_REPO="$GITHUB_REPOSITORY"
-          # Running the same commit again replaces its file.
-          if gh release view "build-$number" > /dev/null 2>&1; then
-            gh release upload "build-$number" nudge.apk --clobber
+            --ks-pass env:SIGNING_PASSWORD --v4-signing-enabled false --out signed/nudge.apk aligned.apk
+          "$tools/apksigner" verify --print-certs signed/nudge.apk
+          "$tools/aapt2" dump badging signed/nudge.apk | grep -q "versionCode='$VERSION'"
+          printf '{"version": %d, "commit": "%s", "needs_contract": %d}\n' "$VERSION" "$GITHUB_SHA" "$NEEDS_CONTRACT" > signed/build.json
+
+      # The assistant's updater takes it from here.
+      - if: env.SIGNING_KEY != ''
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: nudge
+          path: signed/
+          overwrite: true
+
+      - name: Put it on the Releases page
+        if: env.SIGNING_KEY != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          # Running the same commit again replaces its files.
+          if gh release view "build-$VERSION" > /dev/null 2>&1; then
+            gh release upload "build-$VERSION" signed/nudge.apk signed/build.json --clobber
           else
-            gh release create "build-$number" nudge.apk --target "$GITHUB_SHA" --title "Build $number" \
-              --notes "Open nudge.apk on your phone to install it over the one you have."
+            gh release create "build-$VERSION" signed/nudge.apk signed/build.json --target "$GITHUB_SHA" \
+              --title "Build $VERSION" --notes "Open nudge.apk on your phone to install it over the one you have."
           fi
