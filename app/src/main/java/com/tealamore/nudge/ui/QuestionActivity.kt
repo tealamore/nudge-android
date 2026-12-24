@@ -241,7 +241,7 @@ class QuestionActivity : AppCompatActivity() {
     private fun drawButtons(question: Question) {
         binding.buttons.removeAllViews()
         if (choosing) {
-            addButton(binding.buttons, getString(R.string.use_this_chore), R.layout.button_big) {
+            addButton(binding.buttons, getString(R.string.use_typed), R.layout.button_big) {
                 answerTyped(question, Opt.OTHER)
             }
             addButton(binding.buttons, getString(R.string.back), R.layout.button_tonal) {
@@ -253,7 +253,9 @@ class QuestionActivity : AppCompatActivity() {
         // Undo sits beside each change instead.
         question.options.filter { it.id != Opt.UNDO }.forEachIndexed { index, option ->
             val style = if (index == 0) R.layout.button_big else R.layout.button_tonal
-            addButton(binding.buttons, option.label, style) { tapped(question, option) }
+            // Tapping a chore is an answer by itself, so this button is only for a typed one.
+            val label = if (option.id == Opt.TASK) getString(R.string.use_typed) else option.label
+            addButton(binding.buttons, label, style) { tapped(question, option) }
         }
     }
 
@@ -313,7 +315,8 @@ class QuestionActivity : AppCompatActivity() {
     private fun example(): Question? = intent.getStringExtra(EXAMPLE)?.let(Examples::of)
 
     private fun label(task: Task): String {
-        val name = task.label
+        // "read" alone doesn't say what for.
+        val name = if (task.label == task.name) task.name else getString(R.string.part_of_task, task.name, task.label)
         val minutes = task.pick?.minutes ?: task.minutes
         return minutes?.let { getString(R.string.chore_with_minutes, name, it) } ?: name
     }

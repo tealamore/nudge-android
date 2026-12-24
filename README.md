@@ -18,36 +18,32 @@ A chore that runs by itself, like laundry, is suggested first. Every number is i
 
 ## Install it on your phone
 
-Each time a pull request is merged, GitHub builds the app and signs it with your key. Every new version then installs over the last one and keeps your chores and settings.
+Everything here is yours to do, because it uses your key, your accounts and your phone. Steps 1 to 5 are on the PC and only needed once.
 
-### Once: make your key
-
-1. On your PC, start Docker Desktop, open PowerShell in a folder outside this repository, and run this. It asks you to make up a password.
+1. **Make your key.** Start Docker Desktop, open PowerShell in an empty folder and run this. It asks you to make up a password.
 
    ```powershell
    docker run --rm -it -v "${PWD}:/key" -w /key eclipse-temurin:21 keytool -genkeypair -keystore nudge.p12 -storetype PKCS12 -alias nudge -keyalg RSA -keysize 4096 -validity 36500 -dname CN=Nudge
    ```
 
-2. Copy the key as text:
+2. **Copy it as text:**
 
    ```powershell
    [Convert]::ToBase64String([IO.File]::ReadAllBytes("$PWD/nudge.p12")) | Set-Clipboard
    ```
 
-3. On GitHub, open this repository's **Settings > Secrets and variables > Actions**. Add a secret named `SIGNING_KEY` and paste the text. Add another named `SIGNING_PASSWORD` with your password. If something was merged before this, open **Actions**, choose the newest run and **Re-run all jobs**.
-4. Clear the copied key from Windows' clipboard history: press **Win + V** and choose **Clear all**.
-5. Keep `nudge.p12` and its password somewhere safe, like your password manager. If you lose them, the next version can't install over the one you have.
+3. **Give it to GitHub.** In this repository, open **Settings > Secrets and variables > Actions**. Add a secret named `SIGNING_KEY` and paste. Add another named `SIGNING_PASSWORD` with the password.
+4. **Put it away.** Keep `nudge.p12` and its password in your password manager. Without them, a new version can't install over the old one. Then press **Win + V** and choose **Clear all**.
+5. **Build it.** Open **Actions**, choose the newest run on `main` and **Re-run all jobs**.
+6. **On your phone,** open this repository's **Releases** page, signed in to GitHub, and download **nudge.apk** from the newest one.
+7. **Open the file** and allow your browser to install apps when Android asks. Google may offer to scan it first, because it isn't from the Play Store.
+8. **Open Nudge** and allow notifications. If it shows anything in red at the top, tap **Fix** beside it.
+
+It works by itself now: add a chore, tap **I'm starting to play**, and it rings.
+
+Every merge makes a new release, and it installs over the last one. **Pre-release** means that it hasn't been through the nightly test on an emulator yet. The **Run** button in Android Studio signs with another key, so don't use it on your phone. If you did, remove that copy first. Its chores go with it.
 
 Anyone who can push a branch to this repository could add a workflow that reads the key. Today that's only you and Claude, so think of this before you give someone else access.
-
-### Each version
-
-1. Merge the pull request and give GitHub a few minutes to build it.
-2. On your phone, open this repository's **Releases** page, signed in to GitHub, and download **nudge.apk** from the newest one. **Pre-release** means that it hasn't been through the nightly test on an emulator yet.
-3. Open it. The first time, Android asks whether your browser may install apps.
-4. When the app opens, allow notifications.
-
-The **Run** button in Android Studio signs with a different key, so use it on an emulator and not on your phone. If you already did, remove that copy first. Its chores go with it.
 
 While the phone is locked, nothing names a chore unless you allow it in the app's settings. If your phone shows notifications in full on its lock screen, the app's say only "Time for a break" or "Time for a check-in", also while you use the phone. Hide sensitive notifications in the phone's own lock screen settings, and they show the whole question once it's unlocked.
 
@@ -55,12 +51,22 @@ While the phone is locked, nothing names a chore unless you allow it in the app'
 
 The app works by itself. Once it's connected, it also asks what your assistant asks, and sends your answers back.
 
-1. On the PC that runs the assistant, install [Tailscale](https://tailscale.com/download) and sign in. Do the same on the phone.
-2. In Tailscale's admin page, open **DNS** and choose **Enable HTTPS**. Your PC's Tailscale name then appears in a public list, so rename the PC there first if its name says anything private.
-3. On the PC, run `tailscale serve --bg 8420`. It prints an address that starts with `https://`.
-4. In the app, open **Settings**, type that address and the app's key, and tap **Save**. The main screen says when it's connected.
+Yours to do, with the assistant already running on the PC:
 
-If the assistant moves to a server, only the address changes. With no way to reach it, the app saves your answers and sends them in order once it's back.
+1. **Tailscale on both.** Install [Tailscale](https://tailscale.com/download) on the PC and the phone, and sign in with the same account.
+2. **Name the PC.** In Tailscale's admin page, open **Machines** and give the PC a plain name like `home`. The next step puts that name on a public list.
+3. **Turn on https.** Open **DNS** there and choose **Enable HTTPS**.
+4. **Share the port.** On the PC, run `tailscale serve --bg 8420`. It prints an address that starts with `https://`.
+5. **Let the assistant answer to it.** In the assistant's `.env`, set `API_HOSTS` to that address without `https://` or a slash, like `home.example.ts.net`. In its folder, run `docker compose up -d`.
+6. **Make the app's key.** In the same folder, run this. It shows the key once.
+
+   ```powershell
+   docker compose exec assistant python -m assistant.keys new app phone
+   ```
+
+7. **On the phone,** open **Settings** in Nudge, type the address and the key, and tap **Save**. The main screen says when it's connected, or what's still in the way. To avoid typing the key, save it in your password manager and paste it.
+
+If the assistant moves to a server, only the address changes. With no way to reach it, the app saves your answers and sends them in order once it's back. A break it planned for a game still rings, because the phone has an alarm of its own for that.
 
 Your chores for the day then come from the assistant. **Complete** marks one as done, with **Undo** for 30 seconds before Asana hears about it.
 
@@ -74,14 +80,17 @@ The app looks for a new version once a day and when you open it, and installs it
 
 ### Pushes
 
-Without this step everything works, but questions only show when you open the app.
+Your list, **Complete**, laundry, timers and **I'm free** work without this. For the assistant to ask or remind you in the app, it has to be able to wake your phone. Until then it keeps using Telegram.
+
+These are yours too, because the project belongs to your Google account:
 
 1. At [console.firebase.google.com](https://console.firebase.google.com), create a project. You don't need Google Analytics.
 2. Add an Android app to it with the package name `com.tealamore.nudge`.
 3. Download `google-services.json` and open it in Notepad. On GitHub, open this repository's **Settings > Secrets and variables > Actions**, add a secret named `FIREBASE_FILE`, and paste the whole file.
 4. Under **Actions**, open the newest run on `main` and choose **Re-run all jobs**. Then install the new version from **Releases**.
+5. The assistant needs a Firebase key of its own to send pushes. "Your phone" in its README says how.
 
-The assistant needs its own Firebase file to send pushes. A push only says that there's something new. What it is comes straight from the assistant, so Google never sees it.
+A push only says that there's something new. What it is comes straight from the assistant, so Google never sees it.
 
 ## How it's built
 

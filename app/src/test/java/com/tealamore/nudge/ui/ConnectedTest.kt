@@ -551,7 +551,7 @@ class ConnectedTest {
         connect()
         eventually { shown("day") != null }
         ActivityScenario.launch<QuestionActivity>(QuestionActivity.intent(app, "day")).use { screen ->
-            assertTrue(screen.reads().containsAll(listOf("Gym, 60 min", "study, 30 min", "ok")))
+            assertTrue(screen.reads().containsAll(listOf("Gym, 60 min", "Research: study, 30 min", "ok")))
             assertFalse("Open in Asana" in screen.reads())
         }
         ActivityScenario.launch<QuestionActivity>(QuestionActivity.intent(app, "bill")).use { screen ->
@@ -615,7 +615,7 @@ class ConnectedTest {
         fake.dropNext = 1000
         ActivityScenario.launch(HouseActivity::class.java).use { screen ->
             eventually { ShadowToast.getTextOfLatestToast()?.startsWith("Your assistant can't be reached") == true }
-            assertTrue(screen.reads().any { it.startsWith("Last reached") })
+            assertTrue(screen.reads().any { it == "Reached just now" })
             screen.onActivity { assertFalse(it.findViewById<View>(R.id.quietStart).isEnabled) }
         }
     }

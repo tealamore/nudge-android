@@ -362,7 +362,7 @@ class BreakRules(
             sessionId = state.session?.id,
             alert = Alert.SILENT,
             text = if (open.isEmpty()) "What should the break be for?" else "Which chore for the break?",
-            options = listOf(Option(Opt.TASK, "Use this")),
+            options = listOf(Option(Opt.TASK, "Use what I typed")),
             tasks = open.take(SHORT_LIST).map(::asTask),
             allowText = true,
             createdAt = now

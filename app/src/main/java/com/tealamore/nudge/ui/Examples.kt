@@ -35,7 +35,7 @@ object Examples {
             kind, "How long will you play?",
             "60" to "1 hour", "120" to "2 hours", Opt.NO_PLAN to "No plan"
         )
-        Kind.PICK_CHORE -> question(kind, "Which chore for the break?", Opt.TASK to "Use this")
+        Kind.PICK_CHORE -> question(kind, "Which chore for the break?", Opt.TASK to "Use what I typed")
             .copy(tasks = listOf(laundry, gym), allowText = true)
         Kind.TIME_UP -> question(
             kind, "Pause for this, then come back: Laundry",

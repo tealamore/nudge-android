@@ -253,7 +253,7 @@ class Nudge(
         } catch (e: Unreachable) {
             Outcome.Failed(R.string.not_started_unreachable)
         } catch (e: KeyRefused) {
-            Outcome.Failed(R.string.link_key_refused)
+            Outcome.Failed(if (e.why == Link.KEY_REFUSED) R.string.link_key_refused else R.string.not_accepted_yet)
         } catch (e: Rejected) {
             sync()
             Outcome.Failed(if (e.code == AssistantClient.TOO_LATE) R.string.timer_too_late else R.string.not_possible)
@@ -297,6 +297,14 @@ class Nudge(
         private const val QUESTION_PUSH = "question"
         private const val CLOSED_PUSH = "session_closed"
         private val PUSH_TYPES = setOf(QUESTION_PUSH, "session", CLOSED_PUSH)
+
+        /** What to change when the assistant refuses the app. */
+        @StringRes
+        fun whyRefused(link: Link) = when (link) {
+            Link.ADDRESS_REFUSED -> R.string.link_address_refused
+            Link.KEY_OF_ANOTHER -> R.string.link_key_of_another
+            else -> R.string.link_key_refused
+        }
 
         fun parseAddress(text: String): Address =
             Address.parse(text, NetworkSecurityPolicy.getInstance()::isCleartextTrafficPermitted)

@@ -49,7 +49,7 @@ open class Unreachable(message: String, cause: Throwable? = null) : Exception(me
 class Unreadable(message: String, cause: Throwable? = null) : Unreachable(message, cause)
 
 /** The key is wrong (401) or isn't the app's (403). Trying again won't help until it's changed. */
-class KeyRefused : Exception("The assistant refused the key")
+class KeyRefused(val why: Link = Link.KEY_REFUSED) : Exception("The assistant refused the key")
 
 /** What was downloaded isn't the build that was offered. */
 class WrongBuild : Exception("The build isn't what was offered")
@@ -219,7 +219,12 @@ class AssistantClient(http: OkHttpClient, private val address: HttpUrl, private 
         } catch (e: IllegalArgumentException) {
             return Unreachable("Something else answered ${response.code}", e)
         }
-        return if (response.code == 401 || response.code == 403) KeyRefused() else Rejected(response.code, error.code)
+        return when {
+            error.code == "bad_host" -> KeyRefused(Link.ADDRESS_REFUSED)
+            error.code == "wrong_part" -> KeyRefused(Link.KEY_OF_ANOTHER)
+            response.code == 401 || response.code == 403 -> KeyRefused()
+            else -> Rejected(response.code, error.code)
+        }
     }
 
     private fun read(response: Response): String {

@@ -27,6 +27,7 @@
     <string name="answer_question">Answer: %1$s</string>
     <string name="your_chores">Your chores</string>
     <string name="no_chores">Nothing here yet. Add the chores you\'d want to pause a game for.</string>
+    <string name="no_chores_beside_list">Anything you\'d pause a game for that isn\'t in Asana can go here.</string>
     <string name="chore_name">Chore</string>
     <string name="chore_minutes">Min</string>
     <string name="add">Add</string>
@@ -43,7 +44,8 @@
     <string name="problem_sound">Your phone\'s alarm sound is set to none, so breaks won\'t make a sound.</string>
     <string name="problem_volume">Your alarm volume is at zero, so breaks won\'t make a sound.</string>
 
-    <string name="use_this_chore">Use this</string>
+    <string name="use_typed">Use what I typed</string>
+    <string name="part_of_task">%1$s: %2$s</string>
     <string name="type_a_chore">Or type one</string>
     <string name="type_something_first">Type a chore first</string>
     <string name="pick_or_type">Which one has to come first?</string>
@@ -60,14 +62,20 @@
     <string name="sending">One moment…</string>
     <string name="answer_saved">Saved. Your assistant gets it once the phone can reach it.</string>
     <string name="link_ok">Connected to your assistant</string>
-    <string name="link_unreachable">Can\'t reach your assistant right now</string>
+    <string name="link_unreachable">Can\'t reach your assistant right now.</string>
+    <string name="as_of">This is how it was at %1$s.</string>
     <plurals name="link_unreachable_saved">
         <item quantity="one">Can\'t reach your assistant right now. %d answer is saved and goes once it\'s back.</item>
         <item quantity="other">Can\'t reach your assistant right now. %d answers are saved and go once it\'s back.</item>
     </plurals>
+    <string name="link_connecting">Connecting to your assistant…</string>
+    <string name="link_never_reached">Can\'t reach your assistant yet. Check that Tailscale is on here and on your PC, that the PC is awake, and that the address in Settings is right.</string>
+    <string name="link_address_refused">Your assistant answered, but it doesn\'t accept this address yet. On the PC, add the address without https:// to API_HOSTS in the assistant\'s .env file, then run docker compose up -d.</string>
+    <string name="link_key_of_another">That key is for another program. Make one for the app, and put it in Settings.</string>
+    <string name="not_accepted_yet">Your assistant doesn\'t accept this app yet. The main screen says why.</string>
     <string name="link_key_refused">Your assistant didn\'t accept the key. Check it in Settings.</string>
 
-    <string name="link_ok_no_pushes">Connected to your assistant. Pushes aren\'t set up in this build, so questions show when you open the app.</string>
+    <string name="link_ok_no_pushes">Connected to your assistant. Pushes aren\'t set up in this build, so it can\'t ask or remind you here yet.</string>
     <string name="today">Today</string>
     <string name="no_tasks">Nothing left on today\'s list.</string>
     <string name="complete">Complete</string>
@@ -96,7 +104,7 @@
     <string name="cancel_timer">Cancel %1$s</string>
     <string name="start">Start</string>
     <string name="not_connected">Connect the app to your assistant in Settings first.</string>
-    <string name="not_started_unreachable">Your assistant can\'t be reached, so nothing was started or changed. Try again once it\'s back.</string>
+    <string name="not_started_unreachable">Your assistant can\'t be reached, so nothing changed.</string>
     <string name="not_possible">Your assistant didn\'t accept that.</string>
     <string name="open_in_asana">Open in Asana</string>
     <string name="no_browser">There\'s no browser to open this with.</string>
@@ -104,6 +112,7 @@
     <string name="im_free">I\'m free</string>
     <string name="nothing_fits">Nothing on your list fits right now.</string>
     <string name="last_reached">Last reached %1$s</string>
+    <string name="reached_now">Reached just now</string>
     <string name="never_reached">Not reached yet</string>
     <string name="rest">Rest</string>
     <string name="rest_1_hour">Rest for 1 hour</string>
@@ -159,7 +168,7 @@
     <string name="key_wrong">A key has no spaces or special letters</string>
 
     <string name="break_timer">Break timer</string>
-    <string name="in_minutes">All in minutes.</string>
+    <string name="in_minutes">For breaks that this phone plans by itself. All in minutes.</string>
     <string name="lock_screen">Lock screen</string>
     <string name="show_on_lock_screen">Show chore names while the phone is locked</string>
     <string name="lock_screen_note">Your phone shows notifications in full while it\'s locked, so Nudge\'s don\'t name anything. To see names in them while you use the phone, hide sensitive notifications in its lock screen settings.</string>
