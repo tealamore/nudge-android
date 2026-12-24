@@ -7,6 +7,7 @@ import android.app.NotificationManager
 import android.content.Context
 import android.content.Intent
 import android.media.AudioAttributes
+import android.provider.Settings
 import androidx.test.core.app.ApplicationProvider
 import com.tealamore.nudge.NudgeApp
 import com.tealamore.nudge.contract.Kind
@@ -42,6 +43,8 @@ class NudgeTest {
         ShadowAlarmManager.setCanScheduleExactAlarms(true)
         shadowOf(app).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
         app.now = { now }
+        hideSensitive(app, true)
+        Settings.System.putString(app.contentResolver, Settings.System.ALARM_ALERT, "content://media/alarm/1")
         nudge.addChore("Laundry", 10)
     }
 
@@ -59,6 +62,8 @@ class NudgeTest {
     }
 
     private fun shown(id: Int): Notification? = shadowOf(notifications).getNotification(id)
+
+    private fun Notification.title() = extras.getCharSequence(Notification.EXTRA_TITLE).toString()
 
     private fun Notification.press(label: String) {
         val intent = shadowOf(actions.first { it.title == label }.actionIntent).savedIntent
@@ -184,6 +189,42 @@ class NudgeTest {
     }
 
     @Test
+    fun `on a phone that shows notifications in full while locked, none of them names a chore`() {
+        hideSensitive(app, false)
+        playUntilRing()
+        val ring = shown(Notifications.QUESTION)!!
+        assertEquals("Time for a break", ring.title())
+        assertEquals(listOf("Doing it", "Snooze 15 min", "Not this"), ring.actions.map { it.title })
+        assertFalse(ring.extras.toString().contains("Laundry"))
+        tap("doing")
+        assertEquals("Time for a check-in", shown(Notifications.QUESTION)!!.title())
+        assertNull(shown(Notifications.QUESTION)!!.actions)
+        nudge.stopPlaying()
+        assertEquals("When you're ready: Laundry", nudge.state.value.note)
+        assertEquals("Open Nudge for a note", shown(Notifications.NOTE)!!.title())
+
+        nudge.saveSettings(nudge.settings.copy(showOnLockScreen = true))
+        playUntilRing()
+        assertEquals("Pause for this, then come back: Laundry", shown(Notifications.QUESTION)!!.title())
+    }
+
+    @Test
+    fun `the heads-up names nothing, so it always shows`() {
+        hideSensitive(app, false)
+        nudge.startPlaying()
+        tap("60")
+        pass(50)
+        assertEquals("10 minutes left, find a place to save.", shown(Notifications.NOTE)!!.title())
+    }
+
+    @Test
+    fun `an alarm sound set to none is a problem the app names`() {
+        assertFalse(Problem.ALARM_SOUND_NONE in Problem.find(app))
+        Settings.System.putString(app.contentResolver, Settings.System.ALARM_ALERT, null)
+        assertTrue(Problem.ALARM_SOUND_NONE in Problem.find(app))
+    }
+
+    @Test
     fun `a locked screen that hides private notifications shows no chore`() {
         playUntilRing()
         val public = shown(Notifications.QUESTION)!!.publicVersion
@@ -221,4 +262,9 @@ class NudgeTest {
         tap(Opt.COMPLETED)
         assertEquals(Notifications.QUESTION_CHANNEL, shown(Notifications.QUESTION)?.channelId)
     }
+}
+
+/** The phone's own setting for what its lock screen shows of a notification. */
+fun hideSensitive(context: Context, hide: Boolean) {
+    Settings.Secure.putInt(context.contentResolver, "lock_screen_allow_private_notifications", if (hide) 0 else 1)
 }

@@ -27,7 +27,7 @@ You need [Android Studio](https://developer.android.com/studio) and a USB cable.
 
 This is a test copy, signed with a key that Android Studio made on your PC. A signed version can't install over it, so you'd remove this one first, and its chores with it.
 
-To hide chore names in notifications on the lock screen too, turn off sensitive notifications in the phone's own lock screen settings. The ring screen hides them unless you change it in the app's settings.
+While the phone is locked, nothing names a chore unless you allow it in the app's settings. If your phone shows notifications in full on its lock screen, the app's say only "Time for a break" or "Time for a check-in", also while you use the phone. Hide sensitive notifications in the phone's own lock screen settings, and they show the whole question once it's unlocked.
 
 ## How it's built
 
