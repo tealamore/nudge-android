@@ -662,7 +662,9 @@ def explain():
         "on screen": texts, "on top": on_top, "locked": locked, "alarm": ring_alarm, "awake": awake,
         "notifications": lambda: [block[:400] for block in notifications()],
         "hung": hung, "crashes": lambda: adb("logcat", "-d", "-b", "crash", check=False)[-3000:],
-        "app log": lambda: sh(f"logcat -d --pid=$(pidof {APP}) | tail -25", check=False),
+        "update": lambda: sh(f"run-as {APP} cat files/update.json", check=False).strip(),
+        "background work": lambda: sh("logcat -d | grep ' WM-' | grep -v Constraint | tail -40", check=False),
+        "app log": lambda: sh(f"logcat -d --pid=$(pidof {APP}) | grep -v ' WM-' | tail -25", check=False),
     }.items():
         try:
             print(f"    {name}: {look()}")
