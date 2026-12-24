@@ -3,6 +3,7 @@ package com.tealamore.nudge.data
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.json.Json
 import java.io.File
+import java.io.FileOutputStream
 import java.io.IOException
 import java.nio.file.Files
 import java.nio.file.StandardCopyOption
@@ -26,7 +27,11 @@ class JsonFile<T>(
         if (value == cached) return
         file.parentFile?.mkdirs()
         val next = File(file.path + ".new")
-        next.writeText(json.encodeToString(serializer, value))
+        FileOutputStream(next).use {
+            it.write(json.encodeToString(serializer, value).toByteArray())
+            // On the disk before the swap, or a dead battery could leave an empty file in its place.
+            it.fd.sync()
+        }
         Files.move(next.toPath(), file.toPath(), StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE)
         cached = value
     }
