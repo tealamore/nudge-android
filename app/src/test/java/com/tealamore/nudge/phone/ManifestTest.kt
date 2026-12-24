@@ -1,7 +1,9 @@
 package com.tealamore.nudge.phone
 
+import android.content.pm.ActivityInfo
 import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
+import android.content.pm.ServiceInfo
 import androidx.test.core.app.ApplicationProvider
 import com.tealamore.nudge.NudgeApp
 import org.junit.Assert.assertEquals
@@ -29,6 +31,16 @@ class ManifestTest {
             .filter { it.exported && it.name.startsWith("com.tealamore") }
             .map { it.name.substringAfterLast('.') }
         assertEquals(listOf("MainActivity"), open)
+    }
+
+    @Test
+    fun `whatever a library opens to others needs a permission only Android has`() {
+        val unguarded = listOf(info.activities, info.receivers, info.services)
+            .flatMap { it.orEmpty().toList() }
+            .filter { it.exported && !it.name.startsWith("com.tealamore") && !it.name.startsWith("androidx.test") }
+            .filter { (it as? ActivityInfo)?.permission == null && (it as? ServiceInfo)?.permission == null }
+            .map { it.name }
+        assertEquals(emptyList<String>(), unguarded)
     }
 
     @Test
