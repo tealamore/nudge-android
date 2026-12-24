@@ -42,7 +42,7 @@ Anyone who can push a branch to this repository could add a workflow that reads 
 ### Each version
 
 1. Merge the pull request and give GitHub a few minutes to build it.
-2. On your phone, open this repository's **Releases** page, signed in to GitHub, and download **nudge.apk** from the newest one.
+2. On your phone, open this repository's **Releases** page, signed in to GitHub, and download **nudge.apk** from the newest one. **Pre-release** means that it hasn't been through the nightly test on an emulator yet.
 3. Open it. The first time, Android asks whether your browser may install apps.
 4. When the app opens, allow notifications.
 
@@ -114,7 +114,9 @@ A push isn't trusted with anything: whatever it says, the app asks the assistant
 ./gradlew testDebugUnitTest lintDebug
 ```
 
-Those are the rules, the screens and the alarms, run without a phone. GitHub also installs the app on an emulator and uses it like a person would. To do the same with an emulator of your own:
+Those are the rules, the screens and the alarms, run without a phone. GitHub runs them for each pull request and each merge.
+
+Once a night, if anything changed on main, GitHub also installs the app on an emulator and uses it like a person would. If that fails, the commit gets a red X and its release says so. To start it yourself, on any branch, open **Actions > Emulator, nightly** and choose **Run workflow**. To do the same with an emulator of your own:
 
 ```bash
 python3 tools/device_test.py app/build/outputs/apk/debug/app-debug.apk
