@@ -169,7 +169,7 @@ class BreakRules(
     /** Nobody may be there, so it doesn't go on all night. The assistant stops after as many. */
     private fun onUnansweredRing(state: BreakState, at: Instant): BreakState {
         val rings = (state.session?.unanswered ?: 0) + 1
-        if (rings < mostRings(isQuiet(at))) {
+        if (rings < if (isQuiet(at)) RINGS_WHEN_QUIET else RINGS) {
             return snooze(state.withSession { it.copy(unanswered = rings) }, at)
         }
         val stopped = stop(state)
@@ -472,8 +472,8 @@ class BreakRules(
         private val LATEST_RING: Duration = Duration.ofMinutes(5)
 
         /** Rings in a row with no answer before it stops. */
-        fun mostRings(quiet: Boolean) = if (quiet) 1 else 3
-
+        private const val RINGS = 3
+        private const val RINGS_WHEN_QUIET = 1
         private const val NO_ANSWER = "Nobody answered, so it stopped ringing."
 
         private const val HEADS_UP = " minutes left, find a place to save."

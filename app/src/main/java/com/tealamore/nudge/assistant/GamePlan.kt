@@ -25,8 +25,6 @@ data class PlanState(
     val rung: String? = null,
     /** The ring that the phone made by itself. It ends by itself too. */
     val ringing: String? = null,
-    /** Rings in a row that nobody answered. */
-    val unanswered: Int = 0,
     /** The heads-up that was shown. */
     val headsUpAt: Time? = null,
     val note: PlanNote? = null
@@ -51,7 +49,7 @@ val AssistantState.runsBreaks: Boolean
 /**
  * The break that the assistant planned for a game. The phone keeps an alarm of its own for it, so
  * it rings on time with the PC asleep or no signal, and until they're back the phone goes on by
- * itself: a snooze, another ring, and no more once nobody answers. As soon as the assistant can be
+ * itself: a snooze and another ring, but no more once nobody answers. As soon as the assistant can be
  * reached, what it says counts.
  *
  * Like [BreakRules], it holds no clock and no state.
@@ -82,7 +80,6 @@ class GamePlan(
             plan = state.plan.copy(
                 rung = ring ?: state.plan.rung,
                 ringing = stillRings(state, session),
-                unanswered = 0,
                 note = note
             )
         )
@@ -124,7 +121,7 @@ class GamePlan(
         var current = state
         val ring = current.question(current.plan.ringing)
         val expiresAt = ring?.expiresAt
-        if (ring != null && expiresAt != null && expiresAt <= now) current = onUnanswered(current, ring, expiresAt)
+        if (ring != null && expiresAt != null && expiresAt <= now) current = onUnanswered(current, ring)
         val headsUpAt = current.headsUpAt
         if (headsUpAt != null && headsUpAt <= now) {
             val inTime = current.nextRing.let { it != null && it > now }
@@ -177,13 +174,12 @@ class GamePlan(
             .withSession { it.copy(ringAt = null, headsUpAt = null) }
     }
 
-    /** Nobody may be there, so it doesn't go on all night. The assistant stops after as many. */
-    private fun onUnanswered(state: AssistantState, ring: Question, at: Instant): AssistantState {
-        val rings = state.plan.unanswered + 1
-        val gone = state.copy(questions = state.questions - ring, plan = state.plan.copy(ringing = null, unanswered = rings))
-        if (rings < BreakRules.mostRings(state.isQuiet(at))) return snooze(gone, ring.id, at)
-        return gone.copy(session = null, plan = gone.plan.copy(note = PlanNote.NO_ANSWER))
-    }
+    /** With the PC off you've most likely stopped playing, so one ring that nobody answers is enough. */
+    private fun onUnanswered(state: AssistantState, ring: Question) = state.copy(
+        questions = state.questions - ring,
+        session = null,
+        plan = state.plan.copy(ringing = null, note = PlanNote.NO_ANSWER)
+    )
 
     /** 15 minutes, then 5, then every 15. The question stays the same, so a later answer to it still counts. */
     private fun snooze(state: AssistantState, questionId: String, at: Instant): AssistantState {
