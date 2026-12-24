@@ -56,8 +56,21 @@ def others_hang(found):
     return True
 
 
+# How often the tests looked at the screen, and for how many seconds in all.
+looking = [0, 0.0]
+
+
 def nodes():
     """Everything on screen with text on it."""
+    started = time.time()
+    try:
+        return read_screen()
+    finally:
+        looking[0] += 1
+        looking[1] += time.time() - started
+
+
+def read_screen():
     for _ in range(8):
         out = adb("exec-out", "uiautomator dump /dev/tty", check=False)
         start, end = out.find("<?xml"), out.rfind("</hierarchy>")
@@ -302,7 +315,7 @@ def first_run():
     find("Laundry, 10 min")
     tap("Settings")
     type_into("60", "1")
-    type_into("120", "5")
+    type_into("120", "2")
     picture("2-settings")
     tap("Save")
     picture("3-main")
@@ -313,7 +326,7 @@ def rings_on_a_locked_sleeping_phone():
     sh(f"locksettings set-pin {PIN}")
     # The harder case for privacy: this phone shows notifications in full while it's locked.
     hide_sensitive(False)
-    started = play("5 min")
+    started = play("2 min")
     sh("input keyevent KEYCODE_HOME")
     lock()
     # Only the app's process, as Android does when it needs the memory. The alarm has to start it.
@@ -323,8 +336,8 @@ def rings_on_a_locked_sleeping_phone():
     # off. Android still wakes a few minutes before an alarm clock, which can't be turned off.
     sh("settings put global device_idle_constants min_time_to_alarm=1000")
     wait_until(deeply_asleep, 20, "the phone goes into deep sleep")
-    wait_until(ringing, 330, "it rings after deep sleep")
-    late = phone_time() - (started + 300)
+    wait_until(ringing, 150, "it rings after deep sleep")
+    late = phone_time() - (started + 120)
     print(f"    rang about {late:.0f} seconds after it was due")
     assert -3 < late < 15, f"It rang {late:.0f} seconds off"
     wait_until(awake, 10, "the screen turns on")
@@ -377,7 +390,7 @@ def snoozes_from_the_notification_while_in_use():
 def keeps_the_alarm_through_a_time_zone_change():
     open_app()
     tap("I'm starting to play")
-    tap("5 min")
+    tap("2 min")
     before = ring_alarm()
     assert before, "No alarm is set"
     was = sh("getprop persist.sys.timezone").strip() or "GMT"
@@ -647,7 +660,7 @@ def start_over():
     tap("Add")
     tap("Settings")
     type_into("60", "1")
-    type_into("120", "5")
+    type_into("120", "2")
     tap("Save")
 
 
@@ -685,9 +698,11 @@ def main():
     wanted = [test for test in TESTS if len(sys.argv) < 3 or test.__name__ in sys.argv[2:]]
     for test in wanted:
         print("RUN ", test.__name__, flush=True)
+        began, looked = time.time(), list(looking)
         try:
             test()
-            print("PASS", test.__name__, flush=True)
+            print("PASS", test.__name__, f"({time.time() - began:.0f} seconds, "
+                  f"{looking[0] - looked[0]} looks at the screen took {looking[1] - looked[1]:.0f})", flush=True)
         except Exception as problem:
             failed.append(test.__name__)
             print("FAIL", test.__name__, repr(problem), flush=True)
