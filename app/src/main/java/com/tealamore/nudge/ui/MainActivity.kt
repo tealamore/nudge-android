@@ -213,7 +213,7 @@ class MainActivity : AppCompatActivity() {
         binding.undo.isVisible = undo != null
         // Two completions can be sent at once, and only one of them recorded. Undo is about the second line then.
         binding.undoText.text = listOfNotNull(
-            assistant.notCompleted?.let { getString(R.string.not_completed, it) },
+            assistant.notCompleted?.let { getString(if (assistant.notFound) R.string.not_found else R.string.not_completed, it) },
             when {
                 undo != null -> getString(R.string.completed_task, undo.name)
                 assistant.notCompleted != null -> null

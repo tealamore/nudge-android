@@ -56,6 +56,8 @@ data class AssistantState(
     val tooLate: String? = null,
     /** The assistant didn't take this completion, so the task is still open. */
     val notCompleted: String? = null,
+    /** That was because the assistant doesn't know it by this name any more. */
+    val notFound: Boolean = false,
     /** The assistant couldn't use the last answer. Trying it again as it is wouldn't help. */
     val notTaken: Boolean = false,
     /** An answer is on its way, so the next question may be about to arrive. */
@@ -182,8 +184,8 @@ class Assistant(
         SavedCompletion(Completion(id, task.gid, task.pick?.subtask, task.pick?.blockMinutes, at), task.label)
 
     /** Says that a completion couldn't be recorded, so nobody relies on it. */
-    fun couldNotComplete(id: String, name: String) = update { state ->
-        state.copy(notCompleted = name, undo = state.undo?.takeIf { it.completionId != id })
+    fun couldNotComplete(id: String, name: String, notFound: Boolean = false) = update { state ->
+        state.copy(notCompleted = name, notFound = notFound, undo = state.undo?.takeIf { it.completionId != id })
     }
 
     /**
@@ -326,7 +328,7 @@ class Assistant(
                     is SavedCompletion -> {
                         val reply = client.complete(next.completion)
                         if (reply.status in COMPLETED) startUndoTime(next.id, reply.undoUntil)
-                        else couldNotComplete(next.id, next.name)
+                        else couldNotComplete(next.id, next.name, notFound = reply.status == NOT_FOUND)
                     }
                     is SavedUndo -> client.undo(next.completionId)
                 }
@@ -410,6 +412,9 @@ class Assistant(
 
         /** The reply to an answer whose question isn't open any more. */
         const val IGNORED = "ignored"
+
+        /** The reply to completing a step that was renamed or taken off the list. */
+        const val NOT_FOUND = "not_found"
 
         /** A question that still waits for an answer. */
         const val OPEN = "open"

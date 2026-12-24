@@ -253,6 +253,23 @@ class TasksTest {
     }
 
     @Test
+    fun `a step that was renamed in the meantime isn't called done`() {
+        assistant.complete("c1", study)
+        val renamed = study.copy(pick = Pick("write", 30, "write (30x2)"))
+        fake.tasks = listOf(gym, renamed, read)
+        assistant.sync()
+        assertEquals("study", state.notCompleted)
+        assertTrue(state.notFound)
+        assertNull(state.undo)
+        assertTrue(fake.completed.isEmpty())
+        assertEquals("the list has its new name", listOf(gym, renamed, read), state.list?.tasks)
+        fake.broken = { fake.error(400, "bad_field") }
+        assistant.complete("c2", gym)
+        assistant.sync()
+        assertFalse(state.notFound)
+    }
+
+    @Test
     fun `a completion the assistant turns down says so`() {
         assistant.complete("c1", gym)
         fake.broken = { fake.error(400, "bad_field") }

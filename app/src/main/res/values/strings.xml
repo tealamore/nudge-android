@@ -83,6 +83,7 @@
     <string name="complete_task">Complete %1$s</string>
     <string name="completed_task">Completed: %1$s</string>
     <string name="not_completed">Your assistant didn\'t record %1$s as completed. Try it again from your list.</string>
+    <string name="not_found">Your assistant couldn\'t find %1$s, so it isn\'t completed. It may have another name on your list now.</string>
     <string name="not_taken">Your assistant couldn\'t use your last answer. If it still asks, try again.</string>
     <string name="too_late">Too late to undo. %1$s is already completed in Asana.</string>
     <string name="late_since">late since %1$s</string>
