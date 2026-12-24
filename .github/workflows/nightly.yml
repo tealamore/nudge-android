@@ -74,6 +74,7 @@ jobs:
         if: steps.changed.outputs.skipped != 'true'
         with:
           name: app-debug
+          retention-days: 7
           path: app-?.apk
 
   emulator:
@@ -125,6 +126,7 @@ jobs:
         if: always()
         with:
           name: device-screenshots
+          retention-days: 7
           path: |
             device-screenshots/
             emulator.txt
