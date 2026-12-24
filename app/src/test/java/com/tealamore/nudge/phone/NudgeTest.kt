@@ -9,6 +9,7 @@ import android.content.Intent
 import android.media.AudioAttributes
 import androidx.test.core.app.ApplicationProvider
 import com.tealamore.nudge.NudgeApp
+import com.tealamore.nudge.assistant.TestSealer
 import com.tealamore.nudge.contract.Kind
 import com.tealamore.nudge.contract.Opt
 import org.junit.Assert.assertEquals
@@ -132,7 +133,7 @@ class NudgeTest {
         val ringAt = nudge.state.value.session!!.ringAt!!
         // What a restart does: the alarms are gone and the app starts from its files.
         alarms.scheduledAlarms.clear()
-        val restarted = Nudge(app) { now }
+        val restarted = Nudge(app, { TestSealer() }) { now }
         restarted.restore()
         assertEquals(ringAt.toEpochMilli(), alarms.scheduledAlarms.maxOf { it.triggerAtMs })
         assertEquals("Laundry", restarted.state.value.session?.chore?.name)
@@ -142,7 +143,7 @@ class NudgeTest {
     fun `a restart while it was ringing rings again`() {
         playUntilRing()
         notifications.cancelAll()
-        val restarted = Nudge(app) { now + Duration.ofMinutes(1) }
+        val restarted = Nudge(app, { TestSealer() }) { now + Duration.ofMinutes(1) }
         restarted.restore()
         assertEquals(Notification.CATEGORY_ALARM, shown(Notifications.QUESTION)?.category)
     }
