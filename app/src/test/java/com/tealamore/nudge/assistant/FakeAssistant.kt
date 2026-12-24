@@ -76,6 +76,10 @@ class FakeAssistant : AutoCloseable {
     @Volatile
     var onAnswer: () -> Unit = {}
 
+    /** Happens once it has made its list of open questions, and before the app has that. */
+    @Volatile
+    var afterList: () -> Unit = {}
+
     /** Cuts the connection for this many requests. */
     @Volatile
     var dropNext = 0
@@ -137,7 +141,7 @@ class FakeAssistant : AutoCloseable {
                 ContractJson.encodeToString(
                     QuestionList.serializer(), QuestionList(questions.values.reversed().filter { it.status == "open" })
                 )
-            )
+            ).also { afterList() }
             request.path == "/v1/questions?status=recent" -> json(
                 ContractJson.encodeToString(QuestionList.serializer(), QuestionList(questions.values.reversed().take(50)))
             )

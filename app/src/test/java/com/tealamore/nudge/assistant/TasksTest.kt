@@ -492,6 +492,20 @@ class TasksTest {
     }
 
     @Test
+    fun `a suggestion that comes while a sync has an older list stays`() {
+        fake.afterList = {
+            fake.afterList = {}
+            fake.ask("q1", "nudge", "doing", "another")
+            assistant.add(fake.questions.getValue("q1"))
+        }
+        assistant.sync()
+        assertEquals(listOf("q1"), open)
+        fake.questions.clear()
+        assistant.sync()
+        assertEquals("over by the next sync", emptyList<String>(), open)
+    }
+
+    @Test
     fun `it knows when the assistant last answered`() {
         val reached = now
         now += Duration.ofHours(1)
