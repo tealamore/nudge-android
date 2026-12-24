@@ -15,6 +15,7 @@ import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonDecoder
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNamingStrategy
+import java.time.Duration
 import java.time.Instant
 import java.time.LocalTime
 import java.time.format.DateTimeParseException
@@ -136,6 +137,14 @@ object Opt {
     const val BUMP = "bump"
 }
 
+object SessionState {
+    const val PLAYING = "playing"
+    /** The game was closed. It may come back within 10 minutes. */
+    const val CLOSED = "closed"
+    /** You're doing the chore. */
+    const val PAUSED = "paused"
+}
+
 object Alert {
     const val RING = "ring"
     const val NORMAL = "normal"
@@ -225,7 +234,11 @@ data class Session(
     val ringQuestionId: String? = null,
     val chore: SessionChore? = null,
     val snoozesLeft: Int = 0
-)
+) {
+    /** How long before the ring the heads-up comes. */
+    val headsUpMinutes: Int?
+        get() = if (headsUpAt == null || ringAt == null) null else Duration.between(headsUpAt, ringAt).toMinutes().toInt()
+}
 
 /** [gid] is null for a chore you typed. */
 @Serializable

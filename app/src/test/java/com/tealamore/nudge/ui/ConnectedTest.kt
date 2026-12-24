@@ -362,7 +362,7 @@ class ConnectedTest {
         nudge.startPlaying()
         nudge.answer(nudge.state.value.question!!.id, "60")
         app.now = { Instant.now().plusSeconds(3600) }
-        nudge.tick()
+        nudge.onAlarm()
         nudge.answer(nudge.state.value.question!!.id, "doing")
         fake.tasks = emptyList()
         nudge.sync()
@@ -381,7 +381,7 @@ class ConnectedTest {
         nudge.startPlaying()
         nudge.answer(nudge.state.value.question!!.id, "60")
         app.now = { Instant.now().plusSeconds(3600) }
-        nudge.tick()
+        nudge.onAlarm()
         nudge.answer(nudge.state.value.question!!.id, "doing")
         nudge.answer(nudge.state.value.question!!.id, "completed")
         eventually { fake.completed.isNotEmpty() }

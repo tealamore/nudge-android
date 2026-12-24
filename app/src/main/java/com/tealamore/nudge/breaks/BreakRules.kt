@@ -53,6 +53,14 @@ class BreakRules(
         )
     }
 
+    /**
+     * The assistant saw you start a game and asks from now on. A chore you're in the middle of keeps
+     * its "Paused for" until you say you're done.
+     */
+    fun handOver(state: BreakState): BreakState =
+        if (state.session == null || state.question?.kind == Kind.IN_PROGRESS) state
+        else state.copy(session = null, question = null, note = null)
+
     /** Applies an answer. An answer to an old question changes nothing, so a double tap is safe. */
     fun answer(state: BreakState, questionId: String, answer: Answer): BreakState {
         val question = state.question
@@ -161,7 +169,7 @@ class BreakRules(
     /** Nobody may be there, so it doesn't go on all night. The assistant stops after as many. */
     private fun onUnansweredRing(state: BreakState, at: Instant): BreakState {
         val rings = (state.session?.unanswered ?: 0) + 1
-        if (rings < if (isQuiet(at)) RINGS_WHEN_QUIET else RINGS) {
+        if (rings < mostRings(isQuiet(at))) {
             return snooze(state.withSession { it.copy(unanswered = rings) }, at)
         }
         val stopped = stop(state)
@@ -464,8 +472,8 @@ class BreakRules(
         private val LATEST_RING: Duration = Duration.ofMinutes(5)
 
         /** Rings in a row with no answer before it stops. */
-        private const val RINGS = 3
-        private const val RINGS_WHEN_QUIET = 1
+        fun mostRings(quiet: Boolean) = if (quiet) 1 else 3
+
         private const val NO_ANSWER = "Nobody answered, so it stopped ringing."
 
         private const val HEADS_UP = " minutes left, find a place to save."

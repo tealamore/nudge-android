@@ -6,6 +6,7 @@ import com.tealamore.nudge.contract.Answer
 import com.tealamore.nudge.contract.Completion
 import com.tealamore.nudge.contract.Current
 import com.tealamore.nudge.contract.Device
+import com.tealamore.nudge.contract.Kind
 import com.tealamore.nudge.contract.Opt
 import com.tealamore.nudge.contract.Question
 import com.tealamore.nudge.contract.QuietHours
@@ -31,7 +32,9 @@ enum class Link { NOT_SET_UP, UNKNOWN, OK, UNREACHABLE, KEY_REFUSED }
 @Serializable
 data class AssistantState(
     val link: Link = Link.UNKNOWN,
+    /** The game that the assistant sees you play, and the break it planned. */
     val session: Session? = null,
+    val plan: PlanState = PlanState(),
     /** Everything waiting for an answer: the loudest first, then the newest. */
     val questions: List<Question> = emptyList(),
     /** The question that follows from the last answer, like "What's blocking you?" after "Not this". */
@@ -109,6 +112,7 @@ class Assistant(
     private val now: () -> Instant = Instant::now,
     /** The phone's push address, or null when there is none. */
     private val device: () -> Device? = { null },
+    private val gamePlan: () -> GamePlan = { GamePlan() },
     private val onChange: (before: AssistantState, after: AssistantState) -> Unit = { _, _ -> },
     /** Null until an address and a key are set. */
     private val client: () -> AssistantClient?
@@ -126,12 +130,16 @@ class Assistant(
     fun answer(questionId: String, answer: Answer) = update { state ->
         val question = state.question(questionId)
         // A second tap, or a tap on a question that has since changed.
-        if (question == null || question.options.none { it.id == answer.option }) return@update state
+        // The phone's own ring offers "I've stopped", and the assistant's version of it may be here by now.
+        val stopped = question?.kind == Kind.TIME_UP && answer.option == Opt.STOPPED
+        if (question == null || (!stopped && question.options.none { it.id == answer.option })) return@update state
         val task = question.tasks.firstOrNull().takeIf { answer.option == Opt.COMPLETED }
-        state.copy(
+        val waiting = state.unsent.filterNot { it is SavedAnswer && it.questionId == questionId }
+        gamePlan().answered(state, question, answer).copy(
             questions = state.questions - question,
             next = null,
-            unsent = state.unsent + SavedAnswer(questionId, answer, task?.let { completion(answer.answerId, it, answer.answeredAt) }),
+            // Snoozed with no signal and rung again, the same question gets a second answer. Only that one still counts.
+            unsent = waiting + SavedAnswer(questionId, answer, task?.let { completion(answer.answerId, it, answer.answeredAt) }),
             // The contract: this answer's id is also the completion's id.
             undo = if (answer.option == Opt.COMPLETED) Undo(answer.answerId, question.tasks.firstOrNull()?.label ?: question.text) else state.undo,
             tooLate = null,
@@ -186,6 +194,40 @@ class Assistant(
         added = added + question.id
         if (state.question(question.id) != null) state else state.copy(questions = listOf(question) + state.questions)
     }
+
+    /** Moves the assistant's plan along with the time, except for the ring. */
+    fun tick() {
+        // Most of the time there's nothing, and nothing to save.
+        if (gamePlan().nextTickAt(state.value).isDue()) update { gamePlan().tick(it, now()) }
+    }
+
+    /** Whether it's time to ring. First [checkRing], then [ring] if that takes too long. */
+    val ringIsDue get() = state.value.nextRing.isDue()
+
+    /** Asks whether you're still playing, and rings unless the assistant says otherwise. Blocks. */
+    fun checkRing() {
+        sync()
+        if (!ringIsDue) return
+        val id = state.value.session?.ringQuestionId
+        if (state.value.link != Link.OK || id == null) return ring()
+        // The PC's clock may be a little behind, so the question isn't on its list yet.
+        val question = try {
+            client()?.question(id)
+        } catch (e: Rejected) {
+            null
+        } catch (e: Unreachable) {
+            return ring()
+        } catch (e: KeyRefused) {
+            return ring()
+        }
+        if (question?.status == OPEN) add(question)
+        update { gamePlan().leaveOut(it, now()) }
+    }
+
+    /** Rings without the assistant. Does nothing if it has rung already. */
+    fun ring() = update { gamePlan().ring(it, now()) }
+
+    private fun Instant?.isDue() = this != null && this <= now()
 
     /** Clears an undo whose time is up. Returns when to check again, or null. */
     fun expireUndo(): Instant? {
@@ -313,14 +355,15 @@ class Assistant(
     private fun show(current: Current, open: List<Question>) = update { state ->
         // Answered while this was on its way, so what it says is already old.
         val answered = state.unsent.filterIsInstance<SavedAnswer>().map { it.questionId }
-        val questions = (open + state.questions.filter { it.id in added }).distinctBy { it.id }
-        state.copy(
+        val kept = added + listOfNotNull(gamePlan().stillRings(state, current.session))
+        val questions = (open + state.questions.filter { it.id in kept }).distinctBy { it.id }
+        val shown = state.copy(
             link = Link.OK,
             reachedAt = now(),
-            session = current.session,
             questions = questions.filter { it.id !in answered }.sortedByDescending { LOUDNESS.indexOf(it.alert) },
             sending = state.unsent.isNotEmpty()
         )
+        if (answered.isEmpty()) gamePlan().told(shown, current.session) else shown
     }
 
     private fun show(list: TaskList) = update { state ->
@@ -355,6 +398,9 @@ class Assistant(
 
         /** The reply to an answer whose question isn't open any more. */
         const val IGNORED = "ignored"
+
+        /** A question that still waits for an answer. */
+        const val OPEN = "open"
         const val ACCEPTED = "accepted"
 
         /** Any other status means that it wasn't recorded, like for a task that's been deleted. */
