@@ -5,8 +5,11 @@ The app's tests use stand-ins for the assistant. This keeps them honest: the tes
 recorded reply with the app's own code, and compare the stand-ins with it. Record again when the
 assistant's replies change.
 
-    python -m scripts.dev_server > started.json     (in active-home-assistant, with UPDATES_DIR=/tmp/updates)
-    python3 tools/record_replies.py started.json /tmp/updates "active-home-assistant <commit>"
+    mkdir -p /tmp/replies && cd /tmp/replies        (that server looks for builds in ./updates)
+    PYTHONPATH=<active-home-assistant> python -m scripts.dev_server > started.json
+    python3 tools/record_replies.py /tmp/replies/started.json /tmp/replies/updates "active-home-assistant <commit>"
+
+Give it an empty database each time (DEV_DATABASE_URL), since what's left of the last run changes the replies.
 
 It writes app/src/test/resources/assistant_replies.json. That server has a made-up Asana, so nothing in there is yours.
 """
@@ -28,6 +31,7 @@ class Assistant:
     def __init__(self, address, keys):
         self.address, self.keys = address, keys
         self.replies = []
+        self.seen = {}   # the first open question of each kind
 
     def send(self, method, path, body=None, key="app"):
         request = urllib.request.Request(self.address + path, method=method,
@@ -39,14 +43,16 @@ class Assistant:
                 status, data = reply.status, reply.read()
         except urllib.error.HTTPError as problem:
             status, data = problem.code, problem.read()
-        return status, json.loads(data) if data else None
+        reply = json.loads(data) if data else None
+        for question in ([reply.get("question")] + (reply.get("questions") or [])) if reply else []:
+            if question and question["status"] == "open":
+                self.seen.setdefault(question["kind"], question)
+        return status, reply
 
     def record(self, call, method, path, body=None):
         """[call] is the same for every call of its kind, whatever ids are in the path."""
         status, reply = self.send(method, path, body)
-        found = {"call": call, "status": status, "reply": reply}
-        if found not in self.replies:
-            self.replies.append(found)
+        self.replies.append({"call": call, "status": status, "reply": reply})
         return reply
 
     def now(self):
@@ -118,7 +124,7 @@ def main():
         it.record("POST /v1/timers", "POST", "/v1/timers", {"id": id, "minutes": 20, "label": "Water"})
     it.record("GET /v1/activity", "GET", "/v1/activity")
     it.record("DELETE /v1/timers/{id}", "DELETE", f"/v1/timers/{timers[0]}")
-    it.later(25)
+    it.later(20.5)
     it.record("DELETE /v1/timers/{id}", "DELETE", f"/v1/timers/{timers[1]}")
 
     tasks = it.send("GET", "/v1/tasks")[1]["tasks"]
@@ -145,46 +151,62 @@ def main():
     playing(1)
     it.later(0.5)
     playing(2)
-    planned = False
-    for step in range(3, 60):
-        current = it.record("GET /v1/current", "GET", "/v1/current")
-        asked = current["question"]
+    before, following, answered = None, None, set()
+    for step in range(3, 200):
+        status, current = it.send("GET", "/v1/current")
+        now = (current["session"] and current["session"]["state"], current["question"] and current["question"]["id"])
+        if now != before:   # only what's new
+            it.replies.append({"call": "GET /v1/current", "status": status, "reply": current})
+            before = now
+        asked = following or current["question"]   # a reminder can hide a quiet one
+        following = None
         if asked and asked["session_id"]:
-            options = [option["id"] for option in asked["options"]]
-            if asked["kind"] == "how_long":
-                if planned:
-                    break
-                planned = True
-                answer(it, asked, "60")
-                continue
+            option, more = {"how_long": "60", "time_up": "not_this", "blocked_by": "shower", "in_progress": "done",
+                            "after_blocker": "now"}.get(asked["kind"], "ok"), {}
             if asked["kind"] == "pick_chore":
-                answer(it, asked, "task", task_gid=asked["tasks"][0]["gid"], subtask=asked["tasks"][0]["pick"]["subtask"])
-                continue
-            if asked["kind"] == "time_up":
-                answer(it, asked, "not_this")
-                continue
-            if asked["kind"] == "blocked_by":
-                answer(it, asked, "shower")
-                continue
-            answer(it, asked, "done" if "done" in options else options[0])
+                option, more = "task", {"task_gid": asked["tasks"][0]["gid"], "subtask": asked["tasks"][0]["pick"]["subtask"]}
+            if asked["kind"] == "in_progress" and "in_progress" in answered and "after_blocker" in answered:
+                option = "completed"
+            if asked["kind"] == "how_long" and answered:
+                break
+            answered.add(asked["kind"])
+            following = answer(it, asked, option, **more)["question"]
             continue
         it.later(1)
         playing(step)
+
+    it.later(30)   # the game is over
+    # Too tired, so it offers something tiny.
+    it.send("PUT", "/_dev/asana", {"tasks": [
+        {"gid": gid, "name": name, "due_on": it.now().date().isoformat()}
+        for gid, name in [("90", "Take out the trash (5)"), ("91", "Water the plants (3)")]]}, key=None)
+    free = it.record("POST /v1/free", "POST", "/v1/free", {})["question"]
+    tiny = answer(it, answer(it, free, "not_this")["question"], "tired")["question"]
+    if tiny:
+        answer(it, tiny, "no")
+
+    # Asana refuses something you completed, so it says so.
+    left = it.send("GET", "/v1/tasks")[1]["tasks"][0]
+    it.send("PUT", "/_dev/asana", {"status": 403}, key=None)
+    it.record("POST /v1/completions", "POST", "/v1/completions", {
+        "id": str(uuid.uuid4()), "task_gid": left["gid"], "subtask": left["pick"]["subtask"],
+        "block_minutes": left["pick"]["block_minutes"], "completed_at": text(it.now())})
+    it.later(1)
+    it.send("GET", "/v1/questions?status=open")
+    it.send("PUT", "/_dev/asana", {"status": 200}, key=None)
 
     # A day and a half with far too much to do, for the kinds that come at their own time.
     day = (it.now() + timedelta(days=1)).date().isoformat()
     it.send("PUT", "/_dev/asana", {"tasks": [
         {"gid": str(100 + n), "name": f"Big job {n} (180)", "due_on": day} for n in range(6)]}, key=None)
-    seen = {}
+    seen, asked = it.seen, False
     for _ in range(80):
         it.later(30)
         for question in it.send("GET", "/v1/questions?status=open")[1]["questions"]:
-            if question["kind"] not in seen:
-                seen[question["kind"]] = question
-                if question["kind"] == "morning":
-                    ids = [option["id"] for option in question["options"]]
-                    if "move" in ids and question["tasks"]:
-                        answer(it, question, "move", task_gids=[question["tasks"][0]["gid"]])
+            if question["kind"] == "morning" and not asked:
+                asked = True
+                if "move" in [option["id"] for option in question["options"]] and question["tasks"]:
+                    answer(it, question, "move", task_gids=[question["tasks"][0]["gid"]])
     listed = {q["kind"]: q for q in it.send("GET", "/v1/questions?status=recent")[1]["questions"]}
     # One of each kind is enough.
     it.replies.append({"call": "GET /v1/questions?status=open", "status": 200, "reply": {"questions": list(seen.values())}})
@@ -193,6 +215,7 @@ def main():
     it.record("GET /v1/tasks", "GET", "/v1/tasks")
 
     kinds = sorted({*seen, *listed})
+    it.replies = [reply for n, reply in enumerate(it.replies) if reply not in it.replies[:n]]
     with open(OUT, "w") as file:
         json.dump({"recorded_from": sys.argv[3], "replies": it.replies}, file, indent=1)
         file.write("\n")
