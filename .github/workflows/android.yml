@@ -6,7 +6,7 @@ on:
   # Every pull request, including ones stacked on another branch.
   pull_request:
 
-# Reading the code is all this needs.
+# Reading the code is all this needs. Every action is pinned to one exact commit.
 permissions:
   contents: read
 
@@ -20,17 +20,17 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
           java-version: '21'
 
-      - uses: gradle/actions/setup-gradle@v4
+      - uses: gradle/actions/setup-gradle@0723195856401067f7a2779048b490ace7a47d7c # v5.0.2
 
       # Robolectric downloads Android's own code into ~/.m2 by itself.
-      - uses: actions/cache@v4
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.m2/repository/org/robolectric
           key: robolectric-${{ hashFiles('gradle/libs.versions.toml') }}
@@ -46,12 +46,12 @@ jobs:
           ./gradlew -q :app:dependencies --configuration releaseRuntimeClasspath > deps.txt
           python3 tools/check_known_holes.py deps.txt
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: app-debug
           path: app/build/outputs/apk/debug/app-debug.apk
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
           name: reports
@@ -66,10 +66,11 @@ jobs:
     timeout-minutes: 40
     env:
       IMAGE: system-images;android-36;google_apis;x86_64
+      ANDROID_AVD_HOME: ${{ github.workspace }}/avd
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: app-debug
 
@@ -82,10 +83,11 @@ jobs:
       # GitHub's image comes with Android's tools and this license already in place.
       - name: Make an emulator the size of a Pixel 7a
         run: |
+          mkdir -p "$ANDROID_AVD_HOME"
           tools="$ANDROID_HOME/cmdline-tools/latest/bin"
           "$tools/sdkmanager" emulator platform-tools "$IMAGE" < /dev/null > sdk.txt || { tail -20 sdk.txt; exit 1; }
           echo no | "$tools/avdmanager" create avd -n phone -k "$IMAGE" --device "pixel_7"
-          echo "hw.keyboard=yes" >> ~/.android/avd/phone.avd/config.ini
+          echo "hw.keyboard=yes" >> "$ANDROID_AVD_HOME/phone.avd/config.ini"
 
       - name: Use the app on it
         run: |
@@ -94,7 +96,7 @@ jobs:
           timeout 600 adb wait-for-device
           python3 tools/device_test.py app-debug.apk
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
           name: device-screenshots
