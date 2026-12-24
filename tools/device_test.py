@@ -126,6 +126,10 @@ def connect():
         type_into("Address", f"http://10.0.2.2:{PORT}")
         type_into("Key", KEY)
         tap("Save")
+        time.sleep(1)
+        # The chore typed in an earlier test keeps the keyboard's place, which scrolls the top out of sight.
+        sh(f"am force-stop {APP}")
+        open_app()
 
 
 def become_root():
