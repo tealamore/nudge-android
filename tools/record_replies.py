@@ -8,7 +8,7 @@ assistant's replies change.
     python -m scripts.dev_server > started.json     (in active-home-assistant, with UPDATES_DIR=/tmp/updates)
     python3 tools/record_replies.py started.json /tmp/updates "active-home-assistant <commit>"
 
-It writes tools/assistant_replies.json. That server has a made-up Asana, so nothing in there is yours.
+It writes app/src/test/resources/assistant_replies.json. That server has a made-up Asana, so nothing in there is yours.
 """
 import hashlib
 import json
@@ -19,7 +19,7 @@ import urllib.request
 import uuid
 from datetime import datetime, timedelta, timezone
 
-OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "assistant_replies.json")
+OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "app", "src", "test", "resources", "assistant_replies.json")
 KINDS = ["how_long", "pick_chore", "time_up", "nudge", "blocked_by", "after_blocker", "tiny_task", "in_progress",
          "morning", "workflow", "deadline", "timer", "brief", "notice"]
 
@@ -44,7 +44,9 @@ class Assistant:
     def record(self, call, method, path, body=None):
         """[call] is the same for every call of its kind, whatever ids are in the path."""
         status, reply = self.send(method, path, body)
-        self.replies.append({"call": call, "status": status, "reply": reply})
+        found = {"call": call, "status": status, "reply": reply}
+        if found not in self.replies:
+            self.replies.append(found)
         return reply
 
     def now(self):
