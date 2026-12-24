@@ -14,6 +14,7 @@ import com.tealamore.nudge.contract.Kind
 import com.tealamore.nudge.phone.AlarmReceiver
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -22,6 +23,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.shadows.ShadowLooper
+import org.robolectric.shadows.ShadowToast
 import java.time.Duration
 import java.time.Instant
 
@@ -114,6 +116,7 @@ class ScreensTest {
             assertTrue("Doing it" in texts)
             screen.tap("Doing it")
             assertEquals(Kind.IN_PROGRESS, nudge.state.value.question?.kind)
+            assertNull("no message naming the chore either", ShadowToast.getLatestToast())
         }
     }
 
