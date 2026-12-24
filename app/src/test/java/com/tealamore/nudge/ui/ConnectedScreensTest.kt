@@ -4,6 +4,8 @@ import android.Manifest
 import android.app.Activity
 import android.graphics.Bitmap
 import android.graphics.Canvas
+import android.media.AudioManager
+import android.provider.Settings
 import android.view.View
 import android.widget.TextView
 import androidx.test.core.app.ActivityScenario
@@ -37,6 +39,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import org.robolectric.shadows.ShadowAlarmManager
 import org.robolectric.shadows.ShadowLooper
 import java.io.File
 import java.time.Instant
@@ -58,6 +61,11 @@ class ConnectedScreensTest {
     @Before
     fun setUp() {
         shadowOf(app).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
+        // The way a phone comes: nothing in the way of a ring.
+        ShadowAlarmManager.setCanScheduleExactAlarms(true)
+        app.getSystemService(AudioManager::class.java).setStreamVolume(AudioManager.STREAM_ALARM, 5, 0)
+        Settings.System.putString(app.contentResolver, Settings.System.ALARM_ALERT, "content://media/alarm/1")
+        fake.undoUntil = Instant.now().plusSeconds(30).toString()
         app.sealer = TestSealer()
         app.pushAddress = FakePushAddress()
         WorkManagerTestInitHelper.initializeTestWorkManager(app)

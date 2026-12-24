@@ -46,6 +46,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import org.robolectric.shadows.ShadowAlarmManager
 import org.robolectric.shadows.ShadowLog
 import org.robolectric.shadows.ShadowLooper
 import org.robolectric.shadows.ShadowToast
@@ -373,6 +374,7 @@ class ConnectedTest {
 
     @Test
     fun `it rings for the assistant's plan with the PC asleep`() {
+        ShadowAlarmManager.setCanScheduleExactAlarms(true)
         playingOnThePc(ringIn = 3600)
         connect()
         eventually { nudge.assistant.state.value.session != null }
