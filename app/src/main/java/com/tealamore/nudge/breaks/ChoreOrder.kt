@@ -35,7 +35,7 @@ class ChoreOrder(private val dayStartHour: Int, private val zone: ZoneId) {
                 compareBy(
                     { chore ->
                         when {
-                            runsByItself(state, chore.name) -> 0
+                            chore.task?.selfRunning == true || runsByItself(state, chore.name) -> 0
                             chore.name.key() in putOff -> 1
                             chore.name.key() in inTheWay -> 2
                             else -> 3

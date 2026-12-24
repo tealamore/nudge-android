@@ -2,16 +2,23 @@ package com.tealamore.nudge.phone
 
 import android.content.Context
 import android.security.NetworkSecurityPolicy
+import com.tealamore.nudge.BuildConfig
 import com.tealamore.nudge.assistant.Address
 import com.tealamore.nudge.assistant.Assistant
 import com.tealamore.nudge.assistant.AssistantClient
 import com.tealamore.nudge.assistant.AssistantState
 import com.tealamore.nudge.assistant.KeyVault
+import com.tealamore.nudge.assistant.Link
 import com.tealamore.nudge.assistant.Sealer
 import com.tealamore.nudge.breaks.BreakRules
 import com.tealamore.nudge.breaks.BreakState
 import com.tealamore.nudge.breaks.Chore
 import com.tealamore.nudge.contract.Answer
+import com.tealamore.nudge.contract.Device
+import com.tealamore.nudge.contract.Kind
+import com.tealamore.nudge.contract.Opt
+import com.tealamore.nudge.contract.Question
+import com.tealamore.nudge.contract.Task
 import com.tealamore.nudge.data.AppSettings
 import com.tealamore.nudge.data.JsonFile
 import kotlinx.coroutines.CoroutineScope
@@ -30,7 +37,12 @@ import java.util.UUID
  * Joins the two sides that ask questions, the phone's own break timer and the assistant, to the
  * alarms, the notifications and the screens. Every tap and every alarm comes through here.
  */
-class Nudge(private val context: Context, sealer: () -> Sealer, private val now: () -> Instant) {
+class Nudge(
+    private val context: Context,
+    sealer: () -> Sealer,
+    private val pushAddress: () -> PushAddress,
+    private val now: () -> Instant
+) {
 
     private val savedState = JsonFile(File(context.filesDir, "breaks.json"), BreakState.serializer()) { BreakState() }
     private val savedSettings = JsonFile(File(context.filesDir, "settings.json"), AppSettings.serializer()) { AppSettings() }
@@ -47,9 +59,16 @@ class Nudge(private val context: Context, sealer: () -> Sealer, private val now:
     /** The phone's own break timer. */
     val state: StateFlow<BreakState> = _state.asStateFlow()
 
-    val assistant = Assistant(savedAssistant, ::client) { before, after ->
-        if (before.question?.id != after.question?.id) notifications.showAssistantQuestion(after.question)
-    }
+    val assistant = Assistant(
+        saved = savedAssistant,
+        now = now,
+        device = { pushAddress().get()?.let { Device(it, BuildConfig.VERSION_NAME) } },
+        onChange = ::onAssistantChange,
+        client = ::client
+    )
+
+    /** Whether this build can get pushes. Without them, questions show when the app is opened. */
+    val hasPushes: Boolean get() = pushAddress().available
 
     val settings: AppSettings get() = savedSettings.read()
     val hasKey: Boolean get() = vault.read() != null
@@ -72,14 +91,64 @@ class Nudge(private val context: Context, sealer: () -> Sealer, private val now:
         changeIds: List<String> = emptyList()
     ): Job? {
         val answer = Answer(newId(), option, taskGid, subtask, taskGids, changeIds, text, now())
-        if (questionId == state.value.question?.id) {
+        val own = state.value.question
+        if (questionId == own?.id) {
+            val completed = own.kind == Kind.IN_PROGRESS && option == Opt.COMPLETED
+            val done = if (completed) taskOf(own) else null
             change { rules.answer(it, questionId, answer) }
-            return null
+            if (completed && done == null) own.tasks.firstOrNull()?.takeIf { BreakRules.isTask(it.gid) }
+                ?.let { assistant.couldNotComplete(answer.answerId, it.name) }
+            return done?.let(::complete)
         }
         if (questionId != assistant.state.value.question?.id) return null
         assistant.answer(questionId, answer)
         SendWorker.schedule(context)
         return sync()
+    }
+
+    /**
+     * The task on your list that a question from the phone's own timer is about, if there is one.
+     * It may have left the list since the break began, so the session's own copy counts too.
+     */
+    private fun taskOf(question: Question): Task? {
+        val choreId = question.tasks.firstOrNull()?.gid
+        val session = state.value.session
+        return (state.value.chores + listOfNotNull(session?.chore, session?.waiting)).firstOrNull { it.id == choreId }?.task
+    }
+
+    /** Marks a task from your list as completed. The assistant tells Asana after 30 seconds. */
+    fun complete(task: Task): Job {
+        assistant.complete(newId(), task)
+        SendWorker.schedule(context)
+        return sync()
+    }
+
+    fun undo(): Job {
+        assistant.undo()
+        SendWorker.schedule(context)
+        return sync()
+    }
+
+    /**
+     * A push came. It only says that something changed, so this asks the assistant what. A late
+     * push shows nothing old, because the answer is always what's current now. Blocks.
+     */
+    fun onPush(type: String) {
+        if (type !in PUSH_TYPES) return
+        assistant.sync()
+        val state = assistant.state.value
+        if (type == QUESTION_PUSH && state.link == Link.UNREACHABLE && state.question == null) {
+            notifications.showPlainCheckIn()
+        }
+    }
+
+    private fun onAssistantChange(before: AssistantState, after: AssistantState) {
+        val backInTouch = before.link != Link.OK && after.link == Link.OK
+        // Back in touch with nothing to ask also clears a plain "Time for a check-in".
+        if (before.question?.id != after.question?.id || (backInTouch && after.question == null)) {
+            notifications.showAssistantQuestion(after.question)
+        }
+        if (before.list != after.list) change { rules.withTasks(it, after.list?.tasks.orEmpty()) }
     }
 
     /** Sends saved answers and asks the assistant what's current. */
@@ -113,7 +182,6 @@ class Nudge(private val context: Context, sealer: () -> Sealer, private val now:
     fun removeChore(id: String) = change { state -> state.copy(chores = state.chores.filterNot { it.id == id }) }
 
     /** [newKey] is null when the saved key stays. An empty address disconnects and forgets the key. */
-    @Synchronized
     fun saveSettings(settings: AppSettings, newKey: String? = null) {
         val moved = settings.assistantAddress != this.settings.assistantAddress || newKey != null
         savedSettings.write(settings.copy(breaks = settings.breaks.cleaned()))
@@ -121,7 +189,10 @@ class Nudge(private val context: Context, sealer: () -> Sealer, private val now:
         change { it }
         if (moved) {
             assistant.forget()
-            sync()
+            background.launch {
+                if (settings.assistantAddress.isEmpty()) pushAddress().forget()
+                assistant.sync()
+            }
         }
     }
 
@@ -145,6 +216,9 @@ class Nudge(private val context: Context, sealer: () -> Sealer, private val now:
     private fun newId() = UUID.randomUUID().toString()
 
     companion object {
+        private const val QUESTION_PUSH = "question"
+        private val PUSH_TYPES = setOf(QUESTION_PUSH, "session", "session_closed")
+
         fun parseAddress(text: String): Address =
             Address.parse(text, NetworkSecurityPolicy.getInstance()::isCleartextTrafficPermitted)
     }

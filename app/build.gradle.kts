@@ -3,6 +3,12 @@ plugins {
     alias(libs.plugins.kotlin.serialization)
 }
 
+// Pushes need a Firebase project of your own. Its settings file isn't in the repository, and
+// without it the app builds and works, just with no pushes. The README has the steps.
+if (file("google-services.json").exists()) {
+    apply(plugin = "com.google.gms.google-services")
+}
+
 // Android only installs a build over one with a lower number. On main, GitHub gives the number of
 // its run, which always goes up. Any other build is a test copy, number 1.
 val buildNumber = providers.environmentVariable("APP_VERSION").map { it.toInt() }.getOrElse(1)
@@ -66,6 +72,7 @@ dependencies {
     implementation(libs.material)
     implementation(libs.okhttp)
     implementation(libs.androidx.work.runtime)
+    implementation(libs.firebase.messaging)
 
     testImplementation(libs.junit)
     testImplementation(libs.robolectric)

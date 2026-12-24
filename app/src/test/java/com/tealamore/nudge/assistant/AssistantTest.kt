@@ -99,7 +99,9 @@ class AssistantTest {
         assistant.sync()
         tap("doing")
         fake.loseNextReply = true
-        assistant.sync()
+        assertTrue(assistant.sync())
+        assertEquals("not known to have arrived", 1, state.unsent.size)
+        fake.dropNext = 0
         assistant.sync()
         assertEquals(1, fake.answers.size)
         assertTrue(state.unsent.isEmpty())

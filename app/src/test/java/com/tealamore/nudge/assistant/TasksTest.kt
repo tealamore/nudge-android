@@ -1,0 +1,289 @@
+package com.tealamore.nudge.assistant
+
+import com.tealamore.nudge.contract.Answer
+import com.tealamore.nudge.contract.Device
+import com.tealamore.nudge.contract.Pick
+import com.tealamore.nudge.contract.Task
+import com.tealamore.nudge.data.JsonFile
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+import java.io.File
+import java.time.Duration
+import java.time.Instant
+
+/** Today's list, completing, undo and the push address, against a fake assistant over real HTTP. */
+class TasksTest {
+
+    @get:Rule
+    val folder = TemporaryFolder()
+
+    private val fake = FakeAssistant()
+    private val http = AssistantClient.http()
+    private var now = Instant.parse("2026-12-24T01:30:00Z")
+    private var device: Device? = null
+    private lateinit var assistant: Assistant
+
+    private val gym = Task("1", "Gym", 60)
+    private val study = Task(
+        "2", "Research", 120, subtasks = listOf("study (30x2)", "read (30)"), pick = Pick("study", 30, "study (30x2)")
+    )
+    private val read = study.copy(pick = Pick("read", 30, "read (30)"))
+
+    @Before
+    fun start() {
+        fake.tasks = listOf(gym, study, read)
+        assistant = open()
+        assistant.sync()
+    }
+
+    @After
+    fun close() = fake.close()
+
+    private fun open() = Assistant(
+        saved = JsonFile(File(folder.root, "assistant.json"), AssistantState.serializer()) { AssistantState() },
+        now = { now },
+        device = { device },
+        client = { AssistantClient(http, fake.server.url("/"), fake.key) }
+    )
+
+    private val state get() = assistant.state.value
+
+    @Test
+    fun `completing one subtask names it exactly and leaves its sibling`() {
+        assistant.complete("c1", study)
+        assertEquals("gone at once", listOf(gym, read), state.list?.tasks)
+        assistant.sync()
+        val sent = fake.completed.getValue("c1")
+        assertEquals("2", sent.taskGid)
+        assertEquals("study (30x2)", sent.subtask)
+        assertEquals(now, sent.completedAt)
+        assertEquals(listOf(gym, read), state.list?.tasks)
+    }
+
+    @Test
+    fun `a block of a task sends its minutes`() {
+        assistant.complete("c1", Task("2", "Research", 120, pick = Pick("Research", 30, blockMinutes = 30)))
+        assistant.sync()
+        assertEquals(30, fake.completed.getValue("c1").blockMinutes)
+    }
+
+    @Test
+    fun `undo within 30 seconds takes it back`() {
+        assistant.complete("c1", gym)
+        assistant.sync()
+        assertEquals(Instant.parse("2026-12-24T01:30:30Z"), state.undo?.until)
+        assistant.undo()
+        assistant.sync()
+        assertTrue(fake.completed.isEmpty())
+        assertNull(state.undo)
+    }
+
+    @Test
+    fun `the undo goes away when its time is up`() {
+        assistant.complete("c1", gym)
+        assistant.sync()
+        assertNotNull(assistant.expireUndo())
+        now += Duration.ofSeconds(30)
+        assertNull(assistant.expireUndo())
+        assertNull(state.undo)
+    }
+
+    @Test
+    fun `an undo that comes too late says so`() {
+        assistant.complete("c1", gym)
+        assistant.sync()
+        fake.undoStillPossible = false
+        assistant.undo()
+        assistant.sync()
+        assertEquals("Gym", state.tooLate)
+        assertTrue(state.unsent.isEmpty())
+        assistant.complete("c2", study)
+        assertNull("the next completion clears it", state.tooLate)
+    }
+
+    @Test
+    fun `completed with the PC off, it keeps its own time and goes over once`() {
+        fake.dropNext = 100
+        assistant.complete("c1", gym)
+        assertTrue(assistant.sync())
+        val tapped = now
+        now += Duration.ofHours(9)
+        assistant = open()
+        assertEquals(listOf(study, read), state.list?.tasks)
+        assertNull("no hurry while it hasn't gone", state.undo?.until)
+        assertNotNull(state.undo)
+        fake.dropNext = 0
+        assistant.sync()
+        assertEquals(tapped, fake.completed.getValue("c1").completedAt)
+    }
+
+    @Test
+    fun `undone before it could be sent, nothing stays completed, even after a lost reply`() {
+        fake.loseNextReply = true
+        assistant.complete("c1", gym)
+        assertTrue(assistant.sync())
+        assertEquals("the assistant did get it", setOf("c1"), fake.completed.keys)
+        fake.dropNext = 0
+        assistant.undo()
+        assistant.sync()
+        assertTrue(fake.completed.isEmpty())
+        assertTrue(state.unsent.isEmpty())
+    }
+
+    @Test
+    fun `answers and completions go in the order they were tapped`() {
+        fake.ask("q1")
+        assistant.sync()
+        fake.dropNext = 100
+        assistant.complete("c1", gym)
+        assistant.answer("q1", Answer("a1", "snooze", answeredAt = now))
+        assistant.complete("c2", read)
+        assistant.sync()
+        assertEquals(listOf("c1", "a1", "c2"), state.unsent.map { it.id })
+        fake.dropNext = 0
+        assistant.sync()
+        assertEquals(listOf("c1", "c2"), fake.completed.keys.toList())
+        assertEquals("q1", fake.answers.single().first)
+    }
+
+    @Test
+    fun `something already completed in Asana has no undo`() {
+        fake.tasks = emptyList()
+        assistant.complete("c1", gym)
+        assistant.sync()
+        assertNull(state.undo)
+        assertNull(state.tooLate)
+    }
+
+    @Test
+    fun `Completed with the PC off still counts when the question is gone by then`() {
+        fake.ask("q1", "in_progress", "completed", "stop", "running")
+        fake.questions["q1"] = fake.questions.getValue("q1").copy(tasks = listOf(study))
+        assistant.sync()
+        fake.dropNext = 1000
+        assistant.answer("q1", Answer("a1", "completed", answeredAt = now))
+        assistant.sync()
+        val tapped = now
+        now += Duration.ofHours(2)
+        fake.dropNext = 0
+        fake.questions["q1"] = fake.questions.getValue("q1").copy(status = "replaced")
+        assistant.sync()
+        val done = fake.completed.values.single()
+        assertEquals("a1", done.id)
+        assertEquals("study (30x2)", done.subtask)
+        assertEquals("when it was tapped", tapped, done.completedAt)
+        assertEquals("the assistant's own time for Undo", Instant.parse(fake.undoUntil), state.undo?.until)
+        assertTrue(state.unsent.isEmpty())
+    }
+
+    @Test
+    fun `Completed and then Undo, both with the PC off, leaves the task open`() {
+        fake.ask("q1", "in_progress", "completed", "stop", "running")
+        fake.questions["q1"] = fake.questions.getValue("q1").copy(tasks = listOf(study))
+        assistant.sync()
+        fake.dropNext = 1000
+        assistant.answer("q1", Answer("a1", "completed", answeredAt = now))
+        assistant.undo()
+        assistant.sync()
+        fake.dropNext = 0
+        fake.questions.remove("q1")
+        assistant.sync()
+        assertTrue(fake.completed.isEmpty())
+        assertTrue(state.unsent.isEmpty())
+        assertNull(state.undo)
+    }
+
+    @Test
+    fun `a completion the assistant turns down says so`() {
+        assistant.complete("c1", gym)
+        fake.broken = { fake.error(400, "bad_field") }
+        assistant.sync()
+        assertEquals("Gym", state.notCompleted)
+        assertNull(state.undo)
+        assertTrue(state.unsent.isEmpty())
+        fake.broken = null
+        assistant.complete("c2", study)
+        assertNull(state.notCompleted)
+    }
+
+    @Test
+    fun `a second tap on Complete changes nothing`() {
+        assistant.complete("c1", gym)
+        assistant.complete("c2", gym)
+        assertEquals("c1", state.undo?.completionId)
+        assistant.sync()
+        assertEquals(setOf("c1"), fake.completed.keys.toSet())
+    }
+
+    @Test
+    fun `completed, undone and completed again with the PC off ends completed`() {
+        fake.dropNext = 1000
+        assistant.complete("c1", gym)
+        assistant.undo()
+        assistant.complete("c2", gym)
+        assistant.sync()
+        fake.dropNext = 0
+        assistant.sync()
+        assertEquals(setOf("c2"), fake.completed.keys.toSet())
+    }
+
+    @Test
+    fun `Completed on the assistant's own question can be undone by the answer's id`() {
+        fake.ask("q1", "in_progress", "completed", "stop", "running")
+        fake.questions["q1"] = fake.questions.getValue("q1").copy(tasks = listOf(study))
+        assistant.sync()
+        assistant.answer("q1", Answer("a1", "completed", answeredAt = now))
+        assertEquals("a1", state.undo?.completionId)
+        assertEquals("study", state.undo?.name)
+        assistant.sync()
+        assertEquals(now + Duration.ofSeconds(30), state.undo?.until)
+        assistant.undo()
+        assertEquals(listOf("undo-a1"), state.unsent.map { it.id })
+    }
+
+    @Test
+    fun `the morning question moves tasks, undoes a change and comes back updated`() {
+        fake.ask("m1", "morning", "move", "undo", "keep")
+        assistant.sync()
+        assistant.answer("m1", Answer("a1", "move", taskGids = listOf("1", "2"), answeredAt = now))
+        fake.ask("m2", "morning", "move", "undo", "keep")
+        assistant.sync()
+        assertEquals(listOf("1", "2"), fake.answers.last().second.taskGids)
+        assertEquals("m2", state.question?.id)
+        assistant.answer("m2", Answer("a2", "undo", changeIds = listOf("ch1"), answeredAt = now))
+        assistant.sync()
+        assertEquals(listOf("ch1"), fake.answers.last().second.changeIds)
+    }
+
+    @Test
+    fun `the push address goes over once, and again when it or the connection changes`() {
+        device = Device("token-1", "1.0")
+        repeat(3) { assistant.sync() }
+        assertEquals(listOf("token-1"), fake.devices.map { it.pushToken })
+        device = Device("token-2", "1.0")
+        assistant.sync()
+        assistant.forget()
+        assistant.sync()
+        assertEquals(listOf("token-1", "token-2", "token-2"), fake.devices.map { it.pushToken })
+        assertTrue("not kept readable", "token-2" !in File(folder.root, "assistant.json").readText())
+    }
+
+    @Test
+    fun `an older assistant without the task list still gets its questions answered`() {
+        fake.hasTaskCalls = false
+        device = Device("token-1", "1.0")
+        assistant.forget()
+        fake.ask("q1")
+        assistant.sync()
+        assertEquals("q1", state.question?.id)
+        assertEquals(Link.OK, state.link)
+        assertNull(state.list)
+    }
+}

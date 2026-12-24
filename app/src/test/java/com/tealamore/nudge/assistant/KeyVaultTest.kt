@@ -36,11 +36,13 @@ class KeyVaultTest {
     @Test
     fun `a broken key store counts as no key, and the app stays up`() {
         KeyVault(file, TestSealer()).save("secret")
-        val broken = object : Sealer {
-            override fun seal(plain: ByteArray) = throw ProviderException()
-            override fun open(sealed: ByteArray) = throw ProviderException()
+        listOf(ProviderException(), IllegalStateException()).forEach { problem ->
+            val broken = object : Sealer {
+                override fun seal(plain: ByteArray) = throw problem
+                override fun open(sealed: ByteArray) = throw problem
+            }
+            assertNull(KeyVault(file, broken).read())
         }
-        assertNull(KeyVault(file, broken).read())
     }
 
     @Test

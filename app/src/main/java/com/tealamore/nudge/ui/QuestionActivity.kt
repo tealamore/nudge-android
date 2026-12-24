@@ -26,6 +26,7 @@ import com.tealamore.nudge.contract.Opt
 import com.tealamore.nudge.contract.Option
 import com.tealamore.nudge.contract.Question
 import com.tealamore.nudge.contract.Task
+import com.tealamore.nudge.contract.label
 import com.tealamore.nudge.databinding.ActivityQuestionBinding
 import com.tealamore.nudge.databinding.ItemChoreBinding
 import com.tealamore.nudge.phone.Notifications
@@ -280,7 +281,7 @@ class QuestionActivity : AppCompatActivity() {
     private fun example(): Question? = intent.getStringExtra(EXAMPLE)?.let(Examples::of)
 
     private fun label(task: Task): String {
-        val name = task.pick?.label ?: task.name
+        val name = task.label
         val minutes = task.pick?.minutes ?: task.minutes
         return minutes?.let { getString(R.string.chore_with_minutes, name, it) } ?: name
     }

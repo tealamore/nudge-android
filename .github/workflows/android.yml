@@ -51,11 +51,23 @@ jobs:
           ./gradlew -q :app:dependencies --configuration releaseRuntimeClasspath > deps.txt
           python3 tools/check_known_holes.py deps.txt
 
+      - name: Build once more with a made-up Firebase file
+        run: |
+          python3 tools/made_up_firebase_file.py > app/google-services.json
+          mkdir -p kept && cp app/build/outputs/apk/debug/app-debug.apk kept/
+          ./gradlew assembleDebug
+          cp kept/app-debug.apk app/build/outputs/apk/debug/
+          rm app/google-services.json
+
       - name: Build the version for your phone, not signed yet
         if: github.event_name == 'push'
         env:
           APP_VERSION: ${{ github.event_name == 'push' && github.run_number || 1 }}
-        run: tools/patiently.sh ./gradlew assembleRelease
+          FIREBASE_FILE: ${{ secrets.FIREBASE_FILE }}
+        run: |
+          if [ -n "$FIREBASE_FILE" ]; then printf '%s' "$FIREBASE_FILE" > app/google-services.json; fi
+          tools/patiently.sh ./gradlew assembleRelease
+          rm -f app/google-services.json
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: github.event_name == 'push'

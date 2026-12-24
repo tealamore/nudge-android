@@ -39,6 +39,17 @@ class ContractTest {
     }
 
     @Test
+    fun `reads the day and its tasks, and writes a completion`() {
+        val list = ContractJson.decodeFromString<TaskList>("""{"day": "2026-12-23", "tasks": [{"gid": "1", "name": "Gym"}]}""")
+        assertEquals("2026-12-23", list.day)
+        assertEquals("Gym", list.tasks.single().label)
+        assertEquals(
+            """{"id":"u","task_gid":"1201","subtask":null,"block_minutes":30,"completed_at":"2026-12-24T01:30:00Z"}""",
+            ContractJson.encodeToString(Completion("u", "1201", null, 30, Instant.parse("2026-12-24T01:30:00Z")))
+        )
+    }
+
+    @Test
     fun `writes an answer with the contract's names, nulls and whole seconds`() {
         val json = ContractJson.encodeToString(
             Answer("a1", Opt.OTHER, text = "Vacuum the litter room", answeredAt = Instant.parse("2026-12-24T01:11:00.987Z"))

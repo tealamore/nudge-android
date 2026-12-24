@@ -55,6 +55,19 @@
             android:name=".phone.AnswerReceiver"
             android:exported="false" />
 
+        <service
+            android:name=".phone.PushService"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="com.google.firebase.MESSAGING_EVENT" />
+            </intent-filter>
+        </service>
+
+        <!-- Nothing is asked of Google until the app is connected to an assistant. -->
+        <meta-data
+            android:name="firebase_messaging_auto_init_enabled"
+            android:value="false" />
+
         <!-- Android itself can still reach a receiver that isn't exported. -->
         <receiver
             android:name=".phone.RestartReceiver"

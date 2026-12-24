@@ -1,15 +1,26 @@
 package com.tealamore.nudge.assistant
 
 import com.tealamore.nudge.contract.Answer
+import com.tealamore.nudge.contract.Completion
 import com.tealamore.nudge.contract.Current
+import com.tealamore.nudge.contract.Device
+import com.tealamore.nudge.contract.Kind
+import com.tealamore.nudge.contract.Opt
 import com.tealamore.nudge.contract.Question
 import com.tealamore.nudge.contract.Session
+import com.tealamore.nudge.contract.Task
+import com.tealamore.nudge.contract.TaskList
+import com.tealamore.nudge.contract.Time
+import com.tealamore.nudge.contract.label
 import com.tealamore.nudge.data.JsonFile
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import java.security.MessageDigest
+import java.time.Duration
+import java.time.Instant
 
 enum class Link { NOT_SET_UP, UNKNOWN, OK, UNREACHABLE, KEY_REFUSED }
 
@@ -19,10 +30,20 @@ data class AssistantState(
     val link: Link = Link.UNKNOWN,
     val session: Session? = null,
     val question: Question? = null,
+    /** Null until the first list arrives. */
+    val list: TaskList? = null,
     /** Oldest first. Sent in this order, so the assistant sees things happen as they did. */
     val unsent: List<Unsent> = emptyList(),
+    /** The last thing completed, while it can still be undone. */
+    val undo: Undo? = null,
+    /** An undo came too late for this one, so Asana has it as completed. */
+    val tooLate: String? = null,
+    /** The assistant didn't take this completion, so the task is still open. */
+    val notCompleted: String? = null,
     /** An answer is on its way, so the next question may be about to arrive. */
-    val sending: Boolean = false
+    val sending: Boolean = false,
+    /** Fingerprint of the push address the assistant has, to send a new one only when it changes. */
+    val registered: String? = null
 )
 
 /** Something you did that the assistant hasn't confirmed yet. [id] is the same on every try. */
@@ -33,19 +54,44 @@ sealed interface Unsent {
 
 @Serializable
 @SerialName("answer")
-data class SavedAnswer(val questionId: String, val answer: Answer) : Unsent {
+data class SavedAnswer(
+    val questionId: String,
+    val answer: Answer,
+    /** What "Completed" completes, in case the question is gone by the time this arrives. */
+    val completes: SavedCompletion? = null
+) : Unsent {
     override val id get() = answer.answerId
 }
 
+@Serializable
+@SerialName("completion")
+data class SavedCompletion(val completion: Completion, val name: String = "") : Unsent {
+    override val id get() = completion.id
+}
+
+@Serializable
+@SerialName("undo")
+data class SavedUndo(val completionId: String, val name: String) : Unsent {
+    override val id get() = "undo-$completionId"
+}
+
+/** [until] is null while the completion hasn't reached the assistant, because then there's no hurry. */
+@Serializable
+data class Undo(val completionId: String, val name: String, val until: Time? = null)
+
 /**
- * Questions from the assistant and answers back to it. An answer is saved before it's sent, so it
- * survives no signal, a sleeping PC and a restart, and is sent once the assistant is back.
+ * Questions, tasks and pushes from the assistant, and answers and completions back to it.
+ * Whatever you tap is saved before it's sent, so it survives no signal, a sleeping PC and a
+ * restart, and goes once the assistant is back. Only the assistant ever talks to Asana.
  */
 class Assistant(
     private val saved: JsonFile<AssistantState>,
+    private val now: () -> Instant = Instant::now,
+    /** The phone's push address, or null when there is none. */
+    private val device: () -> Device? = { null },
+    private val onChange: (before: AssistantState, after: AssistantState) -> Unit = { _, _ -> },
     /** Null until an address and a key are set. */
-    private val client: () -> AssistantClient?,
-    private val onChange: (before: AssistantState, after: AssistantState) -> Unit = { _, _ -> }
+    private val client: () -> AssistantClient?
 ) {
     private val _state = MutableStateFlow(saved.read().copy(sending = false))
     val state: StateFlow<AssistantState> = _state.asStateFlow()
@@ -57,8 +103,66 @@ class Assistant(
     fun answer(questionId: String, answer: Answer) = update { state ->
         val question = state.question
         // A second tap, or a tap on a question that has since changed.
-        if (question?.id != questionId || question.options.none { it.id == answer.option }) state
-        else state.copy(question = null, unsent = state.unsent + SavedAnswer(questionId, answer), sending = true)
+        if (question?.id != questionId || question.options.none { it.id == answer.option }) return@update state
+        val completes = question.kind == Kind.IN_PROGRESS && answer.option == Opt.COMPLETED
+        val task = question.tasks.firstOrNull().takeIf { completes }
+        state.copy(
+            question = null,
+            unsent = state.unsent + SavedAnswer(questionId, answer, task?.let { completion(answer.answerId, it, answer.answeredAt) }),
+            // The contract: this answer's id is also the completion's id.
+            undo = if (completes) Undo(answer.answerId, question.tasks.firstOrNull()?.label ?: question.text) else state.undo,
+            tooLate = null,
+            notCompleted = null,
+            sending = true
+        )
+    }
+
+    /** Completes what was picked: the task, one subtask or one block. Call [sync] to send it. */
+    fun complete(id: String, task: Task) = update { state ->
+        val completion = completion(id, task, now())
+        if (state.unsent.any { it is SavedCompletion && it.isSame(completion) && !state.isUndone(it) }) {
+            // A second tap on the same one, before the list without it was on screen.
+            return@update state
+        }
+        state.copy(
+            unsent = state.unsent + completion,
+            list = state.list?.let { it.copy(tasks = it.tasks - task) },
+            undo = Undo(id, task.label),
+            tooLate = null,
+            notCompleted = null
+        )
+    }
+
+    private fun SavedCompletion.isSame(other: SavedCompletion) =
+        completion.copy(id = "", completedAt = other.completion.completedAt) == other.completion.copy(id = "")
+
+    private fun AssistantState.isUndone(saved: SavedCompletion) =
+        unsent.any { it is SavedUndo && it.completionId == saved.id }
+
+    private fun completion(id: String, task: Task, at: Instant) =
+        SavedCompletion(Completion(id, task.gid, task.pick?.subtask, task.pick?.blockMinutes, at), task.label)
+
+    /** Says that a completion couldn't be recorded, so nobody relies on it. */
+    fun couldNotComplete(id: String, name: String) = update { state ->
+        state.copy(notCompleted = name, undo = state.undo?.takeIf { it.completionId != id })
+    }
+
+    /**
+     * Takes back the last completion. It's sent as an undo even when the completion hasn't gone
+     * yet, because a try whose reply got lost may have reached the assistant after all.
+     */
+    fun undo() = update { state ->
+        val undo = state.undo ?: return@update state
+        state.copy(unsent = state.unsent + SavedUndo(undo.completionId, undo.name), undo = null)
+    }
+
+    /** Clears an undo whose time is up. Returns when to check again, or null. */
+    fun expireUndo(): Instant? {
+        update { state ->
+            val until = state.undo?.until
+            if (until != null && until <= now()) state.copy(undo = null) else state
+        }
+        return state.value.undo?.until
     }
 
     /**
@@ -73,12 +177,14 @@ class Assistant(
         try {
             sendAll(client)
             show(client.current())
+            optional { show(client.tasks()) }
+            optional { register(client) }
             false
         } catch (e: Unreachable) {
             update { it.copy(link = Link.UNREACHABLE, sending = false) }
             true
         } catch (e: KeyRefused) {
-            // The answers stay. They go once the key in Settings is right.
+            // What's saved stays. It goes once the key in Settings is right.
             update { it.copy(link = Link.KEY_REFUSED, sending = false) }
             false
         } catch (e: Rejected) {
@@ -88,22 +194,61 @@ class Assistant(
     }
 
     /**
-     * The address or key changed. Unsent answers stay, because moving the assistant to a server
+     * The address or key changed. What you did stays, because moving the assistant to a server
      * takes its questions along. What it last said may be old, so that goes.
      */
     fun forget() = update { AssistantState(unsent = it.unsent) }
+
+    /** An older assistant may not have this call yet, and the rest should still work. */
+    private fun optional(call: () -> Unit) {
+        try {
+            call()
+        } catch (e: Rejected) {
+            // Nothing to show. The next sync asks again.
+        }
+    }
 
     private fun sendAll(client: AssistantClient) {
         while (true) {
             val next = _state.value.unsent.firstOrNull() ?: return
             try {
                 when (next) {
-                    is SavedAnswer -> client.answer(next.questionId, next.answer)
+                    is SavedAnswer -> {
+                        val reply = client.answer(next.questionId, next.answer)
+                        if (reply.status == IGNORED && completeAnyway(next)) continue
+                        startUndoTime(next.id, now() + UNDO_TIME)
+                    }
+                    is SavedCompletion -> startUndoTime(next.id, client.complete(next.completion).undoUntil)
+                    is SavedUndo -> client.undo(next.completionId)
                 }
             } catch (e: Rejected) {
+                if (next is SavedAnswer && completeAnyway(next)) continue
                 // It will never be taken, and it must not block the ones after it.
+                if (next is SavedCompletion) couldNotComplete(next.id, next.name)
+                if (next is SavedUndo && e.code == AssistantClient.TOO_LATE) update { it.copy(tooLate = next.name) }
+                if (next !is SavedUndo) startUndoTime(next.id, null)
             }
             update { state -> state.copy(unsent = state.unsent.filterNot { it.id == next.id }) }
+        }
+    }
+
+    /**
+     * "Completed" on a question that's gone by now, like a deadline that came back an hour later.
+     * The answer counts for nothing then, but the task was still done, so it's sent as a completion
+     * with the same id. Returns whether the answer was one of those.
+     */
+    private fun completeAnyway(answer: SavedAnswer): Boolean {
+        val completion = answer.completes ?: return false
+        update { state -> state.copy(unsent = state.unsent.map { if (it == answer) completion else it }) }
+        return true
+    }
+
+    /** The assistant has the completion now. With no time given it can't be undone. */
+    private fun startUndoTime(completionId: String, until: Instant?) = update { state ->
+        when {
+            state.undo?.completionId != completionId -> state
+            until == null -> state.copy(undo = null)
+            else -> state.copy(undo = state.undo.copy(until = until))
         }
     }
 
@@ -118,6 +263,21 @@ class Assistant(
         )
     }
 
+    private fun show(list: TaskList) = update { state ->
+        // Something was completed or undone while this was on its way. The next sync has it right.
+        if (state.unsent.any { it !is SavedAnswer }) state else state.copy(list = list)
+    }
+
+    private fun register(client: AssistantClient) {
+        val device = device() ?: return
+        val fingerprint = MessageDigest.getInstance("SHA-256")
+            .digest("${device.pushToken} ${device.appVersion}".toByteArray())
+            .joinToString("") { "%02x".format(it) }
+        if (_state.value.registered == fingerprint) return
+        client.register(device)
+        update { it.copy(registered = fingerprint) }
+    }
+
     @Synchronized
     private fun update(change: (AssistantState) -> AssistantState) {
         val before = _state.value
@@ -125,5 +285,13 @@ class Assistant(
         saved.write(after)
         _state.value = after
         onChange(before, after)
+    }
+
+    private companion object {
+        /** The reply to an answer whose question isn't open any more. */
+        const val IGNORED = "ignored"
+
+        /** What the contract promises. For an answer, the reply doesn't say. */
+        val UNDO_TIME: Duration = Duration.ofSeconds(30)
     }
 }

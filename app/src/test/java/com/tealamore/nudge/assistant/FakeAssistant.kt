@@ -2,11 +2,15 @@ package com.tealamore.nudge.assistant
 
 import com.tealamore.nudge.contract.Answer
 import com.tealamore.nudge.contract.AnswerReply
+import com.tealamore.nudge.contract.Completion
 import com.tealamore.nudge.contract.ContractJson
 import com.tealamore.nudge.contract.Current
+import com.tealamore.nudge.contract.Device
 import com.tealamore.nudge.contract.Option
 import com.tealamore.nudge.contract.Question
 import com.tealamore.nudge.contract.Session
+import com.tealamore.nudge.contract.Task
+import com.tealamore.nudge.contract.TaskList
 import okhttp3.mockwebserver.Dispatcher
 import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
@@ -26,11 +30,21 @@ class FakeAssistant : AutoCloseable {
     val questions = linkedMapOf<String, Question>()
     val answers = mutableListOf<Pair<String, Answer>>()
 
+    var tasks = listOf<Task>()
+    val devices = mutableListOf<Device>()
+
+    /** What Asana would have been told, by completion id. An undo in time takes it out again. */
+    val completed = linkedMapOf<String, Completion>()
+    var undoStillPossible = true
+
+    /** An assistant from before the task list existed. */
+    var hasTaskCalls = true
+
     /** Cuts the connection for this many requests. */
     @Volatile
     var dropNext = 0
 
-    /** Takes in the next answer but loses the reply, like a phone going through a tunnel. */
+    /** Takes in the next request but loses the reply and the connection, like a phone going into a tunnel. */
     @Volatile
     var loseNextReply = false
 
@@ -38,7 +52,12 @@ class FakeAssistant : AutoCloseable {
     @Volatile
     var broken: (() -> MockResponse)? = null
 
+    var undoUntil = "2026-12-24T01:30:30Z"
+
     private val replies = mutableMapOf<String, String>()
+
+    /** What each completion took off the list, for its undo. */
+    private val takenOff = mutableMapOf<String, List<Task>>()
 
     init {
         server.dispatcher = object : Dispatcher() {
@@ -65,8 +84,45 @@ class FakeAssistant : AutoCloseable {
                 questions[path[2]]?.let { json(ContractJson.encodeToString(Question.serializer(), it)) }
                     ?: error(404, "unknown_question")
             path.size == 4 && path[1] == "questions" && path[3] == "answer" -> answer(path[2], request)
+            !hasTaskCalls -> error(404, "no_such_path")
+            request.path == "/v1/tasks" ->
+                json(ContractJson.encodeToString(TaskList.serializer(), TaskList("2026-12-23", tasks)))
+            request.path == "/v1/device" && request.method == "PUT" -> {
+                devices += ContractJson.decodeFromString(Device.serializer(), request.body.readUtf8())
+                MockResponse().setResponseCode(204)
+            }
+            request.path == "/v1/completions" && request.method == "POST" -> complete(request)
+            path.size == 3 && path[1] == "completions" && request.method == "DELETE" -> when {
+                path[2] !in completed -> error(404, "unknown_completion")
+                !undoStillPossible -> error(409, "too_late")
+                else -> {
+                    completed.remove(path[2])
+                    tasks = tasks + takenOff.remove(path[2]).orEmpty()
+                    MockResponse().setResponseCode(200).setBody("{}")
+                }
+            }
             else -> error(404, "no_such_path")
         }
+    }
+
+    private fun complete(request: RecordedRequest): MockResponse {
+        val completion = ContractJson.decodeFromString(Completion.serializer(), request.body.readUtf8())
+        val again = completion.id in completed
+        if (!again && tasks.none { it.gid == completion.taskGid }) {
+            return json("""{"status": "already_completed", "undo_until": null}""")
+        }
+        completed[completion.id] = completion
+        if (!again) {
+            val (off, left) = tasks.partition { it.gid == completion.taskGid && it.pick?.subtask == completion.subtask }
+            tasks = left
+            takenOff[completion.id] = off
+        }
+        if (loseNextReply) {
+            loseNextReply = false
+            dropNext = 10
+            return MockResponse().setSocketPolicy(SocketPolicy.DISCONNECT_AFTER_REQUEST)
+        }
+        return json("""{"status": "completed", "undo_until": "$undoUntil"}""")
     }
 
     private fun answer(id: String, request: RecordedRequest): MockResponse {
@@ -84,6 +140,7 @@ class FakeAssistant : AutoCloseable {
         }
         if (loseNextReply) {
             loseNextReply = false
+            dropNext = 10
             return MockResponse().setSocketPolicy(SocketPolicy.DISCONNECT_AFTER_REQUEST)
         }
         return json(reply)

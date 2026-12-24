@@ -7,6 +7,7 @@ import com.tealamore.nudge.contract.Opt
 import com.tealamore.nudge.contract.Option
 import com.tealamore.nudge.contract.Question
 import com.tealamore.nudge.contract.Task
+import com.tealamore.nudge.contract.label
 import java.time.Duration
 import java.time.Instant
 import java.time.ZoneId
@@ -91,6 +92,22 @@ class BreakRules(
         state.session?.ringAt,
         state.question?.expiresAt
     ).minOrNull()
+
+    /** Today's tasks from the assistant join the phone's own chores, so a break can ask for either. */
+    fun withTasks(state: BreakState, tasks: List<Task>): BreakState {
+        val before = state.chores.associateBy { it.id }
+        val listed = tasks.map { task ->
+            val id = listOfNotNull(TASK, task.gid, task.pick?.subtask, task.pick?.blockMinutes).joinToString(":")
+            Chore(
+                id = id,
+                name = task.label,
+                minutes = task.pick?.minutes ?: task.minutes,
+                hiddenUntil = before[id]?.hiddenUntil,
+                task = task
+            )
+        }
+        return state.copy(chores = state.chores.filter { it.task == null } + listed.distinctBy { it.id })
+    }
 
     // ---- Time passing ----
 
@@ -214,7 +231,10 @@ class BreakRules(
     private fun onInProgress(state: BreakState, question: Question, option: String, now: Instant): BreakState {
         val finished = question.tasks.firstOrNull()
         val updated = when (option) {
-            Opt.COMPLETED -> hide(state, finished?.gid, now)
+            // A task from your list goes when the assistant's next list says so.
+            Opt.COMPLETED ->
+                if (state.chores.any { it.id == finished?.gid && it.task != null }) state
+                else hide(state, finished?.gid, now)
             Opt.RUNNING -> state.copy(selfRunning = state.selfRunning + listOfNotNull(finished?.name?.key()))
             else -> state
         }
@@ -431,6 +451,11 @@ class BreakRules(
         private val LATEST_RING: Duration = Duration.ofMinutes(5)
 
         private const val HEADS_UP = " minutes left, find a place to save."
+
+        private const val TASK = "task"
+
+        /** Whether a chore with this id stands for a task from the assistant's list. */
+        fun isTask(choreId: String) = choreId.startsWith("$TASK:")
 
         /** The one note that never names a chore. */
         fun isHeadsUp(note: String) = note.endsWith(HEADS_UP)

@@ -58,6 +58,16 @@
     </plurals>
     <string name="link_key_refused">Your assistant didn\'t accept the key. Check it in Settings.</string>
 
+    <string name="link_ok_no_pushes">Connected to your assistant. Pushes aren\'t set up in this build, so questions show when you open the app.</string>
+    <string name="today">Today</string>
+    <string name="no_tasks">Nothing left on today\'s list.</string>
+    <string name="complete">Complete</string>
+    <string name="complete_task">Complete %1$s</string>
+    <string name="completed_task">Completed: %1$s</string>
+    <string name="not_completed">Your assistant didn\'t record %1$s as completed. Try it again from your list.</string>
+    <string name="too_late">Too late to undo. %1$s is already completed in Asana.</string>
+    <string name="late_since">late since %1$s</string>
+
     <string name="connection">Your assistant</string>
     <string name="connection_note">Leave the address empty to use the app by itself.</string>
     <string name="address">Address</string>

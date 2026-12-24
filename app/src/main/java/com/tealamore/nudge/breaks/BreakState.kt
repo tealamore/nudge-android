@@ -1,6 +1,7 @@
 package com.tealamore.nudge.breaks
 
 import com.tealamore.nudge.contract.Question
+import com.tealamore.nudge.contract.Task
 import com.tealamore.nudge.contract.Time
 import kotlinx.serialization.Serializable
 
@@ -25,7 +26,9 @@ data class Chore(
     val minutes: Int? = null,
     val listed: Boolean = true,
     /** Hidden until this day (yyyy-MM-dd): it's done, or it was "not today". */
-    val hiddenUntil: String? = null
+    val hiddenUntil: String? = null,
+    /** The task from your list this stands for. Null for a chore kept only on the phone. */
+    val task: Task? = null
 )
 
 @Serializable
