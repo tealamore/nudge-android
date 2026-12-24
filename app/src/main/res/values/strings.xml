@@ -14,6 +14,7 @@
     <string name="start_playing">I\'m starting to play</string>
     <string name="stopped_playing">I\'ve stopped playing</string>
     <string name="answer">Answer</string>
+    <string name="answer_question">Answer: %1$s</string>
     <string name="your_chores">Your chores</string>
     <string name="no_chores">Nothing here yet. Add the chores you\'d want to pause a game for.</string>
     <string name="chore_name">Chore</string>
