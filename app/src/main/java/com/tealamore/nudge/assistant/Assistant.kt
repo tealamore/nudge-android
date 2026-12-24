@@ -49,6 +49,7 @@ data class AssistantState(
     val sending: Boolean = false,
     /** Fingerprint of the push address the assistant has, to send a new one only when it changes. */
     val registered: String? = null,
+    val registeredAt: Time? = null,
     /** When it last answered. */
     val reachedAt: Time? = null
 ) {
@@ -107,6 +108,9 @@ class Assistant(
 
     /** Only one sync at a time, or two could send the same answers out of order. */
     private val syncing = Any()
+
+    /** Questions that came with [add] since a sync began to ask. Its list may be older than they are. */
+    private var added = emptySet<String>()
 
     /** Saves the answer and takes the question off the screen. Call [sync] to send it. */
     fun answer(questionId: String, answer: Answer) = update { state ->
@@ -167,6 +171,7 @@ class Assistant(
 
     /** A question that came as a reply, like after "I'm free", before the next [sync] has it. */
     fun add(question: Question) = update { state ->
+        added = added + question.id
         if (state.question(question.id) != null) state else state.copy(questions = listOf(question) + state.questions)
     }
 
@@ -190,6 +195,7 @@ class Assistant(
         }
         try {
             sendAll(client)
+            synchronized(this) { added = emptySet() }
             val current = client.current()
             show(current, openQuestions(client) ?: listOfNotNull(current.question))
             optional { show(client.tasks()) }
@@ -245,9 +251,14 @@ class Assistant(
                         if (reply.status == IGNORED && completeAnyway(next)) continue
                         // One that was already waiting doesn't follow from this answer.
                         update { it.copy(next = reply.question?.id?.takeIf { id -> it.question(id) == null }) }
-                        startUndoTime(next.id, now() + UNDO_TIME)
+                        if (reply.status == ACCEPTED || next.completes == null) startUndoTime(next.id, now() + UNDO_TIME)
+                        else couldNotComplete(next.id, next.completes.name)
                     }
-                    is SavedCompletion -> startUndoTime(next.id, client.complete(next.completion).undoUntil)
+                    is SavedCompletion -> {
+                        val reply = client.complete(next.completion)
+                        if (reply.status in COMPLETED) startUndoTime(next.id, reply.undoUntil)
+                        else couldNotComplete(next.id, next.name)
+                    }
                     is SavedUndo -> client.undo(next.completionId)
                 }
             } catch (e: Rejected) {
@@ -284,11 +295,12 @@ class Assistant(
     private fun show(current: Current, open: List<Question>) = update { state ->
         // Answered while this was on its way, so what it says is already old.
         val answered = state.unsent.filterIsInstance<SavedAnswer>().map { it.questionId }
+        val questions = (open + state.questions.filter { it.id in added }).distinctBy { it.id }
         state.copy(
             link = Link.OK,
             reachedAt = now(),
             session = current.session,
-            questions = open.filter { it.id !in answered }.sortedByDescending { LOUDNESS.indexOf(it.alert) },
+            questions = questions.filter { it.id !in answered }.sortedByDescending { LOUDNESS.indexOf(it.alert) },
             sending = state.unsent.isNotEmpty()
         )
     }
@@ -303,9 +315,11 @@ class Assistant(
         val fingerprint = MessageDigest.getInstance("SHA-256")
             .digest("${device.pushToken} ${device.appVersion}".toByteArray())
             .joinToString("") { "%02x".format(it) }
-        if (_state.value.registered == fingerprint) return
+        // Once a day anyway, because the assistant forgets an address that Google has turned down.
+        val last = _state.value.registeredAt
+        if (_state.value.registered == fingerprint && last != null && last <= now() && now() < last + REGISTER_AGAIN) return
         client.register(device)
-        update { it.copy(registered = fingerprint) }
+        update { it.copy(registered = fingerprint, registeredAt = now()) }
     }
 
     @Synchronized
@@ -323,6 +337,12 @@ class Assistant(
 
         /** The reply to an answer whose question isn't open any more. */
         const val IGNORED = "ignored"
+        const val ACCEPTED = "accepted"
+
+        /** Any other status means that it wasn't recorded, like for a task that's been deleted. */
+        val COMPLETED = setOf("completed", "already_completed")
+
+        val REGISTER_AGAIN: Duration = Duration.ofDays(1)
 
         /** What the contract promises. For an answer, the reply doesn't say. */
         val UNDO_TIME: Duration = Duration.ofSeconds(30)

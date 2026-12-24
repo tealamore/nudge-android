@@ -265,6 +265,25 @@ class TasksTest {
     }
 
     @Test
+    fun `Completed on a task that's been deleted says it wasn't recorded, and offers no Undo`() {
+        assistant.complete("c1", gym)
+        fake.broken = { fake.json("""{"status": "not_saved", "undo_until": null}""") }
+        assistant.sync()
+        assertEquals("Gym", state.notCompleted)
+        assertNull(state.undo)
+
+        fake.broken = null
+        fake.ask("q1", "in_progress", "completed", "stop", "running")
+        fake.questions["q1"] = fake.questions.getValue("q1").copy(tasks = listOf(study))
+        assistant.sync()
+        assistant.answer("q1", Answer("a1", "completed", answeredAt = now))
+        fake.broken = { fake.json("""{"status": "not_saved", "session": null, "question": null}""") }
+        assistant.sync()
+        assertEquals("study", state.notCompleted)
+        assertNull(state.undo)
+    }
+
+    @Test
     fun `a second tap on Complete changes nothing`() {
         assistant.complete("c1", gym)
         assistant.complete("c2", gym)
@@ -323,6 +342,12 @@ class TasksTest {
         assistant.forget()
         assistant.sync()
         assertEquals(listOf("token-1", "token-2", "token-2"), fake.devices.map { it.pushToken })
+        now += Duration.ofHours(23)
+        assistant.sync()
+        assertEquals("not yet", 3, fake.devices.size)
+        now += Duration.ofHours(1)
+        repeat(2) { assistant.sync() }
+        assertEquals("once a day, in case Google turned it down", 4, fake.devices.size)
         assertTrue("not kept readable", "token-2" !in File(folder.root, "assistant.json").readText())
     }
 
@@ -464,6 +489,20 @@ class TasksTest {
         fake.ask("q2", "nudge", "doing", "another")
         assistant.sync()
         assertEquals("the next suggestion follows", "q2", state.next)
+    }
+
+    @Test
+    fun `a suggestion that comes while a sync has an older list stays`() {
+        fake.afterList = {
+            fake.afterList = {}
+            fake.ask("q1", "nudge", "doing", "another")
+            assistant.add(fake.questions.getValue("q1"))
+        }
+        assistant.sync()
+        assertEquals(listOf("q1"), open)
+        fake.questions.clear()
+        assistant.sync()
+        assertEquals("over by the next sync", emptyList<String>(), open)
     }
 
     @Test
