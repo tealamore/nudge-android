@@ -16,6 +16,7 @@ import com.tealamore.nudge.contract.Session
 import com.tealamore.nudge.contract.Task
 import com.tealamore.nudge.contract.TaskList
 import com.tealamore.nudge.contract.TimerReply
+import com.tealamore.nudge.contract.Update
 import com.tealamore.nudge.contract.Workflow
 import com.tealamore.nudge.contract.WorkflowReply
 import okhttp3.mockwebserver.Dispatcher
@@ -23,6 +24,8 @@ import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
 import okhttp3.mockwebserver.RecordedRequest
 import okhttp3.mockwebserver.SocketPolicy
+import okio.Buffer
+import java.security.MessageDigest
 import java.time.Instant
 
 /**
@@ -55,8 +58,12 @@ class FakeAssistant : AutoCloseable {
     var status = """
         {"rest_until": null, "quiet_hours": {"start": "22:30", "end": "08:30"}, "quiet_now": false,
          "nudges_today": 2, "nudge_cap": 6, "nudge_engine": "shadow",
-         "asana": {"on": true, "last_sync": "2026-12-24T01:00:00Z", "failures": 0}, "weather_updated_at": null}
+         "asana": {"on": true, "last_sync": "2026-12-24T01:00:00Z", "failures": 0}, "weather_updated_at": null,
+         "updates": "on", "versions": {"assistant": 40, "app": null, "watcher": 38, "addon": "1.0.42"}}
     """
+
+    /** The build it hands out, and what it says about it. */
+    var build: Pair<ByteArray, Update>? = null
 
     /** An assistant from before the task list existed. */
     var hasTaskCalls = true
@@ -82,6 +89,12 @@ class FakeAssistant : AutoCloseable {
             override fun dispatch(request: RecordedRequest): MockResponse = synchronized(this@FakeAssistant) { handle(request) }
         }
         server.start()
+    }
+
+    /** Hands out [bytes] as [version], told honestly unless [told] says otherwise. */
+    fun offer(version: Int, bytes: ByteArray, told: (Update) -> Update = { it }) {
+        val sha256 = MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
+        build = bytes to told(Update(version, sha256, bytes.size.toLong()))
     }
 
     fun ask(id: String, kind: String = "nudge", vararg options: String = arrayOf("doing", "snooze", "not_this")) {
@@ -112,6 +125,15 @@ class FakeAssistant : AutoCloseable {
                 ContractJson.encodeToString(QuestionList.serializer(), QuestionList(questions.values.reversed().take(50)))
             )
             request.path == "/v1/status" -> json(status)
+            request.path!!.startsWith("/v1/updates/app?have=") ->
+                json(ContractJson.encodeToString(Update.serializer(), build?.second ?: Update()))
+            build != null && request.path == "/v1/updates/app/${build!!.second.version}/file" -> {
+                val response = MockResponse().setBody(Buffer().write(build!!.first))
+                if (loseNextReply) {
+                    loseNextReply = false
+                    response.setSocketPolicy(SocketPolicy.DISCONNECT_DURING_RESPONSE_BODY)
+                } else response
+            }
             request.path in listOf("/v1/free", "/v1/rest", "/v1/settings", "/v1/sync") -> control(request)
             request.path == "/v1/activity" && hasReminders ->
                 json(ContractJson.encodeToString(Activity.serializer(), Activity(workflows, timers.values.toList())))
@@ -155,6 +177,7 @@ class FakeAssistant : AutoCloseable {
             "/v1/rest" -> json(if (":0}" in body) """{"rest_until": null}""" else """{"rest_until": "2099-01-01T03:00:00Z"}""")
             "/v1/settings" -> {
                 if ("learned" in body) status = status.replace("shadow", "learned")
+                if ("paused" in body) status = status.replace(""""updates": "on"""", """"updates": "paused"""")
                 if ("23:15" in body) status = status.replace("22:30", "23:15")
                 json(status)
             }

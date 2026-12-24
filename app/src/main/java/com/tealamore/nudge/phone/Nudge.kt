@@ -1,6 +1,7 @@
 package com.tealamore.nudge.phone
 
 import android.content.Context
+import android.content.Intent
 import android.security.NetworkSecurityPolicy
 import androidx.annotation.StringRes
 import com.tealamore.nudge.BuildConfig
@@ -15,6 +16,8 @@ import com.tealamore.nudge.assistant.Link
 import com.tealamore.nudge.assistant.Rejected
 import com.tealamore.nudge.assistant.Sealer
 import com.tealamore.nudge.assistant.Unreachable
+import com.tealamore.nudge.assistant.UpdateRules
+import com.tealamore.nudge.assistant.UpdateState
 import com.tealamore.nudge.breaks.BreakRules
 import com.tealamore.nudge.breaks.BreakState
 import com.tealamore.nudge.breaks.Chore
@@ -47,6 +50,8 @@ class Nudge(
     private val context: Context,
     sealer: () -> Sealer,
     private val pushAddress: () -> PushAddress,
+    buildNumber: () -> Int = { Updater.TEST_COPY },
+    inUse: () -> Boolean = { false },
     private val now: () -> Instant
 ) {
 
@@ -71,6 +76,15 @@ class Nudge(
         device = { pushAddress().get()?.let { Device(it, BuildConfig.VERSION_NAME) } },
         onChange = ::onAssistantChange,
         client = ::client
+    )
+
+    val updater = Updater(
+        context,
+        saved = JsonFile(File(context.filesDir, "update.json"), UpdateState.serializer()) { UpdateState() },
+        now = now,
+        have = buildNumber,
+        client = ::client,
+        busy = { inUse() || !UpdateRules.isQuiet(state.value, assistant.state.value, now()) }
     )
 
     /** Whether this build can get pushes. Without them, questions show when the app is opened. */
@@ -141,6 +155,9 @@ class Nudge(
         }
     }
 
+    /** Android wants a tap before it installs the update. */
+    fun askToInstall(confirm: Intent) = notifications.showUpdate(confirm)
+
     private fun onAssistantChange(before: AssistantState, after: AssistantState) {
         notifications.updateAssistant(before.questions, after.questions)
         // Now it's known what the plain "Time for a check-in" was about.
@@ -158,6 +175,7 @@ class Nudge(
     @Synchronized
     fun restore() {
         change { it }
+        updater.clean()
         notifications.showAgain(_state.value)
         notifications.updateAssistant(emptyList(), assistant.state.value.questions)
     }

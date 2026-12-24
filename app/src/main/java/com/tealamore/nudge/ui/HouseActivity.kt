@@ -24,7 +24,10 @@ import com.tealamore.nudge.databinding.ActivityHouseBinding
 import com.tealamore.nudge.databinding.ItemMessageBinding
 import com.tealamore.nudge.phone.Nudge
 import com.tealamore.nudge.phone.Outcome
+import com.tealamore.nudge.phone.Updater
 import kotlinx.coroutines.launch
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.contentOrNull
 import java.time.Instant
 import java.time.LocalTime
 import java.time.format.DateTimeParseException
@@ -61,6 +64,9 @@ class HouseActivity : AppCompatActivity() {
                 toast(getString(if (reply.status == "ok") R.string.asana_copied else R.string.asana_failed))
                 load()
             }
+        }
+        binding.pauseUpdates.setOnClickListener {
+            change(SettingsRequest(updates = if (binding.pauseUpdates.isChecked) Updater.PAUSED else Updater.ON))
         }
         showStatus(null)
         load()
@@ -107,6 +113,7 @@ class HouseActivity : AppCompatActivity() {
         listOf(binding.quietStart, binding.quietEnd).forEach { it.isEnabled = now != null }
         binding.engines.children.forEach { it.isEnabled = now != null }
         showRest(now?.restUntil)
+        showUpdates(now)
         if (now == null) return
         binding.quietStart.text = getString(R.string.quiet_from, wallClock(now.quietHours.start))
         binding.quietEnd.text = getString(R.string.quiet_until, wallClock(now.quietHours.end))
@@ -120,6 +127,21 @@ class HouseActivity : AppCompatActivity() {
             resources.getQuantityString(R.plurals.status_failures, now.asana.failures, now.asana.failures)
                 .takeIf { now.asana.failures > 0 },
             now.weatherUpdatedAt?.let { getString(R.string.status_weather, day(it)) }
+        ).joinToString("\n")
+    }
+
+    private fun showUpdates(status: HouseStatus?) {
+        // Shows what the assistant has, like the switches above.
+        binding.pauseUpdates.isEnabled = status?.updates != null
+        binding.pauseUpdates.isChecked = status?.updates == Updater.PAUSED
+        val build = (application as NudgeApp).buildNumber
+        val parts = listOf("assistant" to R.string.part_assistant, "watcher" to R.string.part_watcher, "addon" to R.string.part_addon)
+        binding.versions.text = listOfNotNull(
+            if (build == Updater.TEST_COPY) getString(R.string.this_app_test) else getString(R.string.this_app, build),
+            getString(R.string.update_refused).takeIf { nudge.updater.refused },
+            *parts.map { (part, name) ->
+                (status?.versions?.get(part) as? JsonPrimitive)?.contentOrNull?.let { getString(R.string.part_version, getString(name), it) }
+            }.toTypedArray()
         ).joinToString("\n")
     }
 

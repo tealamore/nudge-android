@@ -8,6 +8,7 @@ import kotlinx.serialization.descriptors.PrimitiveSerialDescriptor
 import kotlinx.serialization.encoding.Decoder
 import kotlinx.serialization.encoding.Encoder
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNamingStrategy
 import java.time.Instant
 import java.time.temporal.ChronoUnit
@@ -268,8 +269,12 @@ data class RestReply(val restUntil: Time? = null)
 @Serializable
 data class QuietHours(val start: String, val end: String)
 
-/** Only what changes is sent. The engine is `rules`, `shadow` or `learned`. */
-data class SettingsRequest(val quietHours: QuietHours? = null, val nudgeEngine: String? = null)
+/** Only what changes is sent. The engine is `rules`, `shadow` or `learned`, and updates are `on` or `paused`. */
+data class SettingsRequest(val quietHours: QuietHours? = null, val nudgeEngine: String? = null, val updates: String? = null)
+
+/** A newer build of this app. [version] is null when there's none. */
+@Serializable
+data class Update(val version: Int? = null, val sha256: String? = null, val size: Long? = null)
 
 @Serializable
 data class AsanaStatus(val on: Boolean = false, val lastSync: Time? = null, val failures: Int = 0)
@@ -283,7 +288,11 @@ data class HouseStatus(
     val nudgeCap: Int = 0,
     val nudgeEngine: String = "",
     val asana: AsanaStatus = AsanaStatus(),
-    val weatherUpdatedAt: Time? = null
+    val weatherUpdatedAt: Time? = null,
+    /** `on` or `paused`. Null from an assistant that can't update anything yet. */
+    val updates: String? = null,
+    /** The version each part last said it has, by the part's name. Some are numbers and some are text. */
+    val versions: Map<String, JsonElement> = emptyMap()
 )
 
 /** [status] is `ok` or `failed`. */

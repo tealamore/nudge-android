@@ -57,6 +57,13 @@ jobs:
           cp kept/app-debug.apk app/build/outputs/apk/debug/
           rm app/google-services.json
 
+      - name: Build two versions, so the emulator can update from one to the other
+        run: |
+          for number in 7 8; do
+            APP_VERSION=$number ./gradlew assembleDebug
+            cp app/build/outputs/apk/debug/app-debug.apk "kept/app-$number.apk"
+          done
+
       - name: Build the version for your phone, not signed yet
         env:
           APP_VERSION: ${{ github.event_name == 'push' && github.run_number || 1 }}
@@ -74,7 +81,7 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: app-debug
-          path: app/build/outputs/apk/debug/app-debug.apk
+          path: kept/app-?.apk
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
@@ -121,7 +128,7 @@ jobs:
           export PATH="$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH"
           nohup emulator -avd phone -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -cores 2 -memory 3072 > emulator.txt 2>&1 &
           timeout 600 adb wait-for-device
-          python3 tools/device_test.py app-debug.apk
+          NEWER_BUILD=8:app-8.apk python3 tools/device_test.py app-7.apk
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()

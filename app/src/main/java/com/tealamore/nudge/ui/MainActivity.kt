@@ -108,6 +108,7 @@ class MainActivity : AppCompatActivity() {
         super.onResume()
         nudge.refresh()
         nudge.sync()
+        nudge.updater.onOpen()
         showProblems()
     }
 

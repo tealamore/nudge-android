@@ -64,6 +64,10 @@ The reminders come through the app too: moving laundry along, deadlines, timers,
 
 **I'm free** asks for something that fits right now. **Your assistant** at the top opens its own switches: rest, quiet hours, what decides on a nudge, its status, and the last 50 messages. Pull the main screen down to copy Asana again.
 
+### Updates
+
+The app looks for a new version once a day and when you open it, and installs it from your assistant. It waits while a break is ringing or due within 15 minutes, and while you're using the app. Android may ask you to allow Nudge as a source of apps the first time, and shows a silent notification when it needs a tap. **Pause updates**, under **Your assistant**, holds everything where it is.
+
 ### Pushes
 
 Without this step everything works, but questions only show when you open the app.
@@ -97,6 +101,7 @@ A push isn't trusted with anything: whatever it says, the app asks the assistant
 - The app only talks to the address in Settings, and only over https. It doesn't follow redirects, so the key can't be sent elsewhere.
 - The key is encrypted with one that can't leave the phone (Android Keystore). It's never shown again, logged or put in a screenshot.
 - Nothing is backed up or copied to a new phone.
+- An update only installs if it's exactly the build that the assistant offered, it's newer, and it's signed with your key. Android checks the key itself.
 - Other apps can only open the main screen. They can't answer a question or set off an alarm.
 - Libraries and build actions are pinned to exact versions, and each build looks up known security holes in the libraries.
 

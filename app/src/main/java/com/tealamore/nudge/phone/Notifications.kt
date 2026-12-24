@@ -67,6 +67,15 @@ class Notifications(private val context: Context) {
             .build()
     )
 
+    /** [confirm] is Android's own screen for installing it. */
+    fun showUpdate(confirm: Intent) = post(
+        UPDATE,
+        base(SILENT_CHANNEL, context.getString(R.string.update_ready))
+            .setContentIntent(PendingIntent.getActivity(context, 0, confirm.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), FLAGS))
+            .setAutoCancel(true)
+            .build()
+    )
+
     private fun showQuestion(question: Question?) {
         manager.cancel(QUESTION)
         if (question != null) post(QUESTION, build(question))
@@ -201,6 +210,7 @@ class Notifications(private val context: Context) {
         const val NOTE = 2
         const val ASSISTANT_QUESTION = 3
         const val PLAIN_CHECK_IN = 4
+        const val UPDATE = 5
         private const val FLAGS = PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
 
         fun mayNotify(context: Context) = ContextCompat.checkSelfPermission(
