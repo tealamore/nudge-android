@@ -3,6 +3,7 @@ package com.tealamore.nudge.assistant
 import java.io.File
 import java.io.IOException
 import java.security.GeneralSecurityException
+import java.security.ProviderException
 
 /** Encrypts with a key that can't leave the phone. */
 interface Sealer {
@@ -30,6 +31,9 @@ class KeyVault(private val file: File, private val sealer: Sealer) {
         return try {
             String(sealer.open(file.readBytes()))
         } catch (e: GeneralSecurityException) {
+            null
+        } catch (e: ProviderException) {
+            // Android's own key store is broken or busy.
             null
         } catch (e: IOException) {
             null
