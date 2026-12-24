@@ -68,6 +68,10 @@ class FakeAssistant : AutoCloseable {
     /** An assistant from before the task list existed. */
     var hasTaskCalls = true
 
+    /** What the assistant does with an answer, like asking what follows from it. */
+    @Volatile
+    var onAnswer: () -> Unit = {}
+
     /** Cuts the connection for this many requests. */
     @Volatile
     var dropNext = 0
@@ -223,6 +227,7 @@ class FakeAssistant : AutoCloseable {
             if (open) {
                 questions[id] = question.copy(status = "answered")
                 answers += id to answer
+                onAnswer()
             }
             ContractJson.encodeToString(
                 AnswerReply.serializer(), AnswerReply(if (open) "accepted" else "ignored", session, due())
