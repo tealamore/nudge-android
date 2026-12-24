@@ -45,7 +45,7 @@ Each time a pull request is merged, GitHub builds the app and signs it with your
 
 The **Run** button in Android Studio signs with a different key, so use it on an emulator and not on your phone. If you already did, remove that copy first. Its chores go with it.
 
-To hide chore names in notifications on the lock screen too, turn off sensitive notifications in the phone's own lock screen settings. The ring screen hides them unless you change it in the app's settings.
+While the phone is locked, nothing names a chore unless you allow it in the app's settings. If your phone shows notifications in full on its lock screen, the app's say only "Time for a break" or "Time for a check-in", also while you use the phone. Hide sensitive notifications in the phone's own lock screen settings, and they show the whole question once it's unlocked.
 
 ## How it's built
 

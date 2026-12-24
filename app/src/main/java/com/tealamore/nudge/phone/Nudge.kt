@@ -23,7 +23,7 @@ class Nudge(context: Context, private val now: () -> Instant) {
     private val savedState = JsonFile(File(context.filesDir, "breaks.json"), BreakState.serializer()) { BreakState() }
     private val savedSettings = JsonFile(File(context.filesDir, "settings.json"), AppSettings.serializer()) { AppSettings() }
     private val alarms = Alarms(context)
-    private val notifications = Notifications(context)
+    private val notifications = Notifications(context) { settings.showOnLockScreen }
 
     private val _state = MutableStateFlow(savedState.read())
     val state: StateFlow<BreakState> = _state.asStateFlow()
