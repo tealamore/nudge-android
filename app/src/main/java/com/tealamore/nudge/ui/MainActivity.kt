@@ -4,13 +4,14 @@ import android.Manifest
 import android.content.Intent
 import android.os.Bundle
 import android.text.format.DateFormat
+import android.view.ViewGroup
 import android.widget.Toast
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.ViewCompat
 import androidx.core.view.accessibility.AccessibilityNodeInfoCompat.AccessibilityActionCompat
 import androidx.core.view.isVisible
+import androidx.core.widget.NestedScrollView
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
@@ -26,6 +27,7 @@ import com.tealamore.nudge.breaks.BreakState
 import com.tealamore.nudge.breaks.Chore
 import com.tealamore.nudge.contract.NewTimer
 import com.tealamore.nudge.contract.SessionState
+import com.tealamore.nudge.contract.Task
 import com.tealamore.nudge.contract.label
 import com.tealamore.nudge.databinding.ActivityMainBinding
 import com.tealamore.nudge.databinding.DialogTimerBinding
@@ -52,10 +54,11 @@ import java.util.Locale
 import java.util.UUID
 
 /** What's planned, the chores, and the one button that starts or stops it all. */
-class MainActivity : AppCompatActivity() {
+class MainActivity : SteadyActivity() {
 
     private lateinit var binding: ActivityMainBinding
     private val nudge: Nudge by lazy { NudgeApp.nudge(this) }
+    private var inFront = false
 
     private val askToNotify = registerForActivityResult(ActivityResultContracts.RequestPermission()) {
         showProblems()
@@ -67,6 +70,13 @@ class MainActivity : AppCompatActivity() {
         binding = ActivityMainBinding.inflate(layoutInflater)
         setContentView(binding.root)
         binding.root.padForSystemBars()
+        watchForMoves(binding.root)
+        watchForMoves(binding.problems.parent as ViewGroup)
+
+        binding.scroll.setOnScrollChangeListener(NestedScrollView.OnScrollChangeListener { _, _, _, _, _ -> lookForQuestions() })
+        listOf(binding.scroll, binding.asking).forEach {
+            it.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> lookForQuestions() }
+        }
 
         binding.toolbar.setOnMenuItemClickListener {
             val screen = if (it.itemId == R.id.house) HouseActivity::class.java else SettingsActivity::class.java
@@ -87,11 +97,11 @@ class MainActivity : AppCompatActivity() {
                 }
             }
         }
-        binding.undo.setOnClickListener { nudge.undo() }
-        binding.free.setOnClickListener { free() }
+        binding.undo.onTap(binding.undoBar) { nudge.undo() }
+        binding.free.onTap(binding.houseButtons) { free() }
         binding.refresh.setOnRefreshListener { copyAsana() }
-        binding.startLaundry.setOnClickListener { startLaundry() }
-        binding.setTimer.setOnClickListener { askForTimer() }
+        binding.startLaundry.onTap(binding.houseButtons) { startLaundry() }
+        binding.setTimer.onTap(binding.houseButtons) { askForTimer() }
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
                 nudge.assistant.state.map { it.undo }.distinctUntilChanged().collectLatest {
@@ -109,10 +119,23 @@ class MainActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
+        inFront = true
+        lookForQuestions()
         nudge.refresh()
         nudge.sync(opened = true)
         nudge.updater.onOpen()
         showProblems()
+    }
+
+    override fun onPause() {
+        super.onPause()
+        inFront = false
+        lookForQuestions()
+    }
+
+    /** A new question goes to the top of the list. While you can see that place, it needs no banner. */
+    private fun lookForQuestions() {
+        nudge.questionsInView = inFront && binding.asking.top - binding.scroll.scrollY in 0 until binding.scroll.height.coerceAtLeast(1)
     }
 
     private fun showLink(assistant: AssistantState) {
@@ -149,14 +172,17 @@ class MainActivity : AppCompatActivity() {
         }
         // The assistant sees by itself when you start and stop.
         binding.mainButton.isVisible = question != null || !assistant.runsBreaks
-        binding.mainButton.setText(
+        val label = getString(
             when {
                 question != null -> R.string.answer
                 session != null -> R.string.stopped_playing
                 else -> R.string.start_playing
             }
         )
-        binding.mainButton.setOnClickListener {
+        // Tapped twice, "I've stopped" shouldn't start the next game.
+        if (binding.mainButton.text.isNotEmpty() && binding.mainButton.text.toString() != label) moved(binding.mainButton)
+        binding.mainButton.text = label
+        binding.mainButton.onTap(binding.mainButton) {
             when {
                 question != null -> openQuestion(question.id)
                 session != null -> nudge.stopPlaying()
@@ -187,25 +213,8 @@ class MainActivity : AppCompatActivity() {
         val list = assistant.list
         binding.todayTitle.isVisible = list != null
         binding.noTasks.isVisible = list != null && list.tasks.isEmpty()
-        binding.tasks.removeAllViews()
-        list?.tasks?.forEach { task ->
-            val row = ItemTaskBinding.inflate(layoutInflater, binding.tasks, true)
-            val minutes = task.pick?.minutes ?: task.minutes
-            row.name.text = minutes?.let { getString(R.string.chore_with_minutes, task.label, it) } ?: task.label
-            val details = listOfNotNull(
-                task.name.takeIf { it != task.label },
-                task.firstDueOn?.takeIf { it != task.dueOn }?.let { getString(R.string.late_since, shortDate(it)) }
-            )
-            row.details.isVisible = details.isNotEmpty()
-            row.details.text = details.joinToString(", ")
-            row.complete.contentDescription = getString(R.string.complete_task, task.label)
-            row.complete.setOnClickListener { nudge.complete(task) }
-            AsanaLink.of(task.url)?.let { page ->
-                row.words.setOnClickListener { AsanaLink.open(this, page) }
-                ViewCompat.replaceAccessibilityAction(
-                    row.words, AccessibilityActionCompat.ACTION_CLICK, getString(R.string.open_in_asana), null
-                )
-            }
+        fill(binding.tasks, list?.tasks) {
+            list?.tasks?.forEach(::addTask)
         }
         val undo = assistant.undo
         binding.undoBar.isVisible =
@@ -224,6 +233,26 @@ class MainActivity : AppCompatActivity() {
         ).joinToString("\n")
     }
 
+    private fun addTask(task: Task) {
+        val row = ItemTaskBinding.inflate(layoutInflater, binding.tasks, true)
+        val minutes = task.pick?.minutes ?: task.minutes
+        row.name.text = minutes?.let { getString(R.string.chore_with_minutes, task.label, it) } ?: task.label
+        val details = listOfNotNull(
+            task.name.takeIf { it != task.label },
+            task.firstDueOn?.takeIf { it != task.dueOn }?.let { getString(R.string.late_since, shortDate(it)) }
+        )
+        row.details.isVisible = details.isNotEmpty()
+        row.details.text = details.joinToString(", ")
+        row.complete.contentDescription = getString(R.string.complete_task, task.label)
+        row.complete.onTap(binding.tasks) { nudge.complete(task) }
+        AsanaLink.of(task.url)?.let { page ->
+            row.words.setOnClickListener { AsanaLink.open(this, page) }
+            ViewCompat.replaceAccessibilityAction(
+                row.words, AccessibilityActionCompat.ACTION_CLICK, getString(R.string.open_in_asana), null
+            )
+        }
+    }
+
     private fun showRunning(assistant: AssistantState) {
         val connected = assistant.link != Link.NOT_SET_UP
         binding.houseButtons.isVisible = connected
@@ -231,20 +260,21 @@ class MainActivity : AppCompatActivity() {
         binding.refresh.isEnabled = connected
         val activity = assistant.activity
         binding.runningTitle.isVisible = activity.workflows.isNotEmpty() || activity.timers.isNotEmpty()
-        binding.running.removeAllViews()
-        activity.workflows.forEach { load ->
-            val row = ItemChoreBinding.inflate(layoutInflater, binding.running, true)
-            row.name.text = load.dueAt?.let { getString(R.string.running_until, load.text, clock(it)) }
-                ?: getString(R.string.running_waits, load.text)
-            // Its question is at the top.
-            row.remove.isVisible = false
-        }
-        activity.timers.forEach { timer ->
-            val row = ItemChoreBinding.inflate(layoutInflater, binding.running, true)
-            row.name.text = getString(R.string.running_until, timer.label, clock(timer.dueAt))
-            row.remove.setText(R.string.cancel)
-            row.remove.contentDescription = getString(R.string.cancel_timer, timer.label)
-            row.remove.setOnClickListener { now({ it.cancelTimer(timer.id) }) { getString(R.string.timer_cancelled) } }
+        fill(binding.running, activity to DateFormat.is24HourFormat(this)) {
+            activity.workflows.forEach { load ->
+                val row = ItemChoreBinding.inflate(layoutInflater, binding.running, true)
+                row.name.text = load.dueAt?.let { getString(R.string.running_until, load.text, clock(it)) }
+                    ?: getString(R.string.running_waits, load.text)
+                // Its question is at the top.
+                row.remove.isVisible = false
+            }
+            activity.timers.forEach { timer ->
+                val row = ItemChoreBinding.inflate(layoutInflater, binding.running, true)
+                row.name.text = getString(R.string.running_until, timer.label, clock(timer.dueAt))
+                row.remove.setText(R.string.cancel)
+                row.remove.contentDescription = getString(R.string.cancel_timer, timer.label)
+                row.remove.onTap(binding.running) { now({ it.cancelTimer(timer.id) }) { getString(R.string.timer_cancelled) } }
+            }
         }
     }
 
@@ -301,6 +331,20 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    /**
+     * Draws the rows again only when [what] they show has changed. A row that's replaced under a
+     * finger loses the tap, and a sync that brings nothing new shouldn't cost you one.
+     */
+    private fun fill(rows: ViewGroup, what: Any?, draw: () -> Unit) {
+        if (rows.tag == Shown(what)) return
+        rows.tag = Shown(what)
+        moved(rows)
+        rows.removeAllViews()
+        draw()
+    }
+
+    private data class Shown(val what: Any?)
+
     private fun toast(text: String) = Toast.makeText(this, text, Toast.LENGTH_LONG).show()
 
     /** "Dec 21". A date the app can't read is shown as it came. */
@@ -311,13 +355,14 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun showAsking(assistant: AssistantState) {
-        binding.asking.removeAllViews()
-        assistant.questions.forEach { question ->
-            val row = ItemChoreBinding.inflate(layoutInflater, binding.asking, true)
-            row.name.text = question.text
-            row.remove.setText(R.string.answer)
-            row.remove.contentDescription = getString(R.string.answer_question, question.text)
-            row.remove.setOnClickListener { openQuestion(question.id) }
+        fill(binding.asking, assistant.questions) {
+            assistant.questions.forEach { question ->
+                val row = ItemChoreBinding.inflate(layoutInflater, binding.asking, true)
+                row.name.text = question.text
+                row.remove.setText(R.string.answer)
+                row.remove.contentDescription = getString(R.string.answer_question, question.text)
+                row.remove.onTap(binding.asking) { openQuestion(question.id) }
+            }
         }
     }
 
@@ -331,16 +376,17 @@ class MainActivity : AppCompatActivity() {
         // With a list from Asana above, this one is only for the rest.
         val hasList = nudge.assistant.state.value.list != null
         binding.noChores.setText(if (hasList) R.string.no_chores_beside_list else R.string.no_chores)
-        binding.chores.removeAllViews()
-        // In the order they'd be suggested, then the ones that are done or put off.
-        chores.sortedBy { chore -> open.indexOf(chore.id).let { if (it < 0) Int.MAX_VALUE else it } }.forEach { chore ->
-            val row = ItemChoreBinding.inflate(layoutInflater, binding.chores, true)
-            val name = chore.minutes?.let { getString(R.string.chore_with_minutes, chore.name, it) } ?: chore.name
-            row.name.text = if (chore.id in open) name else getString(R.string.chore_back_later, name)
-            row.name.isEnabled = chore.id in open
-            row.remove.text = "✕"
-            row.remove.contentDescription = getString(R.string.remove_chore, chore.name)
-            row.remove.setOnClickListener { nudge.removeChore(chore.id) }
+        fill(binding.chores, chores to open) {
+            // In the order they'd be suggested, then the ones that are done or put off.
+            chores.sortedBy { chore -> open.indexOf(chore.id).let { if (it < 0) Int.MAX_VALUE else it } }.forEach { chore ->
+                val row = ItemChoreBinding.inflate(layoutInflater, binding.chores, true)
+                val name = chore.minutes?.let { getString(R.string.chore_with_minutes, chore.name, it) } ?: chore.name
+                row.name.text = if (chore.id in open) name else getString(R.string.chore_back_later, name)
+                row.name.isEnabled = chore.id in open
+                row.remove.text = "✕"
+                row.remove.contentDescription = getString(R.string.remove_chore, chore.name)
+                row.remove.onTap(binding.chores) { nudge.removeChore(chore.id) }
+            }
         }
     }
 

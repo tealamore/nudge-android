@@ -220,6 +220,7 @@ class Assistant(
         sync()
         if (!ringIsDue) return
         val id = state.value.session?.ringQuestionId
+        val dueAt = state.value.nextRing
         if (state.value.link != Link.OK || id == null) return ring()
         // The PC's clock may be a little behind, so the question isn't on its list yet.
         val question = try {
@@ -231,8 +232,11 @@ class Assistant(
         } catch (e: KeyRefused) {
             return ring()
         }
-        if (question?.status == OPEN) add(question)
-        update { gamePlan().leaveOut(it, now()) }
+        val rings = question?.status == OPEN
+        if (question != null && rings) add(question)
+        update { state ->
+            gamePlan().leaveOut(state, now()).let { if (rings) it.copy(plan = it.plan.copy(early = dueAt)) else it }
+        }
     }
 
     /** Rings without the assistant. Does nothing if it has rung already. */
@@ -368,13 +372,16 @@ class Assistant(
     private fun show(current: Current, open: List<Question>) = update { state ->
         // Answered while this was on its way, so what it says is already old.
         val answered = state.unsent.filterIsInstance<SavedAnswer>().map { it.questionId }
-        val kept = added + listOfNotNull(gamePlan().stillRings(state, current.session))
+        val early = gamePlan().isEarly(state, current.session)
+        val kept = added + listOfNotNull(gamePlan().stillRings(state, current.session), early)
         val questions = (open + state.questions.filter { it.id in kept }).distinctBy { it.id }
         val shown = state.copy(
             link = Link.OK,
             reachedAt = now(),
             questions = questions.filter { it.id !in answered }.sortedByDescending { LOUDNESS.indexOf(it.alert) },
-            sending = state.unsent.isNotEmpty()
+            sending = state.unsent.isNotEmpty(),
+            // From here on its list says when the ring is over.
+            plan = if (open.any { it.id == early }) state.plan.copy(early = null) else state.plan
         )
         if (answered.isEmpty()) gamePlan().told(shown, current.session) else shown
     }

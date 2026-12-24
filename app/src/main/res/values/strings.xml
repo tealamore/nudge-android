@@ -4,6 +4,7 @@
 
     <string name="channel_ring">Time\'s up (rings)</string>
     <string name="channel_question">Questions</string>
+    <string name="channel_in_view">Questions while you\'re in the app</string>
     <string name="channel_silent">Silent notes</string>
     <string name="time_for_a_break">Time for a break</string>
     <string name="time_for_a_check_in">Time for a check-in</string>

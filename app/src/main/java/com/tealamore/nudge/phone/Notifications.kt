@@ -33,7 +33,12 @@ import java.time.Duration
 import java.time.Instant
 
 /** Shows the current question and note as notifications: one that rings, one normal, one silent. */
-class Notifications(private val context: Context, private val settings: () -> AppSettings) {
+class Notifications(
+    private val context: Context,
+    /** Whether a new question shows on the screen you're looking at. */
+    private val inView: () -> Boolean = { false },
+    private val settings: () -> AppSettings
+) {
 
     private val manager = NotificationManagerCompat.from(context)
 
@@ -135,7 +140,7 @@ class Notifications(private val context: Context, private val settings: () -> Ap
         val channel = when (question.alert) {
             Alert.RING -> RING_CHANNEL
             Alert.SILENT -> SILENT_CHANNEL
-            else -> QUESTION_CHANNEL
+            else -> if (inView()) IN_VIEW_CHANNEL else QUESTION_CHANNEL
         }
         val builder = base(channel, if (names) question.text else context.getString(publicText(question)))
             .setContentIntent(openQuestion(question))
@@ -248,15 +253,20 @@ class Notifications(private val context: Context, private val settings: () -> Ap
         val question = NotificationChannel(
             QUESTION_CHANNEL, context.getString(R.string.channel_question), NotificationManager.IMPORTANCE_HIGH
         )
+        // Makes the same sound, but doesn't slide over the screen, where it would take your next tap.
+        val inView = NotificationChannel(
+            IN_VIEW_CHANNEL, context.getString(R.string.channel_in_view), NotificationManager.IMPORTANCE_DEFAULT
+        )
         val silent = NotificationChannel(
             SILENT_CHANNEL, context.getString(R.string.channel_silent), NotificationManager.IMPORTANCE_LOW
         )
-        manager.createNotificationChannels(listOf(ring, question, silent))
+        manager.createNotificationChannels(listOf(ring, question, inView, silent))
     }
 
     companion object {
         const val RING_CHANNEL = "ring"
         const val QUESTION_CHANNEL = "question"
+        const val IN_VIEW_CHANNEL = "in_view"
         const val SILENT_CHANNEL = "silent"
         const val QUESTION = 1
         const val NOTE = 2

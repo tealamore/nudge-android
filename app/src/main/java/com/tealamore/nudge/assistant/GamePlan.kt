@@ -25,6 +25,8 @@ data class PlanState(
     val rung: String? = null,
     /** The ring that the phone made by itself. It ends by itself too. */
     val ringing: String? = null,
+    /** When the assistant's own ring was due, for one that rang here before it was due by the PC's clock. */
+    val early: Time? = null,
     /** The heads-up that was shown. */
     val headsUpAt: Time? = null,
     val note: PlanNote? = null
@@ -65,6 +67,10 @@ class GamePlan(
     fun stillRings(state: AssistantState, session: Session?): String? =
         state.plan.ringing?.takeIf { it == session?.ringQuestionId && session.state == SessionState.PLAYING }
 
+    /** The assistant's ring that the phone was first with, until the assistant has it on its list too. */
+    fun isEarly(state: AssistantState, session: Session?): String? = session?.ringQuestionId
+        ?.takeIf { session.state == SessionState.PLAYING && session.ringAt != null && session.ringAt == state.plan.early }
+
     /** The assistant's word replaces what the phone made of it. [state] has its questions already. */
     fun told(state: AssistantState, session: Session?): AssistantState {
         val ring = session?.ringQuestionId?.takeIf { state.question(it) != null }
@@ -80,6 +86,7 @@ class GamePlan(
             plan = state.plan.copy(
                 rung = ring ?: state.plan.rung,
                 ringing = stillRings(state, session),
+                early = state.plan.early.takeIf { isEarly(state, session) != null },
                 note = note
             )
         )

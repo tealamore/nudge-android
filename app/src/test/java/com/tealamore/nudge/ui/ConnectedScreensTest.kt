@@ -43,6 +43,7 @@ import org.robolectric.shadows.ShadowAlarmManager
 import org.robolectric.shadows.ShadowLooper
 import java.io.File
 import java.time.Instant
+import java.time.LocalDate
 
 /**
  * Draws a day with the assistant at the Pixel 7a's size into build/screenshots: connecting, the
@@ -56,6 +57,7 @@ class ConnectedScreensTest {
 
     private val app = ApplicationProvider.getApplicationContext<NudgeApp>()
     private val fake = FakeAssistant()
+    private val today = LocalDate.now().toString()
     private val assistant get() = app.nudge.assistant.state.value
 
     @Before
@@ -69,14 +71,15 @@ class ConnectedScreensTest {
         app.sealer = TestSealer()
         app.pushAddress = FakePushAddress()
         WorkManagerTestInitHelper.initializeTestWorkManager(app)
+        fake.day = today
         fake.tasks = listOf(
-            Task("101", "Laundry", 10, dueOn = "2026-12-24", firstDueOn = "2026-12-24", url = "https://app.asana.com/0/0/101"),
+            Task("101", "Laundry", 10, dueOn = today, firstDueOn = today, url = "https://app.asana.com/0/0/101"),
             Task(
-                "102", "Research", 120, dueOn = "2026-12-24", firstDueOn = "2026-12-22",
+                "102", "Research", 120, dueOn = today, firstDueOn = LocalDate.now().minusDays(2).toString(),
                 pick = Pick("study", 30, "study (30x2)"), url = "https://app.asana.com/0/0/102"
             ),
-            Task("103", "Vacuum the litter room and take the bags out to the bin", 20, dueOn = "2026-12-24", firstDueOn = "2026-12-24"),
-            Task("104", "Gym", 60, dueOn = "2026-12-24", firstDueOn = "2026-12-24")
+            Task("103", "Vacuum the litter room and take the bags out to the bin", 20, dueOn = today, firstDueOn = today),
+            Task("104", "Gym", 60, dueOn = today, firstDueOn = today)
         )
     }
 

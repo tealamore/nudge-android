@@ -12,7 +12,6 @@ import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.addCallback
 import androidx.activity.enableEdgeToEdge
-import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.isVisible
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
@@ -38,7 +37,7 @@ import kotlinx.coroutines.launch
  * Shows one question with big buttons at the bottom, whatever kind it is. This is also the ring
  * screen, which opens over the lock screen.
  */
-class QuestionActivity : AppCompatActivity() {
+class QuestionActivity : SteadyActivity() {
 
     private lateinit var binding: ActivityQuestionBinding
     private val nudge: Nudge by lazy { NudgeApp.nudge(this) }
@@ -163,6 +162,7 @@ class QuestionActivity : AppCompatActivity() {
     }
 
     private fun draw(question: Question) {
+        moved(binding.root)
         sending = false
         showOverLockScreen(question.alert == Alert.RING && question.kind == Kind.TIME_UP)
         val hide = keepPrivate()
@@ -202,7 +202,7 @@ class QuestionActivity : AppCompatActivity() {
             row.name.text = getString(text, change.name)
             row.remove.isVisible = canUndo
             row.remove.setText(R.string.undo)
-            row.remove.setOnClickListener { answer(question, Opt.UNDO, changeIds = listOf(change.id)) }
+            row.remove.onTap(binding.root) { answer(question, Opt.UNDO, changeIds = listOf(change.id)) }
         }
     }
 
@@ -235,13 +235,13 @@ class QuestionActivity : AppCompatActivity() {
         }
     }
 
-    /** What else is on today's list, when it asks which tasks to move to tomorrow. */
+    /** What else is due today, when it asks which tasks to move to tomorrow. The assistant leaves late ones where they are. */
     private fun othersToday(question: Question): List<Task> {
         if (example() != null || question.options.none { it.id == Opt.MOVE }) return emptyList()
         val asked = question.tasks.map { it.gid }
+        val list = nudge.assistant.state.value.list ?: return emptyList()
         // A task is on the list once for each part, and moving it moves them all.
-        return nudge.assistant.state.value.list?.tasks.orEmpty()
-            .distinctBy { it.gid }.filter { it.gid !in asked }.map { it.copy(pick = null) }
+        return list.tasks.distinctBy { it.gid }.filter { it.gid !in asked && it.dueOn == list.day }.map { it.copy(pick = null) }
     }
 
     private fun addCheckBox(task: Task, checked: Boolean) {
@@ -338,10 +338,10 @@ class QuestionActivity : AppCompatActivity() {
         return minutes?.let { getString(R.string.chore_with_minutes, name, it) } ?: name
     }
 
-    private fun addButton(parent: ViewGroup, label: String, layout: Int, onTap: () -> Unit) {
+    private fun addButton(parent: ViewGroup, label: String, layout: Int, act: () -> Unit) {
         val button = layoutInflater.inflate(layout, parent, false) as MaterialButton
         button.text = label
-        button.setOnClickListener { onTap() }
+        button.onTap(binding.root, act)
         parent.addView(button)
     }
 
