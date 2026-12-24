@@ -85,6 +85,23 @@ class GamePlan(
         )
     }
 
+    /**
+     * A push said that the game was closed, or that you're back, and then the PC couldn't be asked.
+     * That's what happens when you close a game and shut down. While it's closed, nothing rings.
+     */
+    fun heard(state: AssistantState, closed: Boolean): AssistantState {
+        val now = state.session?.state
+        return when {
+            closed && now == SessionState.PLAYING -> state.copy(
+                questions = state.questions.filterNot { it.id == state.plan.ringing },
+                plan = state.plan.copy(ringing = null, note = PlanNote.GAME_CLOSED)
+            ).withSession { it.copy(state = SessionState.CLOSED) }
+            !closed && now == SessionState.CLOSED ->
+                state.copy(plan = state.plan.copy(note = null)).withSession { it.copy(state = SessionState.PLAYING) }
+            else -> state
+        }
+    }
+
     /** What an answer changes right away. With no signal, that's the plan until the assistant has it. */
     fun answered(state: AssistantState, question: Question, answer: Answer): AssistantState {
         val session = state.session

@@ -166,9 +166,9 @@ class Nudge(
         if (type !in PUSH_TYPES) return
         assistant.sync()
         val state = assistant.state.value
-        if (type == QUESTION_PUSH && state.link == Link.UNREACHABLE && state.questions.isEmpty()) {
-            notifications.showPlainCheckIn()
-        }
+        if (state.link != Link.UNREACHABLE) return
+        if (type == QUESTION_PUSH && state.questions.isEmpty()) notifications.showPlainCheckIn()
+        if (type != QUESTION_PUSH) assistant.heard(closed = type == CLOSED_PUSH)
     }
 
     /** Android wants a tap before it installs the update. */
@@ -295,7 +295,8 @@ class Nudge(
         /** "Still playing?" gets this long before it rings anyway. */
         private const val LONGEST_CHECK = 4_000L
         private const val QUESTION_PUSH = "question"
-        private val PUSH_TYPES = setOf(QUESTION_PUSH, "session", "session_closed")
+        private const val CLOSED_PUSH = "session_closed"
+        private val PUSH_TYPES = setOf(QUESTION_PUSH, "session", CLOSED_PUSH)
 
         /** What to change when the assistant refuses the app. */
         @StringRes
