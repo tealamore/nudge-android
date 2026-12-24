@@ -16,6 +16,7 @@ import kotlinx.serialization.json.JsonDecoder
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNamingStrategy
 import java.time.Instant
+import java.time.LocalTime
 import java.time.format.DateTimeParseException
 import java.time.temporal.ChronoUnit
 
@@ -320,7 +321,17 @@ data class RestReply(val restUntil: Time? = null)
 
 /** Clock times like `22:30`, in the assistant's time zone. */
 @Serializable
-data class QuietHours(val start: String, val end: String)
+data class QuietHours(val start: String, val end: String) {
+    /** They usually go past midnight. Times that make no sense count as no quiet hours. */
+    fun holds(time: LocalTime): Boolean {
+        val (from, until) = try {
+            LocalTime.parse(start) to LocalTime.parse(end)
+        } catch (e: DateTimeParseException) {
+            return false
+        }
+        return if (from <= until) time >= from && time < until else time >= from || time < until
+    }
+}
 
 /** Only what changes is sent. The engine is `rules`, `shadow` or `learned`, and updates are `on` or `paused`. */
 data class SettingsRequest(val quietHours: QuietHours? = null, val nudgeEngine: String? = null, val updates: String? = null)

@@ -94,7 +94,7 @@ class Nudge(
     val hasKey: Boolean get() = vault.read() != null
 
     // Made fresh each time, so a changed setting or time zone counts from the next tap.
-    private val rules get() = BreakRules(settings.breaks)
+    private val rules get() = BreakRules(settings.breaks, isQuiet = { assistant.state.value.isQuiet(it) })
 
     fun startPlaying() = change { rules.start(it, now()) }
 

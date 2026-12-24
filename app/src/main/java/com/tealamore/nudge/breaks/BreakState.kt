@@ -43,6 +43,8 @@ data class BreakSession(
     val ringAt: Time? = null,
     val headsUpAt: Time? = null,
     val snoozesUsed: Int = 0,
+    /** Rings in a row that nobody answered. */
+    val unanswered: Int = 0,
     /** One "What's blocking you?" per break. */
     val askedWhatsBlocking: Boolean = false
 )
