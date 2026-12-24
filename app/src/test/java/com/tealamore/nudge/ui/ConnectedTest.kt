@@ -1,8 +1,10 @@
 package com.tealamore.nudge.ui
 
 import android.Manifest
+import android.app.AlarmManager
 import android.app.Notification
 import android.app.NotificationManager
+import android.content.Intent
 import android.util.Log
 import android.view.View
 import android.view.WindowManager
@@ -19,8 +21,14 @@ import com.tealamore.nudge.R
 import com.tealamore.nudge.assistant.FakeAssistant
 import com.tealamore.nudge.assistant.Link
 import com.tealamore.nudge.assistant.TestSealer
+import com.tealamore.nudge.assistant.nextRing
 import com.tealamore.nudge.contract.Pick
+import com.tealamore.nudge.contract.Session
+import com.tealamore.nudge.contract.SessionChore
+import com.tealamore.nudge.contract.SessionState
 import com.tealamore.nudge.contract.Task
+import com.tealamore.nudge.phone.AlarmReceiver
+import com.tealamore.nudge.phone.Alarms
 import com.tealamore.nudge.phone.AnswerReceiver
 import com.tealamore.nudge.phone.FakePushAddress
 import com.tealamore.nudge.phone.Notifications
@@ -351,6 +359,50 @@ class ConnectedTest {
             assertEquals("study (30x2)", fake.completed.values.single().subtask)
             screen.onActivity { it.findViewById<View>(R.id.undo).performClick() }
             eventually { fake.completed.isEmpty() }
+        }
+    }
+
+    // ---- A break that the assistant planned for a game ----
+
+    private fun playingOnThePc(ringIn: Long) {
+        fake.session = Session(
+            "s1", "game", SessionState.PLAYING, startedAt = Instant.now(), ringAt = Instant.now().plusSeconds(ringIn),
+            ringQuestionId = "ring-1", chore = SessionChore("101", "Laundry"), snoozesLeft = 2
+        )
+    }
+
+    @Test
+    fun `it rings for the assistant's plan with the PC asleep`() {
+        playingOnThePc(ringIn = 3600)
+        connect()
+        eventually { nudge.assistant.state.value.session != null }
+        val alarm = app.getSystemService(AlarmManager::class.java).nextAlarmClock
+        assertEquals(fake.session!!.ringAt!!.toEpochMilli() / 1000, alarm.triggerTime / 1000)
+
+        fake.dropNext = 1000
+        app.now = { Instant.now().plusSeconds(3600) }
+        AlarmReceiver().onReceive(app, Intent(Alarms.RING))
+        eventually { shown("ring-1") != null }
+        val ring = shown("ring-1")!!
+        assertEquals(Notifications.RING_CHANNEL, ring.channelId)
+        assertEquals(listOf("Doing it", "Snooze", "I've stopped"), ring.actions.map { it.title.toString() })
+        AnswerReceiver().onReceive(app, shadowOf(ring.actions[1].actionIntent).savedIntent)
+        eventually { shown("ring-1") == null }
+        assertNotNull("it rings again in 15 minutes", nudge.assistant.state.value.nextRing)
+    }
+
+    @Test
+    fun `the phone's own timer makes way for a game that the assistant sees`() {
+        connect()
+        nudge.startPlaying()
+        nudge.answer(nudge.state.value.question!!.id, "60")
+        playingOnThePc(ringIn = 1800)
+        nudge.sync()
+        eventually { nudge.state.value.session == null }
+        ActivityScenario.launch(MainActivity::class.java).use { screen ->
+            val seen = screen.reads()
+            assertTrue("$seen", seen.any { it.startsWith("Next break at") && it.endsWith(": Laundry") })
+            assertFalse("$seen", "I'm starting to play" in seen)
         }
     }
 

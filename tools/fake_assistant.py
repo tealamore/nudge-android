@@ -80,7 +80,16 @@ class FakeAssistant:
                 "label": "study", "minutes": 30, "subtask": "study (30x2)", "block_minutes": None}),
             task("103", "Gym", 60, first_due="2026-12-21"),
         ]
+        self.session = None
         self.ask(nudge())
+
+    def plan_break(self, seconds):
+        """You're playing on the PC, and the break is due this many seconds from now."""
+        self.session = {
+            "id": str(uuid.uuid4()), "kind": "game", "started_at": now(), "state": "playing", "heads_up_at": None,
+            "ring_at": now(plus=seconds), "ring_question_id": str(uuid.uuid4()),
+            "chore": {"gid": "101", "name": "Laundry"}, "snoozes_left": 2,
+        }
 
     def ask(self, new):
         self.questions[new["id"]] = new
@@ -93,7 +102,7 @@ class FakeAssistant:
     def handle(self, method, path, body):
         parts = path.strip("/").split("/")
         if (method, path) == ("GET", "/v1/current"):
-            return 200, {"session": None, "question": self.due()}
+            return 200, {"session": self.session, "question": self.due()}
         if method == "GET" and len(parts) == 3 and parts[1] == "questions":
             found = self.questions.get(parts[2])
             return (200, found) if found else error(404, "not_found")
@@ -159,7 +168,7 @@ class FakeAssistant:
                 print("answer:", asked["kind"], json.dumps(body), flush=True)
                 if body["option"] == "not_this":
                     self.ask(blocked_by())
-            self.replies[body["answer_id"]] = {"status": status, "session": None, "question": self.due()}
+            self.replies[body["answer_id"]] = {"status": status, "session": self.session, "question": self.due()}
         return 200, self.replies[body["answer_id"]]
 
 

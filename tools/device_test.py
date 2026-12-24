@@ -9,6 +9,7 @@ It installs a fresh copy, taps through the real screens, then locks the phone, p
 sleep, restarts it and takes permissions away. It wipes the app's data and changes the lock screen
 and time zone, so it refuses to run on a real phone.
 """
+import calendar
 import os
 import re
 import subprocess
@@ -446,6 +447,47 @@ def asks_what_the_assistant_asks():
         server.server_close()
 
 
+def rings_for_the_assistants_plan_with_the_pc_off():
+    """The assistant plans a break and goes away. The phone still rings, with the app not running."""
+    fake, stop = fake_assistant.serve(PORT, KEY)
+    try:
+        fake.questions.clear()
+        fake.plan_break(100)
+        ring_id = fake.session["ring_question_id"]
+        connect()
+        find_starting("Next break at")
+        assert "I'm starting to play" not in texts(), texts()
+        picture("15-planned-by-the-assistant")
+        assert ring_alarm() is not None, "No alarm is set for it"
+    finally:
+        stop()
+    sh("input keyevent KEYCODE_HOME")
+    wait_until(lambda: not sh(f"am kill {APP}; pidof {APP}", check=False).strip(), 20, "the app isn't running")
+    wait_until(ringing, 130, "it rings without the assistant")
+    print(f"    rang {phone_time() - calendar.timegm(time.strptime(fake.session['ring_at'], '%Y-%m-%dT%H:%M:%SZ')):.0f}"
+          " seconds after it was due")
+    assert notification_showing("Pause for Laundry, then come back.")
+    open_app()
+    tap("Answer")
+    picture("16-ringing-without-the-assistant")
+    assert "Not this" not in texts(), texts()
+    # The assistant is back, and the game is over.
+    fake.ask({**fake_assistant.question("time_up", "Pause for Laundry, then come back.", [("doing", "Doing it")]),
+              "id": ring_id})
+    tap("I've stopped")
+    fake.session = None
+    wait_until(lambda: not ringing(), 5, "I've stopped stops the ring")
+    find("I'm starting to play")
+    server = fake_assistant.ThreadingHTTPServer(("127.0.0.1", PORT), fake_assistant.handler(fake))
+    fake_assistant.threading.Thread(target=server.serve_forever, daemon=True).start()
+    try:
+        open_app()
+        wait_until(lambda: fake.answers == ["stopped"], 30, "the assistant hears it once it's back")
+    finally:
+        server.shutdown()
+        server.server_close()
+
+
 def completes_undoes_and_takes_a_push():
     """Today's list over real HTTP, then a push made the way Google Play services delivers one."""
     fake, stop = fake_assistant.serve(PORT, KEY)
@@ -623,6 +665,7 @@ TESTS = [
     keeps_the_alarm_through_a_time_zone_change,
     rings_after_a_restart,
     asks_what_the_assistant_asks,
+    rings_for_the_assistants_plan_with_the_pc_off,
     completes_undoes_and_takes_a_push,
     shows_laundry_and_timers,
     updates_itself,
