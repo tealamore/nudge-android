@@ -43,8 +43,6 @@ class GamePlanTest {
         fake.session = Session(
             "s1", "game", SessionState.PLAYING, start, start.after(50), start.after(60), "ring-1", SessionChore("1", "Laundry"), 2
         )
-        // Quiet hours that are over, whatever time zone this runs in.
-        fake.status = fake.status.replace("22:30", "00:00").replace("08:30", "00:00")
         assistant = open()
         assistant.sync()
     }
@@ -179,42 +177,20 @@ class GamePlanTest {
     }
 
     @Test
-    fun `with nobody there it rings 3 times and stops`() {
+    fun `with nobody there it rings once, and again only after a snooze`() {
         pcOff()
         at(60)
-        at(65)
-        assertNull("5 minutes is enough", ring)
-        assertEquals(start.after(80), state.nextRing)
+        tap(Opt.SNOOZE)
+        at(75)
+        assertEquals("ring-1", ring!!.id)
         at(80)
-        at(85)
-        assertEquals(start.after(90), state.nextRing)
-        at(90)
-        at(95)
+        assertNull("5 minutes is enough", ring)
         assertNull(state.nextRing)
         assertEquals(PlanNote.NO_ANSWER, state.plan.note)
         assertFalse(state.runsBreaks)
-    }
-
-    @Test
-    fun `once is enough while you rest`() {
-        fake.status = fake.status.replace(""""rest_until": null""", """"rest_until": "2026-12-24T09:00:00Z"""")
-        assistant.sync()
-        pcOff()
-        at(60)
-        at(65)
-        assertNull(state.nextRing)
-        assertEquals(PlanNote.NO_ANSWER, state.plan.note)
-    }
-
-    @Test
-    fun `an answer starts the count again`() {
-        pcOff()
-        at(60)
-        at(65)
-        at(80)
-        tap(Opt.SNOOZE)
-        assertEquals(0, state.plan.unanswered)
-        assertEquals(start.after(85), state.nextRing)
+        fake.session = null
+        pcBack()
+        assertEquals("the PC being back doesn't take that away", PlanNote.NO_ANSWER, state.plan.note)
     }
 
     @Test

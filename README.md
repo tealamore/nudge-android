@@ -66,7 +66,7 @@ Yours to do, with the assistant already running on the PC:
 
 7. **On the phone,** open **Settings** in Nudge, type the address and the key, and tap **Save**. The main screen says when it's connected, or what's still in the way. To avoid typing the key, save it in your password manager and paste it.
 
-If the assistant moves to a server, only the address changes. With no way to reach it, the app saves your answers and sends them in order once it's back.
+If the assistant moves to a server, only the address changes. With no way to reach it, the app saves your answers and sends them in order once it's back. A break it planned for a game still rings, because the phone has an alarm of its own for that.
 
 Your chores for the day then come from the assistant. **Complete** marks one as done, with **Undo** for 30 seconds before Asana hears about it.
 
