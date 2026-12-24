@@ -472,6 +472,10 @@ def completes_undoes_and_takes_a_push():
                         f"-n {APP}/com.google.firebase.iid.FirebaseInstanceIdReceiver "
                         f"--es google.message_id test-1 --es type question --es id {asked['id']}").strip()[-90:])
         wait_until(lambda: notification_showing("Asked by a push"), 30, "the push brings the question")
+        # It mustn't wait in the app for the next test.
+        fake.questions.clear()
+        open_app()
+        wait_until(lambda: "Asked by a push" not in texts(), 20, "a question that's gone leaves the screen")
     finally:
         stop()
         stop_being_root()
