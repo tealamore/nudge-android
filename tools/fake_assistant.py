@@ -68,6 +68,8 @@ class FakeAssistant:
         self.answers = []
         self.devices = []
         self.completions = {}
+        self.workflows = []
+        self.timers = {}
         self.tasks = [
             task("101", "Laundry", 10),
             task("102", "Research", 120, pick={
@@ -93,6 +95,21 @@ class FakeAssistant:
             return (200, found) if found else error(404, "unknown_question")
         if method == "POST" and len(parts) == 4 and parts[1] == "questions" and parts[3] == "answer":
             return self.answer(parts[2], body)
+        if (method, path) == ("GET", "/v1/questions?status=open"):
+            return 200, {"questions": [q for q in reversed(self.questions.values()) if q["status"] == "open"]}
+        if (method, path) == ("GET", "/v1/activity"):
+            return 200, {"workflows": self.workflows, "timers": list(self.timers.values())}
+        if (method, path) == ("POST", "/v1/workflows"):
+            started = not self.workflows
+            if started:
+                self.workflows.append({"id": "7", "kind": "laundry", "text": "Washing",
+                                       "due_at": now(plus=2400), "question_id": None})
+            return 200, {"started": started, "workflow": self.workflows[0]}
+        if (method, path) == ("POST", "/v1/timers"):
+            timer = {"id": body["id"], "label": body["label"], "due_at": now(plus=body["minutes"] * 60)}
+            return 200, {"timer": self.timers.setdefault(body["id"], timer)}
+        if method == "DELETE" and len(parts) == 3 and parts[1] == "timers":
+            return (204, None) if self.timers.pop(parts[2], None) else error(409, "too_late")
         if (method, path) == ("GET", "/v1/tasks"):
             done = {(c["task_gid"], c["subtask"]) for c, _ in self.completions.values()}
             open_tasks = [t for t in self.tasks if (t["gid"], t["pick"]["subtask"]) not in done]
