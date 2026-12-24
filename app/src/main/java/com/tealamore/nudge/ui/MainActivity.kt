@@ -71,7 +71,9 @@ class MainActivity : SteadyActivity() {
         setContentView(binding.root)
         binding.root.padForSystemBars()
         watchForMoves(binding.root)
-        watchForMoves(binding.problems.parent as ViewGroup)
+        val lists = binding.problems.parent as ViewGroup
+        watchForMoves(lists)
+        watchForRoom(binding.scroll, lists)
 
         binding.scroll.setOnScrollChangeListener(NestedScrollView.OnScrollChangeListener { _, _, _, _, _ -> lookForQuestions() })
         listOf(binding.scroll, binding.asking).forEach {

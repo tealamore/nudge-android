@@ -40,6 +40,16 @@ abstract class SteadyActivity : AppCompatActivity() {
         }
     }
 
+    /**
+     * [list] shows through [window]. When something below it goes away, like the Undo bar, the window
+     * grows and rows come into view right where that was.
+     */
+    protected fun watchForRoom(window: View, list: ViewGroup) {
+        window.addOnLayoutChangeListener { _, _, top, _, bottom, _, oldTop, _, oldBottom ->
+            if (oldBottom > oldTop && bottom - top > oldBottom - oldTop) list.children.forEach { moved(it) }
+        }
+    }
+
     /** [part] is what the button moves with: its list, its bar, or the button itself. */
     protected fun View.onTap(part: View, act: () -> Unit) =
         setOnClickListener { if (taps.wasMeant(part, SystemClock.uptimeMillis())) act() }

@@ -374,7 +374,7 @@ class ConnectedTest {
         val now = SystemClock.uptimeMillis()
         a.dispatchTouchEvent(MotionEvent.obtain(now, now, MotionEvent.ACTION_DOWN, 0f, 0f, 0))
         a.dispatchTouchEvent(MotionEvent.obtain(now, now, MotionEvent.ACTION_CANCEL, 0f, 0f, 0))
-        a.window.decorView.all().first { it.contentDescription == button }.performClick()
+        a.window.decorView.all().first { it.contentDescription == button || (it is TextView && it.text.toString() == button) }.performClick()
         ShadowLooper.idleMainLooper()
     }
 
@@ -423,6 +423,27 @@ class ConnectedTest {
             ShadowSystemClock.advanceBy(Duration.ofSeconds(1))
             screen.touch("Complete study")
             eventually { fake.completed.size == 1 }
+        }
+    }
+
+    @Test
+    fun `tapping Undo twice does nothing to the row that comes into view under it`() {
+        fake.tasks = listOf(gym, study)
+        fake.undoUntil = Instant.now().plusSeconds(30).toString()
+        connect()
+        nudge.addChore("Dishes", 10)
+        ActivityScenario.launch(MainActivity::class.java).use { screen ->
+            eventually { "study, 30 min" in screen.reads() }
+            ShadowSystemClock.advanceBy(Duration.ofSeconds(1))
+            screen.touch("Complete study")
+            eventually { fake.completed.size == 1 && "Undo" in screen.reads() }
+            ShadowSystemClock.advanceBy(Duration.ofSeconds(1))
+            screen.touch("Undo")
+            assertFalse("Undo" in screen.reads())
+            screen.touch("Remove Dishes")
+            screen.touch("Complete Gym")
+            assertTrue("${screen.reads()}", "Dishes, 10 min" in screen.reads() && "Gym, 60 min" in screen.reads())
+            eventually { fake.completed.isEmpty() }
         }
     }
 
