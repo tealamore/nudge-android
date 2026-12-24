@@ -38,6 +38,19 @@ The app works by itself. Once it's connected, it also asks what your assistant a
 
 If the assistant moves to a server, only the address changes. With no way to reach it, the app saves your answers and sends them in order once it's back.
 
+Your chores for the day then come from the assistant. **Complete** marks one as done, with **Undo** for 30 seconds before Asana hears about it.
+
+### Pushes
+
+Without this step everything works, but questions only show when you open the app.
+
+1. At [console.firebase.google.com](https://console.firebase.google.com), create a project. You don't need Google Analytics.
+2. Add an Android app to it with the package name `com.tealamore.nudge`.
+3. Download `google-services.json` and put it in this project's `app` folder. Git ignores it, so it won't be uploaded.
+4. Press **Run** in Android Studio again.
+
+The assistant needs its own Firebase file to send pushes. A push only says that there's something new. What it is comes straight from the assistant, so Google never sees it.
+
 ## How it's built
 
 | Folder | What's in it |
@@ -50,6 +63,8 @@ If the assistant moves to a server, only the address changes. With no way to rea
 | `ui` | The three screens: main, question and settings. |
 
 The ring uses `setAlarmClock()`, the way a clock app does. The sound comes from the notification itself, so it keeps ringing even if Android stops the app.
+
+A push isn't trusted with anything: whatever it says, the app asks the assistant what's current. So a late push can't bring back an old question.
 
 **Limits:** after a restart, Android starts the app only once the phone has been unlocked, so a break can't ring before that. A ring more than 5 minutes late, because the phone was off, is dropped.
 
