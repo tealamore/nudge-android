@@ -15,7 +15,7 @@ Gets you to pause a game for one chore, and asks what's in the way when you can'
 
 A chore that runs by itself, like laundry, is suggested first. Every number is in **Settings**, along with an example of each question.
 
-## Install it on your phone
+## Try it on your phone
 
 You need [Android Studio](https://developer.android.com/studio) and a USB cable.
 
@@ -24,6 +24,8 @@ You need [Android Studio](https://developer.android.com/studio) and a USB cable.
 3. Plug the phone in and allow the computer on its screen.
 4. Press the green **Run** button.
 5. When the app opens, allow notifications. Then turn **USB debugging** off again.
+
+This is a test copy, signed with a key that Android Studio made on your PC. A signed version can't install over it, so you'd remove this one first, and its chores with it.
 
 To hide chore names in notifications on the lock screen too, turn off sensitive notifications in the phone's own lock screen settings. The ring screen hides them unless you change it in the app's settings.
 
