@@ -205,6 +205,7 @@ class NudgeTest {
         assertEquals("Open Nudge for a note", shown(Notifications.NOTE)!!.title())
 
         nudge.saveSettings(nudge.settings.copy(showOnLockScreen = true))
+        assertEquals("what's up already changes too", "When you're ready: Laundry", shown(Notifications.NOTE)!!.title())
         playUntilRing()
         assertEquals("Pause for this, then come back: Laundry", shown(Notifications.QUESTION)!!.title())
     }
