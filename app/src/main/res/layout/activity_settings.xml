@@ -109,6 +109,13 @@
                 android:text="@string/show_on_lock_screen" />
 
             <TextView
+                android:id="@+id/lockScreenNote"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="@string/lock_screen_note"
+                android:textAppearance="?attr/textAppearanceBodyMedium" />
+
+            <TextView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:accessibilityHeading="true"
