@@ -82,6 +82,16 @@ def find(text, wait=20):
     raise AssertionError(f'"{text}" is not on screen. On screen: {texts()}')
 
 
+def find_starting(start, wait=20):
+    until = time.time() + wait
+    while time.time() < until:
+        for text in texts():
+            if text.startswith(start):
+                return text
+        time.sleep(0.5)
+    raise AssertionError(f'Nothing on screen starts with "{start}": {texts()}')
+
+
 def tap(text, wait=20):
     sh(f"input tap {middle(find(text, wait))}")
     time.sleep(1)
@@ -473,6 +483,46 @@ def completes_undoes_and_takes_a_push():
         stop_being_root()
 
 
+def shows_laundry_and_timers():
+    """The washer finishes while the phone is locked, and a timer is set and cancelled."""
+    fake, stop = fake_assistant.serve(PORT, KEY)
+    fake.questions.clear()
+    try:
+        connect()
+        tap("Start laundry")
+        find_starting("Washing, until")
+        tap("Timer")
+        type_into("What for", "Water")
+        type_into("Minutes", "20")
+        tap("Start")
+        find_starting("Water, until")
+        picture("10-running")
+        tap("Cancel Water")
+        wait_until(lambda: not fake.timers, 10, "the timer is cancelled")
+
+        fake.ask(fake_assistant.question("workflow", "The washer is done", [
+            ("dryer", "In the dryer"), ("hang", "Hung up to dry"), ("snooze", "Later")]))
+        fake.ask(fake_assistant.question("deadline", "Library books are due at 5 PM", [
+            ("completed", "Completed"), ("snooze", "In an hour"), ("dismiss", "Dismiss")],
+            tasks=[fake_assistant.task("104", "Library books", 15)]))
+        sh("input keyevent KEYCODE_HOME")
+        open_app()
+        wait_until(lambda: notification_showing("The washer is done"), 15, "the laundry step shows")
+        assert notification_showing("Library books are due"), "Both should show at once"
+        sh("cmd statusbar expand-notifications")
+        time.sleep(2)
+        picture("11-two-reminders")
+        sh("cmd statusbar collapse")
+        find("I'm starting to play")
+        for count in (1, 2):
+            tap("Answer")
+            tap("Completed" if "Library books are due at 5 PM" in texts() else "In the dryer")
+            wait_until(lambda: len(fake.answers) == count, 10, "the answer arrives")
+            find("I'm starting to play")
+    finally:
+        stop()
+
+
 def keeps_the_key_to_itself():
     files = sh(f"run-as {APP} sh -c 'cat files/* shared_prefs/* databases/* 2>/dev/null' | strings", check=False)
     assert "10.0.2.2" in files, "The app's files should have been readable for this check"
@@ -511,7 +561,7 @@ def says_so_when_permissions_are_off():
     if "Don’t allow" in texts() or "Don't allow" in texts():
         tap("Don’t allow" if "Don’t allow" in texts() else "Don't allow")
     find("Notifications are off, so breaks can't ring.")
-    picture("10-notifications-off")
+    picture("12-notifications-off")
     assert "FATAL EXCEPTION" not in adb("logcat", "-d", "-b", "crash"), "The app crashed"
 
 
@@ -523,6 +573,7 @@ TESTS = [
     rings_after_a_restart,
     asks_what_the_assistant_asks,
     completes_undoes_and_takes_a_push,
+    shows_laundry_and_timers,
     keeps_the_key_to_itself,
     says_so_when_permissions_are_off,
 ]

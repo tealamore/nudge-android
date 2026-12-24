@@ -1,21 +1,29 @@
 package com.tealamore.nudge.assistant
 
+import com.tealamore.nudge.contract.Activity
 import com.tealamore.nudge.contract.Answer
 import com.tealamore.nudge.contract.AnswerReply
 import com.tealamore.nudge.contract.Completion
 import com.tealamore.nudge.contract.ContractJson
 import com.tealamore.nudge.contract.Current
 import com.tealamore.nudge.contract.Device
+import com.tealamore.nudge.contract.HouseTimer
+import com.tealamore.nudge.contract.NewTimer
 import com.tealamore.nudge.contract.Option
 import com.tealamore.nudge.contract.Question
+import com.tealamore.nudge.contract.QuestionList
 import com.tealamore.nudge.contract.Session
 import com.tealamore.nudge.contract.Task
 import com.tealamore.nudge.contract.TaskList
+import com.tealamore.nudge.contract.TimerReply
+import com.tealamore.nudge.contract.Workflow
+import com.tealamore.nudge.contract.WorkflowReply
 import okhttp3.mockwebserver.Dispatcher
 import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
 import okhttp3.mockwebserver.RecordedRequest
 import okhttp3.mockwebserver.SocketPolicy
+import java.time.Instant
 
 /**
  * A stand-in for the assistant over real HTTP, written from the spec's contract and not from the
@@ -37,8 +45,17 @@ class FakeAssistant : AutoCloseable {
     val completed = linkedMapOf<String, Completion>()
     var undoStillPossible = true
 
+    /** An assistant from before laundry and timers moved to the app. */
+    var hasReminders = true
+    val workflows = mutableListOf<Workflow>()
+    val timers = linkedMapOf<String, HouseTimer>()
+
     /** An assistant from before the task list existed. */
     var hasTaskCalls = true
+
+    /** What the assistant does with an answer, like asking what follows from it. */
+    @Volatile
+    var onAnswer: () -> Unit = {}
 
     /** Cuts the connection for this many requests. */
     @Volatile
@@ -85,6 +102,23 @@ class FakeAssistant : AutoCloseable {
                     ?: error(404, "unknown_question")
             path.size == 4 && path[1] == "questions" && path[3] == "answer" -> answer(path[2], request)
             !hasTaskCalls -> error(404, "no_such_path")
+            request.path == "/v1/questions?status=open" && hasReminders -> json(
+                ContractJson.encodeToString(
+                    QuestionList.serializer(), QuestionList(questions.values.reversed().filter { it.status == "open" })
+                )
+            )
+            request.path == "/v1/activity" && hasReminders ->
+                json(ContractJson.encodeToString(Activity.serializer(), Activity(workflows, timers.values.toList())))
+            request.path == "/v1/workflows" && hasReminders -> startLaundry()
+            request.path == "/v1/timers" && hasReminders -> {
+                val asked = ContractJson.decodeFromString(NewTimer.serializer(), request.body.readUtf8())
+                val timer = timers.getOrPut(asked.id) {
+                    HouseTimer(asked.id, asked.label, Instant.parse("2026-12-24T01:30:00Z").plusSeconds(asked.minutes * 60L))
+                }
+                json(ContractJson.encodeToString(TimerReply.serializer(), TimerReply(timer)))
+            }
+            path.size == 3 && path[1] == "timers" && hasReminders ->
+                if (timers.remove(path[2]) == null) error(409, "too_late") else MockResponse().setResponseCode(204)
             request.path == "/v1/tasks" ->
                 json(ContractJson.encodeToString(TaskList.serializer(), TaskList("2026-12-23", tasks)))
             request.path == "/v1/device" && request.method == "PUT" -> {
@@ -103,6 +137,12 @@ class FakeAssistant : AutoCloseable {
             }
             else -> error(404, "no_such_path")
         }
+    }
+
+    private fun startLaundry(): MockResponse {
+        val going = workflows.firstOrNull()
+        val load = going ?: Workflow("7", "laundry", "Washing", Instant.parse("2026-12-24T01:40:00Z")).also { workflows += it }
+        return json(ContractJson.encodeToString(WorkflowReply.serializer(), WorkflowReply(going == null, load)))
     }
 
     private fun complete(request: RecordedRequest): MockResponse {
@@ -133,6 +173,7 @@ class FakeAssistant : AutoCloseable {
             if (open) {
                 questions[id] = question.copy(status = "answered")
                 answers += id to answer
+                onAnswer()
             }
             ContractJson.encodeToString(
                 AnswerReply.serializer(), AnswerReply(if (open) "accepted" else "ignored", session, due())

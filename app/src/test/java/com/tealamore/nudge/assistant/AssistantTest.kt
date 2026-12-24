@@ -6,6 +6,7 @@ import okhttp3.mockwebserver.MockResponse
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -43,14 +44,14 @@ class AssistantTest {
 
     private val state get() = assistant.state.value
 
-    private fun tap(option: String, id: String = state.question!!.id, answerId: String = "answer-$id-$option") =
+    private fun tap(option: String, id: String = state.questions.first().id, answerId: String = "answer-$id-$option") =
         assistant.answer(id, Answer(answerId, option, answeredAt = Instant.parse("2026-12-24T01:11:00Z")))
 
     @Test
     fun `shows the question the assistant is asking`() {
         fake.ask("q1")
         assertFalse(assistant.sync())
-        assertEquals("q1", state.question?.id)
+        assertEquals("q1", state.questions.firstOrNull()?.id)
         assertEquals(Link.OK, state.link)
     }
 
@@ -63,7 +64,7 @@ class AssistantTest {
         fake.ask("q2", "blocked_by", "shower", "tired")
         assistant.sync()
         assertEquals("not_this", fake.answers.single().second.option)
-        assertEquals("q2", state.question?.id)
+        assertEquals("q2", state.questions.firstOrNull()?.id)
         assertFalse(state.sending)
     }
 
@@ -75,7 +76,7 @@ class AssistantTest {
         fake.dropNext = 10
         assertTrue("it should try again later", assistant.sync())
         assertEquals(Link.UNREACHABLE, state.link)
-        assertNull(state.question)
+        assertTrue(state.questions.isEmpty())
 
         assistant = open()
         assertEquals(1, state.unsent.size)
@@ -119,6 +120,21 @@ class AssistantTest {
     }
 
     @Test
+    fun `only a question that's new since the answer follows from it`() {
+        fake.ask("wash", "workflow", "hang")
+        fake.ask("bill", "deadline", "completed")
+        assistant.sync()
+        assistant.answer("wash", Answer("a1", "hang", answeredAt = Instant.parse("2026-12-24T01:11:00Z")))
+        assistant.sync()
+        assertNull("the bill was already waiting", assistant.state.value.next)
+        assertNotNull(assistant.state.value.question("bill"))
+        fake.ask("dry", "workflow", "folded")
+        assistant.answer("bill", Answer("a2", "completed", answeredAt = Instant.parse("2026-12-24T01:11:00Z")))
+        assistant.sync()
+        assertEquals("dry", assistant.state.value.next)
+    }
+
+    @Test
     fun `a time that isn't one counts as no answer, and nothing crashes or gets lost`() {
         fake.ask("q1")
         assistant.sync()
@@ -158,7 +174,7 @@ class AssistantTest {
         fake.questions.clear()
         fake.ask("q2")
         assistant.sync()
-        assertEquals("q2", state.question?.id)
+        assertEquals("q2", state.questions.firstOrNull()?.id)
         tap("snooze")
         assistant.sync()
         assertEquals(listOf("q2"), fake.answers.map { it.first })
@@ -231,7 +247,7 @@ class AssistantTest {
         tap("doing")
         // Two syncs at once, as when a notification button and opening the app overlap.
         listOf(thread { assistant.sync() }, thread { assistant.sync() }).forEach { it.join() }
-        assertNull(state.question)
+        assertTrue(state.questions.isEmpty())
         assertEquals(1, fake.answers.size)
     }
 

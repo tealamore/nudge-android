@@ -63,6 +63,8 @@ If the assistant moves to a server, only the address changes. With no way to rea
 
 Your chores for the day then come from the assistant. **Complete** marks one as done, with **Undo** for 30 seconds before Asana hears about it.
 
+The reminders come through the app too: moving laundry along, deadlines, timers, the morning list and plain messages. Each is a notification of its own, with its own buttons. **Start laundry** and **Set a timer** are on the main screen, and what's running shows there with the time it's due. A task opens in Asana when you tap it.
+
 ### Pushes
 
 Without this step everything works, but questions only show when you open the app.

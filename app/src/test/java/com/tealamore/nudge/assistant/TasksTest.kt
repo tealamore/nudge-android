@@ -2,6 +2,7 @@ package com.tealamore.nudge.assistant
 
 import com.tealamore.nudge.contract.Answer
 import com.tealamore.nudge.contract.Device
+import com.tealamore.nudge.contract.NewTimer
 import com.tealamore.nudge.contract.Pick
 import com.tealamore.nudge.contract.Task
 import com.tealamore.nudge.data.JsonFile
@@ -9,6 +10,7 @@ import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
@@ -184,6 +186,22 @@ class TasksTest {
     }
 
     @Test
+    fun `Completed on a deadline that came back as a new question still counts`() {
+        fake.ask("d1", "deadline", "completed", "snooze", "dismiss")
+        fake.questions["d1"] = fake.questions.getValue("d1").copy(tasks = listOf(gym))
+        assistant.sync()
+        fake.dropNext = 1000
+        assistant.answer("d1", Answer("a1", "completed", answeredAt = now))
+        assistant.sync()
+        fake.dropNext = 0
+        fake.questions["d1"] = fake.questions.getValue("d1").copy(status = "replaced")
+        fake.ask("d2", "deadline", "completed", "snooze", "dismiss")
+        assistant.sync()
+        assertEquals("1", fake.completed.getValue("a1").taskGid)
+        assertEquals("Gym", state.undo?.name)
+    }
+
+    @Test
     fun `Completed and then Undo, both with the PC off, leaves the task open`() {
         fake.ask("q1", "in_progress", "completed", "stop", "running")
         fake.questions["q1"] = fake.questions.getValue("q1").copy(tasks = listOf(study))
@@ -256,7 +274,7 @@ class TasksTest {
         fake.ask("m2", "morning", "move", "undo", "keep")
         assistant.sync()
         assertEquals(listOf("1", "2"), fake.answers.last().second.taskGids)
-        assertEquals("m2", state.question?.id)
+        assertEquals("m2", state.questions.firstOrNull()?.id)
         assistant.answer("m2", Answer("a2", "undo", changeIds = listOf("ch1"), answeredAt = now))
         assistant.sync()
         assertEquals(listOf("ch1"), fake.answers.last().second.changeIds)
@@ -282,8 +300,87 @@ class TasksTest {
         assistant.forget()
         fake.ask("q1")
         assistant.sync()
-        assertEquals("q1", state.question?.id)
+        assertEquals("q1", state.questions.firstOrNull()?.id)
         assertEquals(Link.OK, state.link)
         assertNull(state.list)
+    }
+
+    // ---- Reminders that used to come through Telegram ----
+
+    private val open get() = state.questions.map { it.id }
+
+    @Test
+    fun `several questions wait at once, the loudest first and then the newest`() {
+        fake.ask("laundry", "workflow", "dryer", "hang", "snooze")
+        fake.ask("deadline", "deadline", "completed", "snooze", "dismiss")
+        fake.ask("ring", "time_up", "doing")
+        fake.questions["ring"] = fake.questions.getValue("ring").copy(alert = "ring")
+        fake.ask("nudge")
+        assistant.sync()
+        assertEquals(listOf("ring", "nudge", "deadline", "laundry"), open)
+    }
+
+    @Test
+    fun `answering one leaves the others and doesn't jump to one of them`() {
+        fake.ask("laundry", "workflow", "dryer", "hang", "snooze")
+        fake.ask("deadline", "deadline", "completed", "snooze", "dismiss")
+        assistant.sync()
+        assistant.answer("laundry", Answer("a1", "hang", answeredAt = now))
+        assertEquals(listOf("deadline"), open)
+        assistant.sync()
+        assertEquals(listOf("deadline"), open)
+        assertEquals("hang", fake.answers.single().second.option)
+    }
+
+    @Test
+    fun `a repeat takes the place of the reminder before it`() {
+        fake.ask("dry-1", "workflow", "out", "snooze")
+        assistant.sync()
+        fake.questions["dry-1"] = fake.questions.getValue("dry-1").copy(status = "replaced")
+        fake.ask("dry-2", "workflow", "out", "snooze")
+        assistant.sync()
+        assertEquals(listOf("dry-2"), open)
+    }
+
+    @Test
+    fun `a deadline's Completed has an undo with the task's name`() {
+        fake.ask("d1", "deadline", "completed", "snooze", "dismiss")
+        fake.questions["d1"] = fake.questions.getValue("d1").copy(tasks = listOf(gym))
+        assistant.sync()
+        assistant.answer("d1", Answer("a1", "completed", answeredAt = now))
+        assertEquals(Undo("a1", "Gym"), state.undo)
+    }
+
+    @Test
+    fun `an older assistant still shows its one current question`() {
+        fake.hasReminders = false
+        fake.ask("q1")
+        fake.ask("q2")
+        assistant.sync()
+        assertEquals(listOf("q2"), open)
+        assertEquals(Link.OK, state.link)
+        assertNotNull("and its list", state.list)
+    }
+
+    @Test
+    fun `the assistant hears which kinds this version can show`() {
+        device = Device("token-1", "1.0")
+        assistant.sync()
+        assertTrue(fake.devices.single().kinds.containsAll(listOf("workflow", "deadline", "timer", "brief", "notice", "nudge")))
+    }
+
+    @Test
+    fun `laundry and timers start once and show as running`() {
+        val client = AssistantClient(http, fake.server.url("/"), fake.key)
+        assertTrue(client.startLaundry().started)
+        assertEquals("a second tap finds the same load", false, client.startLaundry().started)
+        val timer = NewTimer("t1", 20, "Water the plants")
+        assertEquals(client.startTimer(timer), client.startTimer(timer))
+        assistant.sync()
+        assertEquals(listOf("Washing"), state.activity.workflows.map { it.text })
+        assertEquals(listOf("Water the plants"), state.activity.timers.map { it.label })
+        client.cancelTimer("t1")
+        val late = assertThrows(Rejected::class.java) { client.cancelTimer("t1") }
+        assertEquals(AssistantClient.TOO_LATE, late.code)
     }
 }
