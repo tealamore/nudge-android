@@ -486,7 +486,7 @@ class ConnectedTest {
             eventually { shadowOf(app).peekNextStartedActivity()?.component?.className?.endsWith("QuestionActivity") == true }
         }
         ActivityScenario.launch<QuestionActivity>(QuestionActivity.intent(app, "idea")).use { screen ->
-            fake.ask("idea-2", "nudge", "doing", "another")
+            fake.onAnswer = { fake.ask("idea-2", "nudge", "doing", "another") }
             screen.tap("another")
             eventually { "Question idea-2" in screen.reads() }
         }
