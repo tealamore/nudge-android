@@ -97,7 +97,7 @@ class BreakRules(
     fun withTasks(state: BreakState, tasks: List<Task>): BreakState {
         val before = state.chores.associateBy { it.id }
         val listed = tasks.map { task ->
-            val id = listOfNotNull("task", task.gid, task.pick?.subtask, task.pick?.blockMinutes).joinToString(":")
+            val id = listOfNotNull(TASK, task.gid, task.pick?.subtask, task.pick?.blockMinutes).joinToString(":")
             Chore(
                 id = id,
                 name = task.label,
@@ -451,6 +451,11 @@ class BreakRules(
         private val LATEST_RING: Duration = Duration.ofMinutes(5)
 
         private const val HEADS_UP = " minutes left, find a place to save."
+
+        private const val TASK = "task"
+
+        /** Whether a chore with this id stands for a task from the assistant's list. */
+        fun isTask(choreId: String) = choreId.startsWith("$TASK:")
 
         /** The one note that never names a chore. */
         fun isHeadsUp(note: String) = note.endsWith(HEADS_UP)

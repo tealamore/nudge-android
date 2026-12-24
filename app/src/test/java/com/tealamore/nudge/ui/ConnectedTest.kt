@@ -337,6 +337,25 @@ class ConnectedTest {
     }
 
     @Test
+    fun `a task finished in a break counts even if it has left the list since`() {
+        fake.tasks = listOf(study)
+        connect()
+        eventually { nudge.openChores().isNotEmpty() }
+        nudge.startPlaying()
+        nudge.answer(nudge.state.value.question!!.id, "60")
+        app.now = { Instant.now().plusSeconds(3600) }
+        nudge.tick()
+        nudge.answer(nudge.state.value.question!!.id, "doing")
+        fake.tasks = emptyList()
+        nudge.sync()
+        eventually { nudge.openChores().isEmpty() }
+        fake.tasks = listOf(study)
+        nudge.answer(nudge.state.value.question!!.id, "completed")
+        eventually { fake.completed.isNotEmpty() }
+        assertEquals("study (30x2)", fake.completed.values.single().subtask)
+    }
+
+    @Test
     fun `a task finished in a break is completed through the assistant`() {
         fake.tasks = listOf(study)
         connect()

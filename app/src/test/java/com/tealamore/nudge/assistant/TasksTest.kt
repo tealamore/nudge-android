@@ -163,6 +163,78 @@ class TasksTest {
     }
 
     @Test
+    fun `Completed with the PC off still counts when the question is gone by then`() {
+        fake.ask("q1", "in_progress", "completed", "stop", "running")
+        fake.questions["q1"] = fake.questions.getValue("q1").copy(tasks = listOf(study))
+        assistant.sync()
+        fake.dropNext = 1000
+        assistant.answer("q1", Answer("a1", "completed", answeredAt = now))
+        assistant.sync()
+        val tapped = now
+        now += Duration.ofHours(2)
+        fake.dropNext = 0
+        fake.questions["q1"] = fake.questions.getValue("q1").copy(status = "replaced")
+        assistant.sync()
+        val done = fake.completed.values.single()
+        assertEquals("a1", done.id)
+        assertEquals("study (30x2)", done.subtask)
+        assertEquals("when it was tapped", tapped, done.completedAt)
+        assertEquals("the assistant's own time for Undo", Instant.parse(fake.undoUntil), state.undo?.until)
+        assertTrue(state.unsent.isEmpty())
+    }
+
+    @Test
+    fun `Completed and then Undo, both with the PC off, leaves the task open`() {
+        fake.ask("q1", "in_progress", "completed", "stop", "running")
+        fake.questions["q1"] = fake.questions.getValue("q1").copy(tasks = listOf(study))
+        assistant.sync()
+        fake.dropNext = 1000
+        assistant.answer("q1", Answer("a1", "completed", answeredAt = now))
+        assistant.undo()
+        assistant.sync()
+        fake.dropNext = 0
+        fake.questions.remove("q1")
+        assistant.sync()
+        assertTrue(fake.completed.isEmpty())
+        assertTrue(state.unsent.isEmpty())
+        assertNull(state.undo)
+    }
+
+    @Test
+    fun `a completion the assistant turns down says so`() {
+        assistant.complete("c1", gym)
+        fake.broken = { fake.error(400, "bad_field") }
+        assistant.sync()
+        assertEquals("Gym", state.notCompleted)
+        assertNull(state.undo)
+        assertTrue(state.unsent.isEmpty())
+        fake.broken = null
+        assistant.complete("c2", study)
+        assertNull(state.notCompleted)
+    }
+
+    @Test
+    fun `a second tap on Complete changes nothing`() {
+        assistant.complete("c1", gym)
+        assistant.complete("c2", gym)
+        assertEquals("c1", state.undo?.completionId)
+        assistant.sync()
+        assertEquals(setOf("c1"), fake.completed.keys.toSet())
+    }
+
+    @Test
+    fun `completed, undone and completed again with the PC off ends completed`() {
+        fake.dropNext = 1000
+        assistant.complete("c1", gym)
+        assistant.undo()
+        assistant.complete("c2", gym)
+        assistant.sync()
+        fake.dropNext = 0
+        assistant.sync()
+        assertEquals(setOf("c2"), fake.completed.keys.toSet())
+    }
+
+    @Test
     fun `Completed on the assistant's own question can be undone by the answer's id`() {
         fake.ask("q1", "in_progress", "completed", "stop", "running")
         fake.questions["q1"] = fake.questions.getValue("q1").copy(tasks = listOf(study))

@@ -56,6 +56,9 @@ class FakeAssistant : AutoCloseable {
 
     private val replies = mutableMapOf<String, String>()
 
+    /** What each completion took off the list, for its undo. */
+    private val takenOff = mutableMapOf<String, List<Task>>()
+
     init {
         server.dispatcher = object : Dispatcher() {
             override fun dispatch(request: RecordedRequest): MockResponse = synchronized(this@FakeAssistant) { handle(request) }
@@ -94,6 +97,7 @@ class FakeAssistant : AutoCloseable {
                 !undoStillPossible -> error(409, "too_late")
                 else -> {
                     completed.remove(path[2])
+                    tasks = tasks + takenOff.remove(path[2]).orEmpty()
                     MockResponse().setResponseCode(200).setBody("{}")
                 }
             }
@@ -108,7 +112,11 @@ class FakeAssistant : AutoCloseable {
             return json("""{"status": "already_completed", "undo_until": null}""")
         }
         completed[completion.id] = completion
-        tasks = tasks.filterNot { it.gid == completion.taskGid && it.pick?.subtask == completion.subtask }
+        if (!again) {
+            val (off, left) = tasks.partition { it.gid == completion.taskGid && it.pick?.subtask == completion.subtask }
+            tasks = left
+            takenOff[completion.id] = off
+        }
         if (loseNextReply) {
             loseNextReply = false
             dropNext = 10
