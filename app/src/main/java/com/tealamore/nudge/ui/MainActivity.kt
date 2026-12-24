@@ -110,7 +110,7 @@ class MainActivity : AppCompatActivity() {
     override fun onResume() {
         super.onResume()
         nudge.refresh()
-        nudge.sync()
+        nudge.sync(opened = true)
         nudge.updater.onOpen()
         showProblems()
     }
@@ -210,14 +210,18 @@ class MainActivity : AppCompatActivity() {
         val undo = assistant.undo
         binding.undoBar.isVisible =
             undo != null || assistant.tooLate != null || assistant.notCompleted != null || assistant.notTaken
-        binding.undo.isVisible = undo != null && assistant.notCompleted == null
-        binding.undoText.text = when {
-            assistant.notCompleted != null -> getString(R.string.not_completed, assistant.notCompleted)
-            undo != null -> getString(R.string.completed_task, undo.name)
-            assistant.tooLate != null -> getString(R.string.too_late, assistant.tooLate)
-            assistant.notTaken -> getString(R.string.not_taken)
-            else -> null
-        }
+        binding.undo.isVisible = undo != null
+        // Two completions can be sent at once, and only one of them recorded. Undo is about the second line then.
+        binding.undoText.text = listOfNotNull(
+            assistant.notCompleted?.let { getString(R.string.not_completed, it) },
+            when {
+                undo != null -> getString(R.string.completed_task, undo.name)
+                assistant.notCompleted != null -> null
+                assistant.tooLate != null -> getString(R.string.too_late, assistant.tooLate)
+                assistant.notTaken -> getString(R.string.not_taken)
+                else -> null
+            }
+        ).joinToString("\n")
     }
 
     private fun showRunning(assistant: AssistantState) {

@@ -249,8 +249,9 @@ class Assistant(
 
     /**
      * Sends what's saved, then asks what's current. Blocks. Returns whether to try again later.
+     * [opened] is for when you open the app: then it also sends the push address again.
      */
-    fun sync(): Boolean = synchronized(syncing) {
+    fun sync(opened: Boolean = false): Boolean = synchronized(syncing) {
         val client = client()
         if (client == null) {
             update { it.copy(link = Link.NOT_SET_UP, sending = false) }
@@ -267,7 +268,7 @@ class Assistant(
                 val house = client.status()
                 update { it.copy(quietHours = house.quietHours, restUntil = house.restUntil) }
             }
-            optional { register(client) }
+            optional { register(client, if (opened) REGISTER_WHEN_OPENED else REGISTER_AGAIN) }
             false
         } catch (e: Unreachable) {
             update { it.copy(link = Link.UNREACHABLE, sending = false) }
@@ -318,8 +319,9 @@ class Assistant(
                         if (reply.status == IGNORED && completeAnyway(next)) continue
                         // One that was already waiting doesn't follow from this answer.
                         update { it.copy(next = reply.question?.id?.takeIf { id -> it.question(id) == null }) }
-                        if (reply.status == ACCEPTED || next.completes == null) startUndoTime(next.id, now() + UNDO_TIME)
-                        else couldNotComplete(next.id, next.completes.name)
+                        val name = next.completes?.name ?: _state.value.undo?.takeIf { it.completionId == next.id }?.name
+                        if (reply.status == ACCEPTED) startUndoTime(next.id, now() + UNDO_TIME)
+                        else if (name != null) couldNotComplete(next.id, name)
                     }
                     is SavedCompletion -> {
                         val reply = client.complete(next.completion)
@@ -380,14 +382,15 @@ class Assistant(
         if (state.unsent.any { it !is SavedAnswer }) state else state.copy(list = list)
     }
 
-    private fun register(client: AssistantClient) {
+    private fun register(client: AssistantClient, again: Duration) {
         val device = device() ?: return
         val fingerprint = MessageDigest.getInstance("SHA-256")
             .digest("${device.pushToken} ${device.appVersion}".toByteArray())
             .joinToString("") { "%02x".format(it) }
-        // Once a day anyway, because the assistant forgets an address that Google has turned down.
+        // Now and then anyway, because the assistant forgets an address that Google has turned down.
+        // It then asks you to open the app once.
         val last = _state.value.registeredAt
-        if (_state.value.registered == fingerprint && last != null && last <= now() && now() < last + REGISTER_AGAIN) return
+        if (_state.value.registered == fingerprint && last != null && last <= now() && now() < last + again) return
         client.register(device)
         update { it.copy(registered = fingerprint, registeredAt = now()) }
     }
@@ -416,6 +419,7 @@ class Assistant(
         val COMPLETED = setOf("completed", "already_completed")
 
         val REGISTER_AGAIN: Duration = Duration.ofDays(1)
+        val REGISTER_WHEN_OPENED: Duration = Duration.ofMinutes(10)
 
         /** What the contract promises. For an answer, the reply doesn't say. */
         val UNDO_TIME: Duration = Duration.ofSeconds(30)

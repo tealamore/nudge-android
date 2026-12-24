@@ -185,7 +185,7 @@ class Nudge(
     }
 
     /** Sends saved answers and asks the assistant what's current. */
-    fun sync(): Job = background.launch { assistant.sync() }
+    fun sync(opened: Boolean = false): Job = background.launch { assistant.sync(opened) }
 
     /**
      * An alarm went off. When it's for the assistant's plan, this asks for a few seconds whether
@@ -233,9 +233,11 @@ class Nudge(
     /** [newKey] is null when the saved key stays. An empty address disconnects and forgets the key. */
     fun saveSettings(settings: AppSettings, newKey: String? = null) {
         val moved = settings.assistantAddress != this.settings.assistantAddress || newKey != null
+        val shownBefore = this.settings.showOnLockScreen
         savedSettings.write(settings.copy(breaks = settings.breaks.cleaned()))
         if (settings.assistantAddress.isEmpty()) vault.save(null) else newKey?.let(vault::save)
         change { it }
+        if (settings.showOnLockScreen != shownBefore) notifications.redraw(_state.value, assistant.state.value)
         if (moved) {
             assistant.forget()
             background.launch {

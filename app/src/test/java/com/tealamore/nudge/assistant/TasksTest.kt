@@ -282,6 +282,18 @@ class TasksTest {
     }
 
     @Test
+    fun `Completed on a question that's over and named no task isn't called done`() {
+        fake.ask("d1", "deadline", "completed", "dismiss")
+        assistant.sync()
+        fake.questions["d1"] = fake.questions.getValue("d1").copy(status = "replaced")
+        assistant.answer("d1", Answer("a1", "completed", answeredAt = now))
+        assertNotNull(state.undo)
+        assistant.sync()
+        assertNull(state.undo)
+        assertEquals("Question d1", state.notCompleted)
+    }
+
+    @Test
     fun `an answer the assistant can't use says so once, and the question stays`() {
         fake.ask("m1", "morning", "bump", "keep")
         assistant.sync()
@@ -393,6 +405,13 @@ class TasksTest {
         now += Duration.ofHours(1)
         repeat(2) { assistant.sync() }
         assertEquals("once a day, in case Google turned it down", 4, fake.devices.size)
+        assistant.sync(opened = true)
+        assertEquals("just sent", 4, fake.devices.size)
+        now += Duration.ofMinutes(11)
+        assistant.sync()
+        assertEquals(4, fake.devices.size)
+        assistant.sync(opened = true)
+        assertEquals("the assistant asks you to open the app once, and then it has to work", 5, fake.devices.size)
         assertTrue("not kept readable", "token-2" !in File(folder.root, "assistant.json").readText())
     }
 

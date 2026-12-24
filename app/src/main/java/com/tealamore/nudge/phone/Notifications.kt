@@ -47,6 +47,15 @@ class Notifications(private val context: Context, private val settings: () -> Ap
         if (before.note != after.note) showNote(after.note)
     }
 
+    /** Whether names may show has changed, so what's up already is drawn again. Silently, except for a ring. */
+    fun redraw(own: BreakState, assistant: AssistantState) {
+        val up = manager.activeNotifications.map { it.tag to it.id }
+        own.question?.let { if (null to QUESTION in up) post(QUESTION, build(it, again = true)) }
+        if (null to NOTE in up) showNote(own.note)
+        assistant.questions.filter { it.id to ASSISTANT_QUESTION in up }
+            .forEach { post(ASSISTANT_QUESTION, build(it, again = true), tag = it.id) }
+    }
+
     fun showAgain(state: BreakState) {
         showQuestion(state.question)
         showNote(state.note)
@@ -120,7 +129,7 @@ class Notifications(private val context: Context, private val settings: () -> Ap
         )
     }
 
-    private fun build(question: Question): Notification {
+    private fun build(question: Question, again: Boolean = false): Notification {
         val rings = question.alert == Alert.RING
         val names = namesAllowed()
         val channel = when (question.alert) {
@@ -131,7 +140,7 @@ class Notifications(private val context: Context, private val settings: () -> Ap
         val builder = base(channel, if (names) question.text else context.getString(publicText(question)))
             .setContentIntent(openQuestion(question))
             .setOngoing(rings || question.kind == Kind.IN_PROGRESS)
-            .setSilent(question.alert == Alert.SILENT)
+            .setSilent(question.alert == Alert.SILENT || (again && !rings))
             // Swapped in on the lock screen when your phone hides sensitive notifications.
             .setPublicVersion(publicVersion(question, channel))
         lastsFor(question)?.let { builder.setTimeoutAfter(it.toMillis().coerceAtLeast(1)) }
