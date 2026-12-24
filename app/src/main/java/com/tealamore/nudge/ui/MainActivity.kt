@@ -119,11 +119,13 @@ class MainActivity : AppCompatActivity() {
         val saved = assistant.unsent.size
         val message = when (assistant.link) {
             Link.UNREACHABLE ->
-                if (saved == 0) getString(R.string.link_unreachable)
+                if (assistant.reachedAt == null) getString(R.string.link_never_reached)
+                else if (saved == 0) getString(R.string.link_unreachable)
                 else resources.getQuantityString(R.plurals.link_unreachable_saved, saved, saved)
-            Link.KEY_REFUSED -> getString(R.string.link_key_refused)
+            Link.KEY_REFUSED, Link.KEY_OF_ANOTHER, Link.ADDRESS_REFUSED -> getString(Nudge.whyRefused(assistant.link))
             Link.OK -> getString(if (nudge.hasPushes) R.string.link_ok else R.string.link_ok_no_pushes)
-            Link.NOT_SET_UP, Link.UNKNOWN -> null
+            Link.UNKNOWN -> getString(R.string.link_connecting).takeIf { nudge.settings.assistantAddress.isNotEmpty() }
+            Link.NOT_SET_UP -> null
         }
         binding.link.isVisible = message != null
         binding.link.text = message
@@ -318,6 +320,9 @@ class MainActivity : AppCompatActivity() {
         val chores = all.filter { it.task == null }
         val open = nudge.openChores().map { it.id }
         binding.noChores.isVisible = chores.isEmpty()
+        // With a list from Asana above, this one is only for the rest.
+        val hasList = nudge.assistant.state.value.list != null
+        binding.noChores.setText(if (hasList) R.string.no_chores_beside_list else R.string.no_chores)
         binding.chores.removeAllViews()
         // In the order they'd be suggested, then the ones that are done or put off.
         chores.sortedBy { chore -> open.indexOf(chore.id).let { if (it < 0) Int.MAX_VALUE else it } }.forEach { chore ->

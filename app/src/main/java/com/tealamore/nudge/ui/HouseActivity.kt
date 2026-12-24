@@ -27,6 +27,7 @@ import com.tealamore.nudge.phone.Nudge
 import com.tealamore.nudge.phone.Outcome
 import com.tealamore.nudge.phone.Updater
 import kotlinx.coroutines.launch
+import java.time.Duration
 import java.time.Instant
 import java.time.LocalTime
 import java.time.format.DateTimeParseException
@@ -72,8 +73,10 @@ class HouseActivity : AppCompatActivity() {
     }
 
     private fun load() {
-        now({ it.status() }, ::showStatus)
-        now({ it.recentQuestions() }, ::showMessages)
+        now({ it.status() }) { status ->
+            showStatus(status)
+            now({ it.recentQuestions() }, ::showMessages)
+        }
     }
 
     private fun rest(label: Int, request: RestRequest) {
@@ -107,7 +110,8 @@ class HouseActivity : AppCompatActivity() {
         val now = status
         val reachedAt = nudge.assistant.state.value.reachedAt
         binding.reached.text = reachedAt?.let {
-            getString(R.string.last_reached, DateUtils.getRelativeTimeSpanString(it.toEpochMilli()))
+            if (Duration.between(it, Instant.now()) < Duration.ofMinutes(1)) getString(R.string.reached_now)
+            else getString(R.string.last_reached, DateUtils.getRelativeTimeSpanString(it.toEpochMilli()))
         } ?: getString(R.string.never_reached)
         listOf(binding.quietStart, binding.quietEnd).forEach { it.isEnabled = now != null }
         binding.engines.children.forEach { it.isEnabled = now != null }

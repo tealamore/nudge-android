@@ -26,7 +26,13 @@ import java.time.Duration
 import java.time.Instant
 import java.time.ZoneId
 
-enum class Link { NOT_SET_UP, UNKNOWN, OK, UNREACHABLE, KEY_REFUSED }
+enum class Link {
+    NOT_SET_UP, UNKNOWN, OK, UNREACHABLE, KEY_REFUSED,
+    /** The key works, but for another program, like the watcher. */
+    KEY_OF_ANOTHER,
+    /** The assistant doesn't have the name in this address on its list yet. */
+    ADDRESS_REFUSED
+}
 
 /** What the app last heard from the assistant, and what it still has to tell it. */
 @Serializable
@@ -265,7 +271,7 @@ class Assistant(
             true
         } catch (e: KeyRefused) {
             // What's saved stays. It goes once the key in Settings is right.
-            update { it.copy(link = Link.KEY_REFUSED, sending = false) }
+            update { it.copy(link = e.why, sending = false) }
             false
         } catch (e: Rejected) {
             update { it.copy(link = Link.OK, sending = false) }

@@ -361,7 +361,7 @@ def snoozes_from_the_notification_while_in_use():
     tap("I'm starting to play")
     tap("1 min")
     type_into("Or type one", "Water plants")
-    tap("Use this")
+    tap("Use what I typed")
     sh("input keyevent KEYCODE_HOME")
     wait_until(ringing, 90, "it rings while the phone is in use")
     sh("cmd statusbar expand-notifications")
@@ -419,7 +419,7 @@ def asks_what_the_assistant_asks():
     fake, stop = fake_assistant.serve(PORT, KEY)
     try:
         connect()
-        find("Connected to your assistant. Pushes aren't set up in this build, so questions show when you open the app.")
+        find("Connected to your assistant. Pushes aren't set up in this build, so it can't ask or remind you here yet.")
         find("Nothing crossed off since 6:30. Study for 30 minutes?")
         picture("7-assistant-question")
         assert notification_showing("Nothing crossed off since 6:30")
@@ -440,7 +440,7 @@ def asks_what_the_assistant_asks():
     fake_assistant.threading.Thread(target=server.serve_forever, daemon=True).start()
     try:
         open_app()
-        find("Connected to your assistant. Pushes aren't set up in this build, so questions show when you open the app.")
+        find("Connected to your assistant. Pushes aren't set up in this build, so it can't ask or remind you here yet.")
         assert fake.answers == ["not_this", "hungry"], fake.answers
     finally:
         server.shutdown()
@@ -493,7 +493,7 @@ def completes_undoes_and_takes_a_push():
     fake, stop = fake_assistant.serve(PORT, KEY)
     try:
         connect()
-        find("Connected to your assistant. Pushes aren't set up in this build, so questions show when you open the app.")
+        find("Connected to your assistant. Pushes aren't set up in this build, so it can't ask or remind you here yet.")
         find("late since Dec 21")
         picture("9-today")
         tap("Complete study")

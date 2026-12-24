@@ -97,10 +97,10 @@ class ScreensTest {
         questionScreen().use { screen ->
             screen.tap("Not this")
             screen.tap("Another chore first")
-            screen.tap("Use this")
+            screen.tap("Use what I typed")
             assertEquals(Kind.BLOCKED_BY, nudge.state.value.question?.kind)
             screen.onActivity { it.findViewById<TextView>(R.id.typed).text = "Vacuum the litter room" }
-            screen.tap("Use this")
+            screen.tap("Use what I typed")
             assertEquals("Vacuum the litter room first. Then: Laundry", nudge.state.value.question?.text)
         }
     }

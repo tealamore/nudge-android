@@ -189,6 +189,14 @@ class AssistantTest {
         key = "wrong"
         assertFalse("trying again can't help", assistant.sync())
         assertEquals(Link.KEY_REFUSED, state.link)
+        // The assistant's own names for what's wrong, because each needs another fix.
+        fake.broken = { fake.error(403, "bad_host") }
+        assistant.sync()
+        assertEquals(Link.ADDRESS_REFUSED, state.link)
+        fake.broken = { fake.error(403, "wrong_part") }
+        assistant.sync()
+        assertEquals(Link.KEY_OF_ANOTHER, state.link)
+        fake.broken = null
         assertEquals(1, state.unsent.size)
         key = fake.key
         assistant.forget()
