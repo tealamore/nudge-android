@@ -239,7 +239,7 @@ class TasksTest {
     @Test
     fun `a whole reply that can't be read doesn't hold up the others`() {
         val tasks = state.list
-        for (path in listOf("/v1/questions?status=open", "/v1/tasks", "/v1/activity")) {
+        for (path in listOf("/v1/questions?status=open", "/v1/tasks", "/v1/activity", "/v1/status")) {
             fake.odd = path to """{"tasks": 5, "day": []}"""
             device = Device("token $path", "1.0")
             assertFalse(path, assistant.sync())
