@@ -64,6 +64,28 @@
     <string name="too_late">Too late to undo. %1$s is already completed in Asana.</string>
     <string name="late_since">late since %1$s</string>
 
+    <string name="running_now">Running now</string>
+    <string name="running_until">%1$s, until %2$s</string>
+    <string name="running_waits">%1$s, waiting for you</string>
+    <string name="laundry">Start laundry</string>
+    <string name="laundry_started">Laundry started. You\'ll hear when it\'s time to move it.</string>
+    <string name="laundry_already">A load is already going: %1$s</string>
+    <string name="timer">Timer</string>
+    <string name="set_timer">Set a timer</string>
+    <string name="timer_label">What for</string>
+    <string name="timer_minutes">Minutes</string>
+    <string name="timer_set">Timer set for %1$s</string>
+    <string name="timer_cancelled">Timer cancelled</string>
+    <string name="timer_too_late">That timer has already gone off.</string>
+    <string name="cancel">Cancel</string>
+    <string name="cancel_timer">Cancel %1$s</string>
+    <string name="start">Start</string>
+    <string name="not_connected">Connect the app to your assistant in Settings first.</string>
+    <string name="not_started_unreachable">Your assistant can\'t be reached, so nothing was started or changed. Try again once it\'s back.</string>
+    <string name="not_possible">Your assistant didn\'t accept that.</string>
+    <string name="open_in_asana">Open in Asana</string>
+    <string name="no_browser">There\'s no browser to open this with.</string>
+
     <string name="connection">Your assistant</string>
     <string name="connection_note">Leave the address empty to use the app by itself.</string>
     <string name="address">Address</string>

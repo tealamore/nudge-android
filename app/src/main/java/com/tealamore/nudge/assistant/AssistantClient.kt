@@ -1,5 +1,6 @@
 package com.tealamore.nudge.assistant
 
+import com.tealamore.nudge.contract.Activity
 import com.tealamore.nudge.contract.Answer
 import com.tealamore.nudge.contract.AnswerReply
 import com.tealamore.nudge.contract.Completion
@@ -8,8 +9,14 @@ import com.tealamore.nudge.contract.ContractJson
 import com.tealamore.nudge.contract.Current
 import com.tealamore.nudge.contract.Device
 import com.tealamore.nudge.contract.ErrorReply
+import com.tealamore.nudge.contract.HouseTimer
+import com.tealamore.nudge.contract.NewTimer
 import com.tealamore.nudge.contract.Question
+import com.tealamore.nudge.contract.QuestionList
+import com.tealamore.nudge.contract.StartWorkflow
 import com.tealamore.nudge.contract.TaskList
+import com.tealamore.nudge.contract.TimerReply
+import com.tealamore.nudge.contract.WorkflowReply
 import kotlinx.serialization.KSerializer
 import okhttp3.HttpUrl
 import okhttp3.MediaType.Companion.toMediaType
@@ -47,7 +54,7 @@ class AssistantClient(http: OkHttpClient, private val address: HttpUrl, private 
         AnswerReply.serializer(),
         "questions/${segment(questionId)}/answer",
         "POST",
-        ContractJson.encodeToString(Answer.serializer(), answer).toRequestBody(JSON)
+        body(Answer.serializer(), answer)
     )
 
     fun tasks(): TaskList = call(TaskList.serializer(), "tasks")
@@ -56,14 +63,31 @@ class AssistantClient(http: OkHttpClient, private val address: HttpUrl, private 
         CompletionReply.serializer(),
         "completions",
         "POST",
-        ContractJson.encodeToString(Completion.serializer(), completion).toRequestBody(JSON)
+        body(Completion.serializer(), completion)
     )
 
     /** Throws [Rejected] with [TOO_LATE] once Asana has been told. */
     fun undo(completionId: String) = send("completions/${segment(completionId)}", "DELETE", null) { }
 
     fun register(device: Device) =
-        send("device", "PUT", ContractJson.encodeToString(Device.serializer(), device).toRequestBody(JSON)) { }
+        send("device", "PUT", body(Device.serializer(), device)) { }
+
+    /** Everything waiting for an answer, newest first. */
+    fun openQuestions(): List<Question> = call(QuestionList.serializer(), "questions?status=open").questions
+
+    fun activity(): Activity = call(Activity.serializer(), "activity")
+
+    fun startLaundry(): WorkflowReply =
+        call(WorkflowReply.serializer(), "workflows", "POST", body(StartWorkflow.serializer(), StartWorkflow("laundry")))
+
+    /** The same id never starts a second timer. */
+    fun startTimer(timer: NewTimer): HouseTimer =
+        call(TimerReply.serializer(), "timers", "POST", body(NewTimer.serializer(), timer)).timer
+
+    /** Throws [Rejected] with [TOO_LATE] when it already went off. */
+    fun cancelTimer(id: String) = send("timers/${segment(id)}", "DELETE", null) { }
+
+    private fun <T> body(type: KSerializer<T>, value: T) = ContractJson.encodeToString(type, value).toRequestBody(JSON)
 
     private fun <T> call(reply: KSerializer<T>, path: String, method: String = "GET", body: RequestBody? = null): T =
         send(path, method, body) { response ->

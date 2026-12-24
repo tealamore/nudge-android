@@ -1,10 +1,11 @@
 package com.tealamore.nudge.assistant
 
+import com.tealamore.nudge.contract.Activity
+import com.tealamore.nudge.contract.Alert
 import com.tealamore.nudge.contract.Answer
 import com.tealamore.nudge.contract.Completion
 import com.tealamore.nudge.contract.Current
 import com.tealamore.nudge.contract.Device
-import com.tealamore.nudge.contract.Kind
 import com.tealamore.nudge.contract.Opt
 import com.tealamore.nudge.contract.Question
 import com.tealamore.nudge.contract.Session
@@ -29,7 +30,11 @@ enum class Link { NOT_SET_UP, UNKNOWN, OK, UNREACHABLE, KEY_REFUSED }
 data class AssistantState(
     val link: Link = Link.UNKNOWN,
     val session: Session? = null,
-    val question: Question? = null,
+    /** Everything waiting for an answer: the loudest first, then the newest. */
+    val questions: List<Question> = emptyList(),
+    /** The question that follows from the last answer, like "What's blocking you?" after "Not this". */
+    val next: String? = null,
+    val activity: Activity = Activity(),
     /** Null until the first list arrives. */
     val list: TaskList? = null,
     /** Oldest first. Sent in this order, so the assistant sees things happen as they did. */
@@ -42,7 +47,9 @@ data class AssistantState(
     val sending: Boolean = false,
     /** Fingerprint of the push address the assistant has, to send a new one only when it changes. */
     val registered: String? = null
-)
+) {
+    fun question(id: String?): Question? = questions.firstOrNull { it.id == id }
+}
 
 /** Something you did that the assistant hasn't confirmed yet. [id] is the same on every try. */
 @Serializable
@@ -94,15 +101,15 @@ class Assistant(
 
     /** Saves the answer and takes the question off the screen. Call [sync] to send it. */
     fun answer(questionId: String, answer: Answer) = update { state ->
-        val question = state.question
+        val question = state.question(questionId)
         // A second tap, or a tap on a question that has since changed.
-        if (question?.id != questionId || question.options.none { it.id == answer.option }) return@update state
-        val completes = question.kind == Kind.IN_PROGRESS && answer.option == Opt.COMPLETED
+        if (question == null || question.options.none { it.id == answer.option }) return@update state
         state.copy(
-            question = null,
+            questions = state.questions - question,
+            next = null,
             unsent = state.unsent + SavedAnswer(questionId, answer),
             // The contract: this answer's id is also the completion's id.
-            undo = if (completes) Undo(answer.answerId, question.tasks.firstOrNull()?.label ?: question.text) else state.undo,
+            undo = if (answer.option == Opt.COMPLETED) Undo(answer.answerId, question.tasks.firstOrNull()?.label ?: question.text) else state.undo,
             tooLate = null,
             sending = true
         )
@@ -148,8 +155,10 @@ class Assistant(
         }
         try {
             sendAll(client)
-            show(client.current())
+            val current = client.current()
+            show(current, openQuestions(client) ?: listOfNotNull(current.question))
             optional { show(client.tasks()) }
+            optional { client.activity().let { now -> update { it.copy(activity = now) } } }
             optional { register(client) }
             false
         } catch (e: Unreachable) {
@@ -171,6 +180,13 @@ class Assistant(
      */
     fun forget() = update { AssistantState(unsent = it.unsent) }
 
+    /** Null from an older assistant, which only knows the one question that's current. */
+    private fun openQuestions(client: AssistantClient): List<Question>? = try {
+        client.openQuestions()
+    } catch (e: Rejected) {
+        null
+    }
+
     /** An older assistant may not have this call yet, and the rest should still work. */
     private fun optional(call: () -> Unit) {
         try {
@@ -186,7 +202,8 @@ class Assistant(
             try {
                 when (next) {
                     is SavedAnswer -> {
-                        client.answer(next.questionId, next.answer)
+                        val reply = client.answer(next.questionId, next.answer)
+                        update { it.copy(next = reply.question?.id) }
                         startUndoTime(next.id, now() + UNDO_TIME)
                     }
                     is SavedCompletion -> startUndoTime(next.id, client.complete(next.completion).undoUntil)
@@ -210,13 +227,13 @@ class Assistant(
         }
     }
 
-    private fun show(current: Current) = update { state ->
+    private fun show(current: Current, open: List<Question>) = update { state ->
         // Answered while this was on its way, so what it says is already old.
         val answered = state.unsent.filterIsInstance<SavedAnswer>().map { it.questionId }
         state.copy(
             link = Link.OK,
             session = current.session,
-            question = current.question?.takeIf { it.id !in answered },
+            questions = open.filter { it.id !in answered }.sortedByDescending { LOUDNESS.indexOf(it.alert) },
             sending = state.unsent.isNotEmpty()
         )
     }
@@ -246,6 +263,9 @@ class Assistant(
     }
 
     private companion object {
+        /** Quietest first. One this version doesn't know counts as the quietest. */
+        val LOUDNESS = listOf(Alert.SILENT, Alert.NORMAL, Alert.RING)
+
         /** What the contract promises. For an answer, the reply doesn't say. */
         val UNDO_TIME: Duration = Duration.ofSeconds(30)
     }

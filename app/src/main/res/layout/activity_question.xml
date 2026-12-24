@@ -46,6 +46,15 @@
                 android:textAppearance="?attr/textAppearanceBodyLarge"
                 android:visibility="gone" />
 
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/asana"
+                style="@style/Widget.Material3.Button.TextButton"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:minHeight="48dp"
+                android:text="@string/open_in_asana"
+                android:visibility="gone" />
+
             <!-- What the start of the day did, each with Undo. -->
             <LinearLayout
                 android:id="@+id/changes"

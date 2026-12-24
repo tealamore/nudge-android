@@ -48,20 +48,28 @@ class Notifications(private val context: Context) {
         showNote(state.note)
     }
 
-    fun showAssistantQuestion(question: Question?) = showQuestion(question, ASSISTANT_QUESTION)
+    /** Each question from the assistant has a notification of its own, and it goes when the question does. */
+    fun updateAssistant(before: List<Question>, after: List<Question>) {
+        val old = before.map { it.id }
+        val new = after.map { it.id }
+        (old - new.toSet()).forEach { manager.cancel(it, ASSISTANT_QUESTION) }
+        after.filter { it.id !in old }.forEach { post(ASSISTANT_QUESTION, build(it), tag = it.id) }
+    }
+
+    fun clearPlainCheckIn() = manager.cancel(PLAIN_CHECK_IN)
 
     /** A push came but the assistant can't be reached. Tapping it opens the app, which tries again. */
     fun showPlainCheckIn() = post(
-        ASSISTANT_QUESTION,
+        PLAIN_CHECK_IN,
         base(QUESTION_CHANNEL, context.getString(R.string.time_for_a_check_in))
             .setContentIntent(openMain())
             .setAutoCancel(true)
             .build()
     )
 
-    private fun showQuestion(question: Question?, id: Int = QUESTION) {
-        manager.cancel(id)
-        if (question != null) post(id, build(question))
+    private fun showQuestion(question: Question?) {
+        manager.cancel(QUESTION)
+        if (question != null) post(QUESTION, build(question))
     }
 
     private fun showNote(note: String?) {
@@ -156,8 +164,8 @@ class Notifications(private val context: Context) {
 
     // Checked in the first line. Without the permission the question waits in the app.
     @SuppressLint("MissingPermission")
-    private fun post(id: Int, notification: Notification) {
-        if (mayNotify(context)) manager.notify(id, notification)
+    private fun post(id: Int, notification: Notification, tag: String? = null) {
+        if (mayNotify(context)) manager.notify(tag, id, notification)
     }
 
     private fun createChannels() {
@@ -192,6 +200,7 @@ class Notifications(private val context: Context) {
         const val QUESTION = 1
         const val NOTE = 2
         const val ASSISTANT_QUESTION = 3
+        const val PLAIN_CHECK_IN = 4
         private const val FLAGS = PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
 
         fun mayNotify(context: Context) = ContextCompat.checkSelfPermission(

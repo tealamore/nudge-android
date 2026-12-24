@@ -4,26 +4,34 @@ import android.Manifest
 import android.content.Intent
 import android.os.Bundle
 import android.text.format.DateFormat
+import android.widget.Toast
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.view.ViewCompat
+import androidx.core.view.accessibility.AccessibilityNodeInfoCompat.AccessibilityActionCompat
 import androidx.core.view.isVisible
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.tealamore.nudge.NudgeApp
 import com.tealamore.nudge.R
+import com.tealamore.nudge.assistant.AssistantClient
 import com.tealamore.nudge.assistant.AssistantState
 import com.tealamore.nudge.assistant.Link
 import com.tealamore.nudge.breaks.BreakState
 import com.tealamore.nudge.breaks.Chore
+import com.tealamore.nudge.contract.NewTimer
 import com.tealamore.nudge.contract.label
 import com.tealamore.nudge.databinding.ActivityMainBinding
+import com.tealamore.nudge.databinding.DialogTimerBinding
 import com.tealamore.nudge.databinding.ItemChoreBinding
 import com.tealamore.nudge.databinding.ItemProblemBinding
 import com.tealamore.nudge.databinding.ItemTaskBinding
 import com.tealamore.nudge.phone.Notifications
 import com.tealamore.nudge.phone.Nudge
+import com.tealamore.nudge.phone.Outcome
 import com.tealamore.nudge.phone.Problem
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
@@ -38,6 +46,7 @@ import java.time.format.DateTimeFormatter
 import java.time.format.DateTimeParseException
 import java.util.Date
 import java.util.Locale
+import java.util.UUID
 
 /** What's planned, the chores, and the one button that starts or stops it all. */
 class MainActivity : AppCompatActivity() {
@@ -69,10 +78,13 @@ class MainActivity : AppCompatActivity() {
                     show(own)
                     showLink(assistant)
                     showTasks(assistant)
+                    showRunning(assistant)
                 }
             }
         }
         binding.undo.setOnClickListener { nudge.undo() }
+        binding.startLaundry.setOnClickListener { startLaundry() }
+        binding.setTimer.setOnClickListener { askForTimer() }
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
                 nudge.assistant.state.map { it.undo }.distinctUntilChanged().collectLatest {
@@ -157,6 +169,12 @@ class MainActivity : AppCompatActivity() {
             row.details.text = details.joinToString(", ")
             row.complete.contentDescription = getString(R.string.complete_task, task.label)
             row.complete.setOnClickListener { nudge.complete(task) }
+            AsanaLink.of(task.url)?.let { page ->
+                row.words.setOnClickListener { AsanaLink.open(this, page) }
+                ViewCompat.replaceAccessibilityAction(
+                    row.words, AccessibilityActionCompat.ACTION_CLICK, getString(R.string.open_in_asana), null
+                )
+            }
         }
         val undo = assistant.undo
         binding.undoBar.isVisible = undo != null || assistant.tooLate != null
@@ -167,6 +185,66 @@ class MainActivity : AppCompatActivity() {
             else -> null
         }
     }
+
+    private fun showRunning(assistant: AssistantState) {
+        val connected = assistant.link != Link.NOT_SET_UP
+        binding.houseButtons.isVisible = connected
+        val activity = assistant.activity
+        binding.runningTitle.isVisible = activity.workflows.isNotEmpty() || activity.timers.isNotEmpty()
+        binding.running.removeAllViews()
+        activity.workflows.forEach { load ->
+            val row = ItemChoreBinding.inflate(layoutInflater, binding.running, true)
+            row.name.text = load.dueAt?.let { getString(R.string.running_until, load.text, clock(it)) }
+                ?: getString(R.string.running_waits, load.text)
+            row.remove.isVisible = assistant.question(load.questionId) != null
+            row.remove.setText(R.string.answer)
+            row.remove.setOnClickListener { load.questionId?.let(::openQuestion) }
+        }
+        activity.timers.forEach { timer ->
+            val row = ItemChoreBinding.inflate(layoutInflater, binding.running, true)
+            row.name.text = getString(R.string.running_until, timer.label, clock(timer.dueAt))
+            row.remove.setText(R.string.cancel)
+            row.remove.contentDescription = getString(R.string.cancel_timer, timer.label)
+            row.remove.setOnClickListener { now({ it.cancelTimer(timer.id) }) { getString(R.string.timer_cancelled) } }
+        }
+    }
+
+    private fun startLaundry() = now({ it.startLaundry() }) { reply ->
+        if (reply.started) getString(R.string.laundry_started)
+        else getString(R.string.laundry_already, reply.workflow.text)
+    }
+
+    private fun askForTimer() {
+        val form = DialogTimerBinding.inflate(layoutInflater)
+        // Made once, so tapping Start twice can't set two timers.
+        val id = UUID.randomUUID().toString()
+        MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.set_timer)
+            .setView(form.root)
+            .setNegativeButton(R.string.cancel, null)
+            .setPositiveButton(R.string.start) { _, _ ->
+                val minutes = form.timerMinutes.text.toString().toIntOrNull()
+                if (minutes == null || minutes !in 1..1440) {
+                    toast(getString(R.string.not_a_number, 1, 1440))
+                    return@setPositiveButton
+                }
+                val label = form.timerLabel.text.toString().trim().ifEmpty { getString(R.string.timer) }
+                now({ it.startTimer(NewTimer(id, minutes, label)) }) { getString(R.string.timer_set, clock(it.dueAt)) }
+            }
+            .show()
+    }
+
+    /** Asks the assistant for something right away, and says what came of it. */
+    private fun <T> now(call: (AssistantClient) -> T, done: (T) -> String) {
+        lifecycleScope.launch {
+            when (val outcome = nudge.callNow(call)) {
+                is Outcome.Done -> toast(done(outcome.value))
+                is Outcome.Failed -> toast(getString(outcome.why))
+            }
+        }
+    }
+
+    private fun toast(text: String) = Toast.makeText(this, text, Toast.LENGTH_LONG).show()
 
     /** "Dec 21". A date the app can't read is shown as it came. */
     private fun shortDate(date: String): String = try {

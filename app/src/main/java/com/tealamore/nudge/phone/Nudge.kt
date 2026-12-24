@@ -2,14 +2,19 @@ package com.tealamore.nudge.phone
 
 import android.content.Context
 import android.security.NetworkSecurityPolicy
+import androidx.annotation.StringRes
 import com.tealamore.nudge.BuildConfig
+import com.tealamore.nudge.R
 import com.tealamore.nudge.assistant.Address
 import com.tealamore.nudge.assistant.Assistant
 import com.tealamore.nudge.assistant.AssistantClient
 import com.tealamore.nudge.assistant.AssistantState
+import com.tealamore.nudge.assistant.KeyRefused
 import com.tealamore.nudge.assistant.KeyVault
 import com.tealamore.nudge.assistant.Link
+import com.tealamore.nudge.assistant.Rejected
 import com.tealamore.nudge.assistant.Sealer
+import com.tealamore.nudge.assistant.Unreachable
 import com.tealamore.nudge.breaks.BreakRules
 import com.tealamore.nudge.breaks.BreakState
 import com.tealamore.nudge.breaks.Chore
@@ -29,6 +34,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.io.File
 import java.time.Instant
 import java.util.UUID
@@ -74,7 +80,7 @@ class Nudge(
     val hasKey: Boolean get() = vault.read() != null
 
     /** Both sides can ask at once. The phone's own timer goes first, because it's about right now. */
-    val questions: List<Question> get() = listOfNotNull(state.value.question, assistant.state.value.question)
+    val questions: List<Question> get() = listOfNotNull(state.value.question) + assistant.state.value.questions
 
     // Made fresh each time, so a changed setting or time zone counts from the next tap.
     private val rules get() = BreakRules(settings.breaks)
@@ -100,7 +106,7 @@ class Nudge(
             change { rules.answer(it, questionId, answer) }
             return done?.let(::complete)
         }
-        if (questionId != assistant.state.value.question?.id) return null
+        if (assistant.state.value.question(questionId) == null) return null
         assistant.answer(questionId, answer)
         SendWorker.schedule(context)
         return sync()
@@ -133,17 +139,15 @@ class Nudge(
         if (type !in PUSH_TYPES) return
         assistant.sync()
         val state = assistant.state.value
-        if (type == QUESTION_PUSH && state.link == Link.UNREACHABLE && state.question == null) {
+        if (type == QUESTION_PUSH && state.link == Link.UNREACHABLE && state.questions.isEmpty()) {
             notifications.showPlainCheckIn()
         }
     }
 
     private fun onAssistantChange(before: AssistantState, after: AssistantState) {
-        val backInTouch = before.link != Link.OK && after.link == Link.OK
-        // Back in touch with nothing to ask also clears a plain "Time for a check-in".
-        if (before.question?.id != after.question?.id || (backInTouch && after.question == null)) {
-            notifications.showAssistantQuestion(after.question)
-        }
+        notifications.updateAssistant(before.questions, after.questions)
+        // Now it's known what the plain "Time for a check-in" was about.
+        if (before.link != Link.OK && after.link == Link.OK) notifications.clearPlainCheckIn()
         if (before.list != after.list) change { rules.withTasks(it, after.list?.tasks.orEmpty()) }
     }
 
@@ -158,7 +162,7 @@ class Nudge(
     fun restore() {
         change { it }
         notifications.showAgain(_state.value)
-        notifications.showAssistantQuestion(assistant.state.value.question)
+        notifications.updateAssistant(emptyList(), assistant.state.value.questions)
     }
 
     /** Sets the alarms again without touching notifications that are already up. */
@@ -192,6 +196,21 @@ class Nudge(
         }
     }
 
+    /** Something that only makes sense right now, like starting a timer, so it's never saved for later. */
+    suspend fun <T> callNow(call: (AssistantClient) -> T): Outcome<T> = withContext(Dispatchers.IO) {
+        try {
+            val client = client() ?: return@withContext Outcome.Failed(R.string.not_connected)
+            Outcome.Done(call(client)).also { sync() }
+        } catch (e: Unreachable) {
+            Outcome.Failed(R.string.not_started_unreachable)
+        } catch (e: KeyRefused) {
+            Outcome.Failed(R.string.link_key_refused)
+        } catch (e: Rejected) {
+            sync()
+            Outcome.Failed(if (e.code == AssistantClient.TOO_LATE) R.string.timer_too_late else R.string.not_possible)
+        }
+    }
+
     private fun client(): AssistantClient? {
         val address = parseAddress(settings.assistantAddress) as? Address.Good ?: return null
         val key = vault.read() ?: return null
@@ -218,4 +237,10 @@ class Nudge(
         fun parseAddress(text: String): Address =
             Address.parse(text, NetworkSecurityPolicy.getInstance()::isCleartextTrafficPermitted)
     }
+}
+
+/** What came of something you asked for right now. */
+sealed interface Outcome<out T> {
+    data class Done<T>(val value: T) : Outcome<T>
+    data class Failed(@StringRes val why: Int) : Outcome<Nothing>
 }

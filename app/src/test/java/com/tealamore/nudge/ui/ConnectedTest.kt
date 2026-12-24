@@ -53,7 +53,7 @@ class ConnectedTest {
     private val fake = FakeAssistant()
     private val pushes = FakePushAddress()
     private val nudge get() = app.nudge
-    private val asked get() = nudge.assistant.state.value.question
+    private val asked get() = nudge.assistant.state.value.questions.firstOrNull()
 
     @Before
     fun setUp() {
@@ -86,7 +86,9 @@ class ConnectedTest {
         throw AssertionError("It never happened: ${nudge.assistant.state.value}")
     }
 
-    private fun shown(): Notification? = shadowOf(notifications).getNotification(Notifications.ASSISTANT_QUESTION)
+    private fun shown(id: String = "q1"): Notification? =
+        shadowOf(notifications).getNotification(id, Notifications.ASSISTANT_QUESTION)
+            ?: shadowOf(notifications).getNotification(Notifications.PLAIN_CHECK_IN)
 
     private fun press(label: String) {
         val intent = shadowOf(shown()!!.actions.first { it.title == label }.actionIntent).savedIntent

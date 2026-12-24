@@ -46,6 +46,20 @@ object Kind {
     const val TINY_TASK = "tiny_task"
     const val IN_PROGRESS = "in_progress"
     const val MORNING = "morning"
+    const val WORKFLOW = "workflow"
+    const val DEADLINE = "deadline"
+    const val TIMER = "timer"
+    const val BRIEF = "brief"
+    const val NOTICE = "notice"
+
+    /**
+     * What this version tells the assistant it can show. A kind that isn't here keeps coming
+     * through Telegram, so each reminder arrives in exactly one place.
+     */
+    val SHOWN = listOf(
+        HOW_LONG, PICK_CHORE, TIME_UP, NUDGE, BLOCKED_BY, AFTER_BLOCKER, TINY_TASK, IN_PROGRESS, MORNING,
+        WORKFLOW, DEADLINE, TIMER, BRIEF, NOTICE
+    )
 }
 
 object Opt {
@@ -102,7 +116,9 @@ data class Task(
     val firstDueOn: String? = null,
     val selfRunning: Boolean = false,
     val subtasks: List<String> = emptyList(),
-    val pick: Pick? = null
+    val pick: Pick? = null,
+    /** The task's page in Asana. */
+    val url: String? = null
 )
 
 /** What's being offered: "study" for one subtask of Research, or the task's own name. */
@@ -203,4 +219,37 @@ data class Completion(
 data class CompletionReply(val status: String, val undoUntil: Time? = null)
 
 @Serializable
-data class Device(val pushToken: String, val appVersion: String)
+data class Device(val pushToken: String, val appVersion: String, val kinds: List<String> = Kind.SHOWN)
+
+/** Newest first. */
+@Serializable
+data class QuestionList(val questions: List<Question>)
+
+/** A chore that's going by itself. [dueAt] is null while it waits for the answer to [questionId]. */
+@Serializable
+data class Workflow(
+    val id: String,
+    val kind: String,
+    val text: String,
+    val dueAt: Time? = null,
+    val questionId: String? = null
+)
+
+@Serializable
+data class HouseTimer(val id: String, val label: String, val dueAt: Time)
+
+@Serializable
+data class Activity(val workflows: List<Workflow> = emptyList(), val timers: List<HouseTimer> = emptyList())
+
+@Serializable
+data class StartWorkflow(val kind: String)
+
+/** [started] is false when a load was already going, and [workflow] is then that one. */
+@Serializable
+data class WorkflowReply(val started: Boolean, val workflow: Workflow)
+
+@Serializable
+data class NewTimer(val id: String, val minutes: Int, val label: String)
+
+@Serializable
+data class TimerReply(val timer: HouseTimer)

@@ -48,6 +48,7 @@ class QuestionActivity : AppCompatActivity() {
 
     /** Which side asked. Its next question replaces this one on the screen. */
     private var fromAssistant = false
+    private var assistantQuestion: String? = null
 
     /** "Another chore first" was tapped, so the list and the text field are open. */
     private var choosing = false
@@ -90,23 +91,30 @@ class QuestionActivity : AppCompatActivity() {
         val questionId = intent.getStringExtra(QUESTION_ID)
         val option = intent.getStringExtra(OPTION)
         fromAssistant = questionId != null && questionId != nudge.state.value.question?.id &&
-            questionId == nudge.assistant.state.value.question?.id
+            nudge.assistant.state.value.question(questionId) != null
+        assistantQuestion = questionId.takeIf { fromAssistant }
         if (answerToo && questionId != null && option != null) nudge.answer(questionId, option)
         if (fromAssistant) follow(nudge.assistant.state.value) else follow(nudge.state.value.question)
     }
 
+    /**
+     * Stays with the one question this was opened for, and then with what follows from its answer.
+     * Other questions that are waiting have notifications of their own.
+     */
     private fun follow(assistant: AssistantState) {
+        val question = assistant.question(assistantQuestion) ?: assistant.question(assistant.next)
         when {
-            assistant.question != null || !assistant.sending -> {
-                if (assistant.question == null && assistant.unsent.isNotEmpty()) {
-                    toast(getString(R.string.answer_saved))
-                    finish()
-                } else {
-                    follow(assistant.question)
-                }
+            question != null -> {
+                assistantQuestion = question.id
+                follow(question)
             }
             // The next question may be a second away, like "What's blocking you?" after "Not this".
-            else -> drawSending()
+            assistant.sending -> drawSending()
+            assistant.unsent.isNotEmpty() -> {
+                toast(getString(R.string.answer_saved))
+                finish()
+            }
+            else -> follow(null)
         }
     }
 
@@ -139,6 +147,7 @@ class QuestionActivity : AppCompatActivity() {
         binding.text.setText(R.string.sending)
         binding.why.isVisible = false
         binding.reasons.isVisible = false
+        binding.asana.isVisible = false
         binding.typedLayout.isVisible = false
         listOf(binding.changes, binding.tasks, binding.buttons).forEach { it.removeAllViews() }
     }
@@ -155,7 +164,14 @@ class QuestionActivity : AppCompatActivity() {
         drawReasons(question, hide)
         drawChanges(question, hide)
         drawTasks(question, hide)
+        drawAsanaLink(question, hide)
         drawButtons(question)
+    }
+
+    private fun drawAsanaLink(question: Question, hide: Boolean) {
+        val url = AsanaLink.of(question.tasks.singleOrNull()?.url)
+        binding.asana.isVisible = url != null && !hide
+        binding.asana.setOnClickListener { url?.let { AsanaLink.open(this, it) } }
     }
 
     private fun drawReasons(question: Question, hide: Boolean) {
@@ -192,6 +208,12 @@ class QuestionActivity : AppCompatActivity() {
                 }
             }
             binding.typed.setOnEditorActionListener { _, _, _ -> answerTyped(question, option); true }
+        } else if (question.kind == Kind.BRIEF) {
+            question.tasks.forEach { task ->
+                val row = ItemChoreBinding.inflate(layoutInflater, binding.tasks, true)
+                row.name.text = label(task)
+                row.remove.isVisible = false
+            }
         } else if (question.kind == Kind.MORNING) {
             question.tasks.forEach { task ->
                 val box = CheckBox(this).apply {
