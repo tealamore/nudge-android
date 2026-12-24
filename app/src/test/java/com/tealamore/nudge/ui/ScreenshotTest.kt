@@ -39,14 +39,17 @@ class ScreenshotTest {
     }
 
     @Test
-    fun questions() = Examples.names.keys.forEach { kind ->
-        ActivityScenario.launch<QuestionActivity>(QuestionActivity.example(app, kind)).use { it.save("question-$kind") }
+    fun questions() {
+        Examples.names.keys.forEach { kind ->
+            ActivityScenario.launch<QuestionActivity>(QuestionActivity.example(app, kind)).use { it.save("question-$kind") }
+        }
     }
 
     @Test
     @Config(qualifiers = "+night")
-    fun ringAtNight() =
+    fun ringAtNight() {
         ActivityScenario.launch<QuestionActivity>(QuestionActivity.example(app, Kind.TIME_UP)).use { it.save("ring-night") }
+    }
 
     @Test
     fun mainScreen() {
@@ -58,14 +61,18 @@ class ScreenshotTest {
     }
 
     @Test
-    fun settings() = ActivityScenario.launch(SettingsActivity::class.java).use { it.save("settings") }
+    fun settings() {
+        ActivityScenario.launch(SettingsActivity::class.java).use { it.save("settings") }
+    }
 
-    private fun <A : Activity> ActivityScenario<A>.save(name: String) = onActivity { activity ->
-        ShadowLooper.idleMainLooper()
-        val view = activity.window.decorView
-        val picture = Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888)
-        view.draw(Canvas(picture))
-        val file = File("build/screenshots/$name.png").apply { parentFile?.mkdirs() }
-        file.outputStream().use { picture.compress(Bitmap.CompressFormat.PNG, 90, it) }
+    private fun <A : Activity> ActivityScenario<A>.save(name: String) {
+        onActivity { activity ->
+            ShadowLooper.idleMainLooper()
+            val view = activity.window.decorView
+            val picture = Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888)
+            view.draw(Canvas(picture))
+            val file = File("build/screenshots/$name.png").apply { parentFile?.mkdirs() }
+            file.outputStream().use { picture.compress(Bitmap.CompressFormat.PNG, 90, it) }
+        }
     }
 }

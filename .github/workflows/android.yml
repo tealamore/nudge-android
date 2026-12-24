@@ -36,7 +36,7 @@ jobs:
           key: robolectric-${{ hashFiles('gradle/libs.versions.toml') }}
 
       - name: Build the app and run the unit and screen tests
-        run: ./gradlew assembleDebug testDebugUnitTest --stacktrace
+        run: ./gradlew assembleDebug testDebugUnitTest
 
       - name: Lint, including its security checks
         run: ./gradlew lintDebug

@@ -21,7 +21,7 @@ data class BreakSettings(
     /** "How long?" after a chore: no answer by then means the session is over. */
     val sameSessionMinutes: Int = 10,
     val tinyTaskMinutes: Int = 5,
-    /** A new day starts at this hour, so "not today" ends then. */
+    /** Chores that are done or "not today" come back at this hour, so a late night still counts as today. */
     val dayStartHour: Int = 11
 ) {
     val snoozes get() = listOf(firstSnoozeMinutes, secondSnoozeMinutes)
