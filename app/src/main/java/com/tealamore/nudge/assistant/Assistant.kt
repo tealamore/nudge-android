@@ -48,7 +48,9 @@ data class AssistantState(
     /** An answer is on its way, so the next question may be about to arrive. */
     val sending: Boolean = false,
     /** Fingerprint of the push address the assistant has, to send a new one only when it changes. */
-    val registered: String? = null
+    val registered: String? = null,
+    /** When it last answered. */
+    val reachedAt: Time? = null
 ) {
     fun question(id: String?): Question? = questions.firstOrNull { it.id == id }
 }
@@ -163,6 +165,11 @@ class Assistant(
         state.copy(unsent = state.unsent + SavedUndo(undo.completionId, undo.name), undo = null)
     }
 
+    /** A question that came as a reply, like after "I'm free", before the next [sync] has it. */
+    fun add(question: Question) = update { state ->
+        if (state.question(question.id) != null) state else state.copy(questions = listOf(question) + state.questions)
+    }
+
     /** Clears an undo whose time is up. Returns when to check again, or null. */
     fun expireUndo(): Instant? {
         update { state ->
@@ -275,6 +282,7 @@ class Assistant(
         val answered = state.unsent.filterIsInstance<SavedAnswer>().map { it.questionId }
         state.copy(
             link = Link.OK,
+            reachedAt = now(),
             session = current.session,
             questions = open.filter { it.id !in answered }.sortedByDescending { LOUDNESS.indexOf(it.alert) },
             sending = state.unsent.isNotEmpty()

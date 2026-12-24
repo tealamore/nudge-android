@@ -4,6 +4,9 @@ import com.tealamore.nudge.contract.Answer
 import com.tealamore.nudge.contract.Device
 import com.tealamore.nudge.contract.NewTimer
 import com.tealamore.nudge.contract.Pick
+import com.tealamore.nudge.contract.QuietHours
+import com.tealamore.nudge.contract.RestRequest
+import com.tealamore.nudge.contract.SettingsRequest
 import com.tealamore.nudge.contract.Task
 import com.tealamore.nudge.data.JsonFile
 import org.junit.After
@@ -382,5 +385,63 @@ class TasksTest {
         client.cancelTimer("t1")
         val late = assertThrows(Rejected::class.java) { client.cancelTimer("t1") }
         assertEquals(AssistantClient.TOO_LATE, late.code)
+    }
+
+    @Test
+    fun `the controls send exactly what the contract says`() {
+        val client = AssistantClient(http, fake.server.url("/"), fake.key)
+        assertNotNull(client.rest(RestRequest(minutes = 120)).restUntil)
+        client.rest(RestRequest(tonight = true))
+        assertNull(client.rest(RestRequest(minutes = 0)).restUntil)
+        assertEquals("learned", client.change(SettingsRequest(nudgeEngine = "learned")).nudgeEngine)
+        assertEquals("23:15", client.change(SettingsRequest(quietHours = QuietHours("23:15", "08:30"))).quietHours.start)
+        assertEquals("ok", client.copyAsana().status)
+        assertNull("nothing fits", client.free())
+        assertEquals(
+            listOf(
+                "PUT /v1/rest" to """{"minutes":120}""",
+                "PUT /v1/rest" to """{"tonight":true}""",
+                "PUT /v1/rest" to """{"minutes":0}""",
+                "PUT /v1/settings" to """{"nudge_engine":"learned"}""",
+                "PUT /v1/settings" to """{"quiet_hours":{"start":"23:15","end":"08:30"}}""",
+                "POST /v1/sync" to "{}",
+                "POST /v1/free" to "{}"
+            ),
+            fake.controls
+        )
+    }
+
+    @Test
+    fun `reads the status from the spec, and the messages that are over`() {
+        val client = AssistantClient(http, fake.server.url("/"), fake.key)
+        val status = client.status()
+        assertEquals(2, status.nudgesToday)
+        assertEquals(QuietHours("22:30", "08:30"), status.quietHours)
+        assertTrue(status.asana.on)
+        fake.ask("q1")
+        fake.questions["q1"] = fake.questions.getValue("q1").copy(status = "answered")
+        assertEquals(listOf("q1"), client.recentQuestions().map { it.id })
+    }
+
+    @Test
+    fun `what I'm free suggests is there at once, and only once`() {
+        fake.ask("q1", "nudge", "doing", "another")
+        val question = AssistantClient(http, fake.server.url("/"), fake.key).free()!!
+        assistant.add(question)
+        assistant.sync()
+        assertEquals(listOf("q1"), open)
+        assistant.answer("q1", Answer("a1", "another", answeredAt = now))
+        fake.ask("q2", "nudge", "doing", "another")
+        assistant.sync()
+        assertEquals("the next suggestion follows", "q2", state.next)
+    }
+
+    @Test
+    fun `it knows when the assistant last answered`() {
+        val reached = now
+        now += Duration.ofHours(1)
+        fake.dropNext = 100
+        assistant.sync()
+        assertEquals(reached, state.reachedAt)
     }
 }

@@ -71,7 +71,8 @@
     <string name="running_now">Running now</string>
     <string name="running_until">%1$s, until %2$s</string>
     <string name="running_waits">%1$s, waiting for you</string>
-    <string name="laundry">Start laundry</string>
+    <string name="laundry">Laundry</string>
+    <string name="start_laundry">Start laundry</string>
     <string name="laundry_started">Laundry started. You\'ll hear when it\'s time to move it.</string>
     <string name="laundry_already">A load is already going: %1$s</string>
     <string name="timer">Timer</string>
@@ -89,6 +90,41 @@
     <string name="not_possible">Your assistant didn\'t accept that.</string>
     <string name="open_in_asana">Open in Asana</string>
     <string name="no_browser">There\'s no browser to open this with.</string>
+
+    <string name="im_free">I\'m free</string>
+    <string name="nothing_fits">Nothing on your list fits right now.</string>
+    <string name="last_reached">Last reached %1$s</string>
+    <string name="never_reached">Not reached yet</string>
+    <string name="rest">Rest</string>
+    <string name="rest_1_hour">Rest for 1 hour</string>
+    <string name="rest_2_hours">Rest for 2 hours</string>
+    <string name="rest_tonight">Rest for tonight</string>
+    <string name="rest_end">End rest</string>
+    <string name="resting_until">Resting until %1$s. No nudges until then.</string>
+    <string name="not_resting">Not resting</string>
+    <string name="quiet_hours">Quiet hours</string>
+    <string name="quiet_hours_note">Clock times at home. Timers you set still go off.</string>
+    <string name="quiet_from">From %1$s</string>
+    <string name="quiet_until">Until %1$s</string>
+    <string name="who_decides">What decides on a nudge</string>
+    <string name="engine_rules">Simple rules</string>
+    <string name="engine_shadow">Simple rules, while it learns</string>
+    <string name="engine_learned">What it has learned</string>
+    <string name="status">Status</string>
+    <string name="status_nudges">Nudges today: %1$d of at most %2$d</string>
+    <string name="status_quiet">Quiet hours right now</string>
+    <string name="status_asana">Asana last copied: %1$s</string>
+    <string name="status_asana_never">Asana hasn\'t been copied yet</string>
+    <string name="status_asana_off">Asana isn\'t connected</string>
+    <plurals name="status_failures">
+        <item quantity="one">%d failed try since then</item>
+        <item quantity="other">%d failed tries since then</item>
+    </plurals>
+    <string name="status_weather">Weather updated: %1$s</string>
+    <string name="copy_asana">Copy Asana now</string>
+    <string name="asana_copied">Your list is up to date.</string>
+    <string name="asana_failed">Asana didn\'t answer. Your assistant will try again.</string>
+    <string name="past_messages">Last 50 messages</string>
 
     <string name="connection">Your assistant</string>
     <string name="connection_note">Leave the address empty to use the app by itself.</string>

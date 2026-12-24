@@ -70,6 +70,7 @@ dependencies {
     implementation(libs.androidx.activity.ktx)
     implementation(libs.androidx.lifecycle.runtime.ktx)
     implementation(libs.material)
+    implementation(libs.androidx.swiperefreshlayout)
     implementation(libs.okhttp)
     implementation(libs.androidx.work.runtime)
     implementation(libs.firebase.messaging)

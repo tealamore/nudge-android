@@ -66,7 +66,8 @@ class MainActivity : AppCompatActivity() {
         binding.root.padForSystemBars()
 
         binding.toolbar.setOnMenuItemClickListener {
-            startActivity(Intent(this, SettingsActivity::class.java))
+            val screen = if (it.itemId == R.id.house) HouseActivity::class.java else SettingsActivity::class.java
+            startActivity(Intent(this, screen))
             true
         }
         binding.addChore.setOnClickListener { addChore() }
@@ -84,6 +85,8 @@ class MainActivity : AppCompatActivity() {
             }
         }
         binding.undo.setOnClickListener { nudge.undo() }
+        binding.free.setOnClickListener { free() }
+        binding.refresh.setOnRefreshListener { copyAsana() }
         binding.startLaundry.setOnClickListener { startLaundry() }
         binding.setTimer.setOnClickListener { askForTimer() }
         lifecycleScope.launch {
@@ -191,6 +194,8 @@ class MainActivity : AppCompatActivity() {
     private fun showRunning(assistant: AssistantState) {
         val connected = assistant.link != Link.NOT_SET_UP
         binding.houseButtons.isVisible = connected
+        binding.toolbar.menu.findItem(R.id.house).isVisible = connected
+        binding.refresh.isEnabled = connected
         val activity = assistant.activity
         binding.runningTitle.isVisible = activity.workflows.isNotEmpty() || activity.timers.isNotEmpty()
         binding.running.removeAllViews()
@@ -207,6 +212,24 @@ class MainActivity : AppCompatActivity() {
             row.remove.setText(R.string.cancel)
             row.remove.contentDescription = getString(R.string.cancel_timer, timer.label)
             row.remove.setOnClickListener { now({ it.cancelTimer(timer.id) }) { getString(R.string.timer_cancelled) } }
+        }
+    }
+
+    private fun free() = now({ it.free() }) { question ->
+        if (question == null) return@now getString(R.string.nothing_fits)
+        nudge.assistant.add(question)
+        openQuestion(question.id)
+        null
+    }
+
+    private fun copyAsana() {
+        lifecycleScope.launch {
+            val outcome = nudge.callNow { it.copyAsana() }
+            binding.refresh.isRefreshing = false
+            when {
+                outcome is Outcome.Failed -> toast(getString(outcome.why))
+                outcome is Outcome.Done && outcome.value.status != "ok" -> toast(getString(R.string.asana_failed))
+            }
         }
     }
 
@@ -236,10 +259,10 @@ class MainActivity : AppCompatActivity() {
     }
 
     /** Asks the assistant for something right away, and says what came of it. */
-    private fun <T> now(call: (AssistantClient) -> T, done: (T) -> String) {
+    private fun <T> now(call: (AssistantClient) -> T, done: (T) -> String?) {
         lifecycleScope.launch {
             when (val outcome = nudge.callNow(call)) {
-                is Outcome.Done -> toast(done(outcome.value))
+                is Outcome.Done -> done(outcome.value)?.let(::toast)
                 is Outcome.Failed -> toast(getString(outcome.why))
             }
         }
