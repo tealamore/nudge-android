@@ -35,10 +35,10 @@ def nulls(value):
 def differences(where, fake, real, can_be_null):
     if isinstance(fake, dict):
         objects = [r for r in real if isinstance(r, dict)]
-        fields = set().union(*objects)
-        if fields != set(fake):
-            yield f"{where}: the real one has {sorted(fields - set(fake))} and not {sorted(set(fake) - fields)}"
-        for name in fields & set(fake):
+        fields = [set(o) for o in objects]
+        if set(fake) not in fields:
+            yield f"{where}: {sorted(fake)} instead of {' or '.join(sorted({str(sorted(f)) for f in fields}))}"
+        for name in set(fake) & set().union(*fields):
             yield from differences(f"{where} {name}", fake[name], [o[name] for o in objects if name in o], can_be_null)
     elif isinstance(fake, list):
         if not any(isinstance(r, list) for r in real):

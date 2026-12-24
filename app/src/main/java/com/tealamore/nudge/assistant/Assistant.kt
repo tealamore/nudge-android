@@ -111,6 +111,9 @@ class Assistant(
     /** Only one sync at a time, or two could send the same answers out of order. */
     private val syncing = Any()
 
+    /** Questions that came with [add] since a sync began to ask. Its list may be older than they are. */
+    private var added = emptySet<String>()
+
     /** Saves the answer and takes the question off the screen. Call [sync] to send it. */
     fun answer(questionId: String, answer: Answer) = update { state ->
         val question = state.question(questionId)
@@ -172,6 +175,7 @@ class Assistant(
 
     /** A question that came as a reply, like after "I'm free", before the next [sync] has it. */
     fun add(question: Question) = update { state ->
+        added = added + question.id
         if (state.question(question.id) != null) state else state.copy(questions = listOf(question) + state.questions)
     }
 
@@ -195,6 +199,7 @@ class Assistant(
         }
         try {
             sendAll(client)
+            synchronized(this) { added = emptySet() }
             val current = client.current()
             show(current, openQuestions(client) ?: listOfNotNull(current.question))
             optional { show(client.tasks()) }
@@ -296,11 +301,12 @@ class Assistant(
     private fun show(current: Current, open: List<Question>) = update { state ->
         // Answered while this was on its way, so what it says is already old.
         val answered = state.unsent.filterIsInstance<SavedAnswer>().map { it.questionId }
+        val questions = (open + state.questions.filter { it.id in added }).distinctBy { it.id }
         state.copy(
             link = Link.OK,
             reachedAt = now(),
             session = current.session,
-            questions = open.filter { it.id !in answered }.sortedByDescending { LOUDNESS.indexOf(it.alert) },
+            questions = questions.filter { it.id !in answered }.sortedByDescending { LOUDNESS.indexOf(it.alert) },
             sending = state.unsent.isNotEmpty()
         )
     }
