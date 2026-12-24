@@ -132,7 +132,12 @@ def ring_alarm():
 
 def notifications():
     """The app's notifications that are up right now, as Android describes them."""
-    dump = sh("dumpsys notification --noredact")
+    # Right after a restart this can break off halfway, so an incomplete answer is asked for again.
+    for _ in range(5):
+        dump = sh("dumpsys notification --noredact", check=False)
+        if "mArchive" in dump:
+            break
+        time.sleep(1)
     return [block for block in dump.split("mArchive")[0].split("NotificationRecord(")[1:] if f"pkg={APP}" in block]
 
 
