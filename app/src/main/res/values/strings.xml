@@ -70,7 +70,7 @@
     <string name="key">Key</string>
     <string name="key_saved">Key (saved, type a new one to replace it)</string>
     <string name="address_wrong">Type the whole address, like https://my-pc.example.ts.net</string>
-    <string name="address_not_private">Use an address that starts with https, or a Tailscale name ending in ts.net. Anything else would show your key to other people on the network.</string>
+    <string name="address_not_private">The address has to start with https. Anything else would show your key to other people on the network.</string>
     <string name="key_missing">Type the key for the app</string>
     <string name="key_wrong">A key has no spaces or special letters</string>
 

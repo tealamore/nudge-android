@@ -8,7 +8,10 @@ sealed interface Address {
     data class Good(val url: HttpUrl) : Address
     data object NotAnAddress : Address
 
-    /** Plain http outside the private link would show the key to anyone on the same network. */
+    /**
+     * Plain http would show the key to anyone on the same network. That goes for Tailscale names
+     * too: with Tailscale off, another network could answer to the same name.
+     */
     data object NotPrivate : Address
 
     companion object {
