@@ -394,6 +394,22 @@ class ConnectedTest {
     }
 
     @Test
+    fun `a push that the game closed counts even if the PC is off by then`() {
+        ShadowAlarmManager.setCanScheduleExactAlarms(true)
+        playingOnThePc(ringIn = 3600)
+        connect()
+        eventually { nudge.assistant.state.value.nextRing != null }
+        fake.dropNext = 1000
+        push("session_closed")
+        eventually { nudge.assistant.state.value.nextRing == null }
+        assertEquals(
+            "Game closed",
+            shadowOf(notifications).getNotification(Notifications.PLAN_NOTE)!!.extras.getCharSequence(Notification.EXTRA_TITLE).toString()
+        )
+        assertNull(app.getSystemService(AlarmManager::class.java).nextAlarmClock)
+    }
+
+    @Test
     fun `the phone's own timer makes way for a game that the assistant sees`() {
         connect()
         nudge.startPlaying()

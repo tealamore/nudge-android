@@ -117,6 +117,23 @@ class GamePlanTest {
     }
 
     @Test
+    fun `closing the game and shutting down the PC keeps it quiet, until you're back`() {
+        pcOff()
+        assistant.sync()
+        assistant.heard(closed = true)
+        assertEquals(PlanNote.GAME_CLOSED, state.plan.note)
+        assertNull(state.nextRing)
+        assistant.heard(closed = false)
+        assertNull(state.plan.note)
+        assertEquals(start.after(60), state.nextRing)
+        at(60)
+        assistant.heard(closed = true)
+        assertNull("it stops ringing too", ring)
+        at(65)
+        assertNull(state.nextRing)
+    }
+
+    @Test
     fun `it rings with a PC whose clock is a little behind`() {
         // Not on its list of what's due, but it's there when asked for.
         fake.notDue += "ring-1"
