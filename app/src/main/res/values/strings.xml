@@ -131,7 +131,9 @@
     <string name="update_refused">Android didn\'t accept the last update. It tries again tomorrow.</string>
     <string name="this_app">This app: %1$d</string>
     <string name="this_app_test">This app: a test copy, which doesn\'t update itself</string>
-    <string name="part_version">%1$s: %2$s</string>
+    <string name="part_version">%1$s: %2$d</string>
+    <string name="part_version_on">%1$s on %2$s: %3$d</string>
+    <string name="part_by_hand">%1$s: installed by hand</string>
     <string name="part_assistant">Assistant</string>
     <string name="part_watcher">PC watcher</string>
     <string name="part_addon">Firefox add-on</string>
