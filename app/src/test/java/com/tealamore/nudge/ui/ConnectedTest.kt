@@ -113,7 +113,7 @@ class ConnectedTest {
         connect()
         eventually { asked != null }
         ActivityScenario.launch<QuestionActivity>(QuestionActivity.intent(app, "q1")).use { screen ->
-            fake.ask("q2", "blocked_by", "shower", "hungry", "tired", "other", "not_today", "out")
+            fake.onAnswer = { fake.ask("q2", "blocked_by", "shower", "hungry", "tired", "other", "not_today", "out") }
             screen.onActivity { activity ->
                 activity.window.decorView.texts().first { it.text.toString() == "not_this" }.performClick()
             }
