@@ -131,8 +131,8 @@ jobs:
             device-screenshots/
             emulator.txt
 
-  # Signs what was just built and tested, and puts it on the Releases page. The key is only here:
-  # none of the project's own code or libraries runs in this job.
+  # Signs what was just built and tested, and puts it on the Releases page. Only the signing step
+  # gets the key, and none of the project's own code or libraries runs in this job.
   release:
     name: Sign it and put it on the Releases page
     needs: build
@@ -142,22 +142,24 @@ jobs:
     permissions:
       contents: write
     env:
-      SIGNING_KEY: ${{ secrets.SIGNING_KEY }}
-      SIGNING_PASSWORD: ${{ secrets.SIGNING_PASSWORD }}
+      HAS_KEY: ${{ secrets.SIGNING_KEY != '' }}
       VERSION: ${{ github.run_number }}
       # The version of the spec's contract this app depends on. Raise it when it needs something new.
       NEEDS_CONTRACT: 1
     steps:
-      - if: env.SIGNING_KEY == ''
+      - if: env.HAS_KEY == 'false'
         run: echo "::notice::There's no signing key yet, so there's nothing to install. The README has the steps."
 
-      - if: env.SIGNING_KEY != ''
+      - if: env.HAS_KEY == 'true'
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: app-unsigned
 
       - name: Sign it
-        if: env.SIGNING_KEY != ''
+        if: env.HAS_KEY == 'true'
+        env:
+          SIGNING_KEY: ${{ secrets.SIGNING_KEY }}
+          SIGNING_PASSWORD: ${{ secrets.SIGNING_PASSWORD }}
         run: |
           tools="$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)"
           trap 'rm -f "$RUNNER_TEMP/key.p12"' EXIT
@@ -171,7 +173,7 @@ jobs:
           printf '{"version": %d, "commit": "%s", "needs_contract": %d}\n' "$VERSION" "$GITHUB_SHA" "$NEEDS_CONTRACT" > signed/build.json
 
       # The assistant's updater takes it from here.
-      - if: env.SIGNING_KEY != ''
+      - if: env.HAS_KEY == 'true'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: nudge
@@ -179,7 +181,7 @@ jobs:
           overwrite: true
 
       - name: Put it on the Releases page
-        if: env.SIGNING_KEY != ''
+        if: env.HAS_KEY == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
