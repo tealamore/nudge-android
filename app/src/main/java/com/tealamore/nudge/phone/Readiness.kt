@@ -5,6 +5,7 @@ import android.app.NotificationManager
 import android.content.Context
 import android.content.Intent
 import android.media.AudioManager
+import android.media.RingtoneManager
 import android.net.Uri
 import android.provider.Settings
 import androidx.annotation.StringRes
@@ -16,7 +17,8 @@ enum class Problem(@StringRes val message: Int) {
     RING_CHANNEL_OFF(R.string.problem_ring_channel),
     ALARMS_OFF(R.string.problem_alarms),
     FULL_SCREEN_OFF(R.string.problem_full_screen),
-    ALARM_VOLUME_ZERO(R.string.problem_volume);
+    ALARM_VOLUME_ZERO(R.string.problem_volume),
+    ALARM_SOUND_NONE(R.string.problem_sound);
 
     fun fix(context: Context): Intent {
         val app = Uri.fromParts("package", context.packageName, null)
@@ -28,7 +30,7 @@ enum class Problem(@StringRes val message: Int) {
                 .putExtra(Settings.EXTRA_CHANNEL_ID, Notifications.RING_CHANNEL)
             ALARMS_OFF -> Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, app)
             FULL_SCREEN_OFF -> Intent(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT, app)
-            ALARM_VOLUME_ZERO -> Intent(Settings.ACTION_SOUND_SETTINGS)
+            ALARM_VOLUME_ZERO, ALARM_SOUND_NONE -> Intent(Settings.ACTION_SOUND_SETTINGS)
         }
     }
 
@@ -46,6 +48,10 @@ enum class Problem(@StringRes val message: Int) {
                 if (!mayUseFullScreen(notifications)) add(FULL_SCREEN_OFF)
                 if (context.getSystemService(AudioManager::class.java).getStreamVolume(AudioManager.STREAM_ALARM) == 0) {
                     add(ALARM_VOLUME_ZERO)
+                }
+                // The ring uses the phone's own alarm sound, which can be set to none.
+                if (RingtoneManager.getActualDefaultRingtoneUri(context, RingtoneManager.TYPE_ALARM) == null) {
+                    add(ALARM_SOUND_NONE)
                 }
             }
         }

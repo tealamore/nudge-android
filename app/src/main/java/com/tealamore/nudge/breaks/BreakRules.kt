@@ -132,7 +132,7 @@ class BreakRules(
         if (headsUpAt != null && headsUpAt <= now) {
             return state.copy(
                 session = session.copy(headsUpAt = null),
-                note = "${settings.headsUpMinutes} minutes left, find a place to save."
+                note = "${settings.headsUpMinutes}$HEADS_UP"
             )
         }
         return state
@@ -449,6 +449,11 @@ class BreakRules(
 
         /** A ring later than this means the phone was off, so it's dropped. */
         private val LATEST_RING: Duration = Duration.ofMinutes(5)
+
+        private const val HEADS_UP = " minutes left, find a place to save."
+
+        /** The one note that never names a chore. */
+        fun isHeadsUp(note: String) = note.endsWith(HEADS_UP)
 
         fun minutes(count: Int): Duration = Duration.ofMinutes(count.toLong())
 
