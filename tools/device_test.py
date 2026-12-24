@@ -3,6 +3,8 @@
 
     python3 tools/device_test.py app/build/outputs/apk/debug/app-debug.apk
 
+Names of tests after it run only those.
+
 It installs a fresh copy, taps through the real screens, then locks the phone, puts it into deep
 sleep, restarts it and takes permissions away. It wipes the app's data and changes the lock screen
 and time zone, so it refuses to run on a real phone.
@@ -169,6 +171,12 @@ def locked():
     return bool(re.search(r"keyguardshowing=true", sh("dumpsys activity activities"), re.I)) or "Lock screen" in texts()
 
 
+def deeply_asleep():
+    said, state = sh("dumpsys deviceidle force-idle deep").strip(), sh("dumpsys deviceidle get deep").strip()
+    print(f"    {said}. State: {state}")
+    return state == "IDLE"
+
+
 def unlock():
     for _ in range(6):
         sh("input keyevent KEYCODE_WAKEUP")
@@ -183,15 +191,25 @@ def unlock():
     raise AssertionError(f"The phone stays locked: {texts()}")
 
 
+def processor_time():
+    """Time in use and time in all, since the phone started."""
+    times = [int(n) for n in sh("head -1 /proc/stat").split()[1:9]]
+    return sum(times) - times[3] - times[4], sum(times)
+
+
 def wait_for_boot():
     adb("wait-for-device", timeout=300)
     wait_until(lambda: sh("getprop sys.boot_completed", check=False).strip() == "1", 300, "the phone starts up")
     make_it_light()
     # Everything starts at once after boot, and on a small computer that can take minutes.
     started = time.time()
-    while time.time() - started < 240 and float(sh("cat /proc/loadavg").split()[0]) > 4:
-        time.sleep(5)
-    print(f"    settled after {time.time() - started:.0f} seconds, load {sh('cat /proc/loadavg').strip()}")
+    busy = 1
+    while time.time() - started < 240 and busy > 0.5:
+        before = processor_time()
+        time.sleep(10)
+        used, total = (new - old for old, new in zip(before, processor_time()))
+        busy = used / total
+    print(f"    settled after {time.time() - started:.0f} seconds, processor {busy:.0%} busy")
 
 
 def make_it_light():
@@ -245,8 +263,7 @@ def rings_on_a_locked_sleeping_phone():
     # Android stays out of deep sleep when an alarm clock is due within 30 minutes. This turns that
     # help off, so the ring has to come through deep sleep by itself.
     sh("settings put global device_idle_constants min_time_to_alarm=1000")
-    print("   ", sh("dumpsys deviceidle force-idle deep").strip())
-    assert sh("dumpsys deviceidle get deep").strip() == "IDLE", "The phone should be in deep sleep"
+    wait_until(deeply_asleep, 20, "the phone goes into deep sleep")
     wait_until(ringing, 90, "it rings in deep sleep")
     late = phone_time() - (started + 60)
     print(f"    rang about {late:.0f} seconds after it was due")
@@ -548,7 +565,8 @@ def main():
     adb("install", sys.argv[1])
     adb("logcat", "-c", check=False)
     failed = []
-    for test in TESTS:
+    wanted = [test for test in TESTS if len(sys.argv) < 3 or test.__name__ in sys.argv[2:]]
+    for test in wanted:
         print("RUN ", test.__name__, flush=True)
         try:
             test()
@@ -563,7 +581,7 @@ def main():
             except Exception as again:
                 print("    and starting over failed:", repr(again), flush=True)
     print("    Times the app hung:", hung() or "none")
-    print(f"{len(TESTS) - len(failed)} of {len(TESTS)} passed. Failed: {failed or 'none'}")
+    print(f"{len(wanted) - len(failed)} of {len(wanted)} passed. Failed: {failed or 'none'}")
     sys.exit(1 if failed else 0)
 
 
