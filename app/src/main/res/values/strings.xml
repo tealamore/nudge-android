@@ -55,6 +55,7 @@
     <string name="undo">Undo</string>
     <string name="change_finished">%1$s: finished</string>
     <string name="change_bumped">%1$s: moved to today</string>
+    <string name="or_pick_others">Or pick others</string>
     <string name="pick_tasks_first">Tick at least one task first</string>
     <string name="example_answer">Example only. You tapped: %1$s</string>
     <string name="question_over">That question is over.</string>

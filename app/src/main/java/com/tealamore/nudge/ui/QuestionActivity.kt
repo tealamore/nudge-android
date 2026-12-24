@@ -8,6 +8,7 @@ import android.view.ViewGroup
 import android.view.WindowManager
 import android.widget.CheckBox
 import android.widget.LinearLayout
+import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.addCallback
 import androidx.activity.enableEdgeToEdge
@@ -225,17 +226,33 @@ class QuestionActivity : AppCompatActivity() {
                 row.remove.isVisible = false
             }
         } else if (question.kind == Kind.MORNING) {
-            question.tasks.forEach { task ->
-                val box = CheckBox(this).apply {
-                    text = label(task)
-                    tag = task.gid
-                    textSize = 18f
-                    minHeight = resources.getDimensionPixelSize(R.dimen.row_height)
-                    isChecked = true
-                }
-                binding.tasks.addView(box, LinearLayout.LayoutParams(MATCH, WRAP))
+            question.tasks.forEach { addCheckBox(it, checked = true) }
+            val others = othersToday(question)
+            if (others.isNotEmpty()) {
+                binding.tasks.addView(TextView(this, null, 0, R.style.SectionTitle).apply { setText(R.string.or_pick_others) })
+                others.forEach { addCheckBox(it, checked = false) }
             }
         }
+    }
+
+    /** What else is on today's list, when it asks which tasks to move to tomorrow. */
+    private fun othersToday(question: Question): List<Task> {
+        if (example() != null || question.options.none { it.id == Opt.MOVE }) return emptyList()
+        val asked = question.tasks.map { it.gid }
+        // A task is on the list once for each part, and moving it moves them all.
+        return nudge.assistant.state.value.list?.tasks.orEmpty()
+            .distinctBy { it.gid }.filter { it.gid !in asked }.map { it.copy(pick = null) }
+    }
+
+    private fun addCheckBox(task: Task, checked: Boolean) {
+        val box = CheckBox(this).apply {
+            text = label(task)
+            tag = task.gid
+            textSize = 18f
+            minHeight = resources.getDimensionPixelSize(R.dimen.row_height)
+            isChecked = checked
+        }
+        binding.tasks.addView(box, LinearLayout.LayoutParams(MATCH, WRAP))
     }
 
     private fun drawButtons(question: Question) {
