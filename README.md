@@ -34,7 +34,10 @@ Each time a pull request is merged, GitHub builds the app and signs it with your
    ```
 
 3. On GitHub, open this repository's **Settings > Secrets and variables > Actions**. Add a secret named `SIGNING_KEY` and paste the text. Add another named `SIGNING_PASSWORD` with your password. If something was merged before this, open **Actions**, choose the newest run and **Re-run all jobs**.
-4. Keep `nudge.p12` and its password somewhere safe, like your password manager. If you lose them, the next version can't install over the one you have.
+4. Clear the copied key from Windows' clipboard history: press **Win + V** and choose **Clear all**.
+5. Keep `nudge.p12` and its password somewhere safe, like your password manager. If you lose them, the next version can't install over the one you have.
+
+Anyone who can push a branch to this repository could add a workflow that reads the key. Today that's only you and Claude, so think of this before you give someone else access.
 
 ### Each version
 
