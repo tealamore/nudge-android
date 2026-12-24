@@ -133,7 +133,7 @@ class NudgeTest {
         val ringAt = nudge.state.value.session!!.ringAt!!
         // What a restart does: the alarms are gone and the app starts from its files.
         alarms.scheduledAlarms.clear()
-        val restarted = Nudge(app, { TestSealer() }) { now }
+        val restarted = Nudge(app, { TestSealer() }, { NoPushes }) { now }
         restarted.restore()
         assertEquals(ringAt.toEpochMilli(), alarms.scheduledAlarms.maxOf { it.triggerAtMs })
         assertEquals("Laundry", restarted.state.value.session?.chore?.name)
@@ -143,7 +143,7 @@ class NudgeTest {
     fun `a restart while it was ringing rings again`() {
         playUntilRing()
         notifications.cancelAll()
-        val restarted = Nudge(app, { TestSealer() }) { now + Duration.ofMinutes(1) }
+        val restarted = Nudge(app, { TestSealer() }, { NoPushes }) { now + Duration.ofMinutes(1) }
         restarted.restore()
         assertEquals(Notification.CATEGORY_ALARM, shown(Notifications.QUESTION)?.category)
     }

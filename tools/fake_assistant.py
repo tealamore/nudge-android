@@ -4,21 +4,32 @@
     python3 tools/fake_assistant.py --port 8420 --key any-key
 
 On an emulator, set the app's address to http://10.0.2.2:8420. It asks one nudge, then
-"What's blocking you?" after Not this, and prints every answer. It forgets everything when stopped.
+"What's blocking you?" after Not this, has a short list of tasks, and prints everything it gets. It forgets everything when stopped.
 """
 import argparse
 import hmac
 import json
 import threading
 import uuid
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 LARGEST_BODY = 256 * 1024
 
 
-def now():
-    return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+UNDO_SECONDS = 30
+
+
+def now(plus=0):
+    return (datetime.now(timezone.utc) + timedelta(seconds=plus)).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def task(gid, name, minutes, first_due="2026-12-23", pick=None):
+    return {
+        "gid": gid, "name": name, "minutes": minutes, "minutes_done": 0, "due_on": "2026-12-23",
+        "first_due_on": first_due, "self_running": name == "Laundry", "subtasks": [],
+        "pick": pick or {"label": name, "minutes": minutes, "subtask": None, "block_minutes": None},
+    }
 
 
 def question(kind, text, options, **more):
@@ -55,6 +66,14 @@ class FakeAssistant:
         self.questions = {}
         self.replies = {}
         self.answers = []
+        self.devices = []
+        self.completions = {}
+        self.tasks = [
+            task("101", "Laundry", 10),
+            task("102", "Research", 120, pick={
+                "label": "study", "minutes": 30, "subtask": "study (30x2)", "block_minutes": None}),
+            task("103", "Gym", 60, first_due="2026-12-21"),
+        ]
         self.ask(nudge())
 
     def ask(self, new):
@@ -74,6 +93,25 @@ class FakeAssistant:
             return (200, found) if found else error(404, "unknown_question")
         if method == "POST" and len(parts) == 4 and parts[1] == "questions" and parts[3] == "answer":
             return self.answer(parts[2], body)
+        if (method, path) == ("GET", "/v1/tasks"):
+            done = {(c["task_gid"], c["subtask"]) for c, _ in self.completions.values()}
+            open_tasks = [t for t in self.tasks if (t["gid"], t["pick"]["subtask"]) not in done]
+            return 200, {"day": "2026-12-23", "tasks": open_tasks}
+        if (method, path) == ("PUT", "/v1/device"):
+            self.devices.append(body["push_token"])
+            return 204, None
+        if (method, path) == ("POST", "/v1/completions"):
+            _, until = self.completions.setdefault(body["id"], (body, now(plus=UNDO_SECONDS)))
+            print("completed:", json.dumps(body), flush=True)
+            return 200, {"status": "completed", "undo_until": until}
+        if method == "DELETE" and len(parts) == 3 and parts[1] == "completions":
+            if parts[2] not in self.completions:
+                return error(404, "unknown_completion")
+            if self.completions[parts[2]][1] < now():
+                return error(409, "too_late")
+            del self.completions[parts[2]]
+            print("undone:", parts[2], flush=True)
+            return 200, {}
         return error(404, "no_such_path")
 
     def answer(self, question_id, body):

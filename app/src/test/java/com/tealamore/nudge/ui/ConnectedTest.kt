@@ -19,7 +19,10 @@ import com.tealamore.nudge.R
 import com.tealamore.nudge.assistant.FakeAssistant
 import com.tealamore.nudge.assistant.Link
 import com.tealamore.nudge.assistant.TestSealer
+import com.tealamore.nudge.contract.Pick
+import com.tealamore.nudge.contract.Task
 import com.tealamore.nudge.phone.AnswerReceiver
+import com.tealamore.nudge.phone.FakePushAddress
 import com.tealamore.nudge.phone.Notifications
 import com.tealamore.nudge.phone.SendWorker
 import org.junit.After
@@ -36,7 +39,9 @@ import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.shadows.ShadowLog
 import org.robolectric.shadows.ShadowLooper
+import java.time.Instant
 import java.util.concurrent.Executors
+import kotlin.concurrent.thread
 
 /** The whole app against a fake assistant over real HTTP: settings, screens, notifications, retries. */
 @RunWith(RobolectricTestRunner::class)
@@ -46,6 +51,7 @@ class ConnectedTest {
     private val app = ApplicationProvider.getApplicationContext<NudgeApp>()
     private val notifications = app.getSystemService(NotificationManager::class.java)
     private val fake = FakeAssistant()
+    private val pushes = FakePushAddress()
     private val nudge get() = app.nudge
     private val asked get() = nudge.assistant.state.value.question
 
@@ -53,6 +59,7 @@ class ConnectedTest {
     fun setUp() {
         shadowOf(app).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
         app.sealer = TestSealer()
+        app.pushAddress = pushes
         WorkManagerTestInitHelper.initializeTestWorkManager(app)
     }
 
@@ -211,4 +218,109 @@ class ConnectedTest {
         nudge.stopPlaying()
         assertNotNull(shown())
     }
+
+    // ---- Pushes, tasks and undo ----
+
+    private val gym = Task("1", "Gym", 60, dueOn = "2026-12-23", firstDueOn = "2026-12-21")
+    private val study = Task("2", "Research", 120, dueOn = "2026-12-23", firstDueOn = "2026-12-23", pick = Pick("study", 30, "study (30x2)"))
+
+    /** Pushes arrive on a thread of their own, never the main one. */
+    private fun push(type: String) {
+        thread { nudge.onPush(type) }.join()
+        ShadowLooper.idleMainLooper()
+    }
+
+    @Test
+    fun `a push brings the question itself, not the words Google saw`() {
+        connect()
+        fake.ask("q1")
+        push("question")
+        assertEquals("Question q1", title())
+        assertEquals(listOf("token-1"), fake.devices.map { it.pushToken })
+    }
+
+    @Test
+    fun `a push with the assistant out of reach shows plain words, and opening the app fills them in`() {
+        connect()
+        fake.ask("q1")
+        fake.dropNext = 1000
+        push("question")
+        assertEquals("Time for a check-in", title())
+        fake.dropNext = 0
+        ActivityScenario.launch(MainActivity::class.java).use { eventually { title() == "Question q1" } }
+    }
+
+    @Test
+    fun `a late push shows nothing old`() {
+        connect()
+        fake.ask("q1")
+        fake.questions["q1"] = fake.questions.getValue("q1").copy(status = "expired")
+        push("question")
+        assertNull(shown())
+        push("something this version doesn't know")
+        assertNull(shown())
+    }
+
+    @Test
+    fun `plain words go away once the assistant is back with nothing to ask`() {
+        connect()
+        fake.dropNext = 1000
+        push("question")
+        assertNotNull(shown())
+        fake.dropNext = 0
+        push("session")
+        assertNull(shown())
+    }
+
+    @Test
+    fun `complete and undo from today's list`() {
+        fake.tasks = listOf(gym, study)
+        fake.undoUntil = Instant.now().plusSeconds(30).toString()
+        connect()
+        ActivityScenario.launch(MainActivity::class.java).use { screen ->
+            fun texts(): List<String> {
+                var found = emptyList<String>()
+                screen.onActivity { a -> found = a.window.decorView.texts().map { it.text.toString() } }
+                return found
+            }
+            eventually { "Gym, 60 min" in texts() }
+            assertTrue(texts().toString(), "late since Dec 21" in texts())
+            assertTrue("study, 30 min" in texts() && "Research" in texts())
+            screen.onActivity { a ->
+                a.window.decorView.all().first { it.contentDescription == "Complete study" }.performClick()
+            }
+            eventually { fake.completed.size == 1 && "Completed: study" in texts() }
+            assertFalse("study, 30 min" in texts())
+            assertEquals("study (30x2)", fake.completed.values.single().subtask)
+            screen.onActivity { it.findViewById<View>(R.id.undo).performClick() }
+            eventually { fake.completed.isEmpty() }
+        }
+    }
+
+    @Test
+    fun `a task finished in a break is completed through the assistant`() {
+        fake.tasks = listOf(study)
+        connect()
+        eventually { nudge.openChores().isNotEmpty() }
+        nudge.startPlaying()
+        nudge.answer(nudge.state.value.question!!.id, "60")
+        app.now = { Instant.now().plusSeconds(3600) }
+        nudge.tick()
+        nudge.answer(nudge.state.value.question!!.id, "doing")
+        nudge.answer(nudge.state.value.question!!.id, "completed")
+        eventually { fake.completed.isNotEmpty() }
+        assertEquals("study (30x2)", fake.completed.values.single().subtask)
+    }
+
+    @Test
+    fun `disconnecting takes the push address and the list away`() {
+        fake.tasks = listOf(gym)
+        connect()
+        eventually { fake.devices.isNotEmpty() }
+        nudge.saveSettings(nudge.settings.copy(assistantAddress = ""))
+        eventually { pushes.token == null && nudge.assistant.state.value.list == null }
+        assertTrue(nudge.state.value.chores.isEmpty())
+    }
+
+    private fun title() = shown()?.extras?.getCharSequence(Notification.EXTRA_TITLE)?.toString()
 }

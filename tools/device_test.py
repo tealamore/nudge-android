@@ -288,7 +288,7 @@ def asks_what_the_assistant_asks():
         type_into("Address", f"http://10.0.2.2:{PORT}")
         type_into("Key", KEY)
         tap("Save")
-        find("Connected to your assistant")
+        find("Connected to your assistant. Pushes aren't set up in this build, so questions show when you open the app.")
         find("Nothing crossed off since 6:30. Study for 30 minutes?")
         picture("7-assistant-question")
         assert notification_showing("Nothing crossed off since 6:30")
@@ -309,11 +309,47 @@ def asks_what_the_assistant_asks():
     fake_assistant.threading.Thread(target=server.serve_forever, daemon=True).start()
     try:
         open_app()
-        find("Connected to your assistant")
+        find("Connected to your assistant. Pushes aren't set up in this build, so questions show when you open the app.")
         assert fake.answers == ["not_this", "hungry"], fake.answers
     finally:
         server.shutdown()
         server.server_close()
+
+
+def completes_undoes_and_takes_a_push():
+    """Today's list over real HTTP, then a push made the way Google Play services delivers one."""
+    fake, stop = fake_assistant.serve(PORT, KEY)
+    try:
+        open_app()
+        find("Connected to your assistant. Pushes aren't set up in this build, so questions show when you open the app.")
+        find("late since Dec 21")
+        picture("9-today")
+        tap("Complete study")
+        find("Completed: study")
+        tap("Undo")
+        wait_until(lambda: not fake.completions, 10, "the undo reaches the assistant")
+        find("Complete study")
+        tap("Complete Gym")
+        wait_until(lambda: len(fake.completions) == 1, 10, "the completion reaches the assistant")
+        body, _ = next(iter(fake.completions.values()))
+        assert (body["task_gid"], body["subtask"]) == ("103", None), body
+
+        sh("input keyevent KEYCODE_HOME")
+        asked = fake_assistant.nudge()
+        asked["text"] = "Asked by a push"
+        fake.questions.clear()
+        fake.ask(asked)
+        assert not notification_showing("Asked by a push")
+        # Only the system may do this, so the test has to be root. No other app can.
+        adb("root")
+        adb("wait-for-device")
+        time.sleep(3)
+        print("   ", sh(f"am broadcast -a com.google.android.c2dm.intent.RECEIVE "
+                        f"-n {APP}/com.google.firebase.iid.FirebaseInstanceIdReceiver "
+                        f"--es google.message_id test-1 --es type question --es id {asked['id']}").strip()[-90:])
+        wait_until(lambda: notification_showing("Asked by a push"), 30, "the push brings the question")
+    finally:
+        stop()
 
 
 def keeps_the_key_to_itself():
@@ -355,7 +391,7 @@ def says_so_when_permissions_are_off():
     if "Don’t allow" in texts() or "Don't allow" in texts():
         tap("Don’t allow" if "Don’t allow" in texts() else "Don't allow")
     find("Notifications are off, so breaks can't ring.")
-    picture("9-notifications-off")
+    picture("10-notifications-off")
     assert "FATAL EXCEPTION" not in adb("logcat", "-d", "-b", "crash"), "The app crashed"
 
 
@@ -366,6 +402,7 @@ TESTS = [
     keeps_the_alarm_through_a_time_zone_change,
     rings_after_a_restart,
     asks_what_the_assistant_asks,
+    completes_undoes_and_takes_a_push,
     keeps_the_key_to_itself,
     says_so_when_permissions_are_off,
 ]

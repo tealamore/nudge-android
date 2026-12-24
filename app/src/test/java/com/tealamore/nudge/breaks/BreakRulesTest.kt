@@ -4,7 +4,9 @@ import com.tealamore.nudge.contract.Alert
 import com.tealamore.nudge.contract.Answer
 import com.tealamore.nudge.contract.Kind
 import com.tealamore.nudge.contract.Opt
+import com.tealamore.nudge.contract.Pick
 import com.tealamore.nudge.contract.Question
+import com.tealamore.nudge.contract.Task
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -495,5 +497,36 @@ class BreakRulesTest {
                 if (state.session != null) assertNotNull("a session with nothing left to happen", rules.nextTickAt(state))
             }
         }
+    }
+
+    @Test
+    fun `tasks from the assistant join the phone's own chores and keep Not today`() {
+        val study = Task("2", "Research", 120, pick = Pick("study", 30, "study (30x2)"))
+        val wash = Task("3", "Bedding", 15, selfRunning = true)
+        state = rules.withTasks(state, listOf(study, wash))
+        assertEquals(
+            listOf("Laundry", "Bedding", "Take out the bins", "study", "Mow the lawn"),
+            rules.order.open(state, now).map { it.name }
+        )
+        playFor()
+        tap(Opt.TASK, gid = state.chores.first { it.name == "study" }.id)
+        pass(60)
+        tap(Opt.NOT_THIS)
+        tap(Opt.NOT_TODAY)
+        state = rules.withTasks(state, listOf(study, wash))
+        assertFalse(rules.order.open(state, now).any { it.name == "study" })
+        state = rules.withTasks(state, emptyList())
+        assertEquals(listOf("mow", "laundry", "bins"), state.chores.map { it.id })
+    }
+
+    @Test
+    fun `completing a task leaves it to the assistant's next list`() {
+        val study = Task("2", "Research", 120, pick = Pick("study", 30, "study (30x2)"))
+        state = rules.withTasks(BreakState(), listOf(study))
+        playFor()
+        pass(60)
+        tap(Opt.DOING)
+        tap(Opt.COMPLETED)
+        assertNull(state.chores.single().hiddenUntil)
     }
 }
