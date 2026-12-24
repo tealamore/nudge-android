@@ -62,7 +62,8 @@
     <string name="sending">One moment…</string>
     <string name="answer_saved">Saved. Your assistant gets it once the phone can reach it.</string>
     <string name="link_ok">Connected to your assistant</string>
-    <string name="link_unreachable">Can\'t reach your assistant right now</string>
+    <string name="link_unreachable">Can\'t reach your assistant right now.</string>
+    <string name="as_of">This is how it was at %1$s.</string>
     <plurals name="link_unreachable_saved">
         <item quantity="one">Can\'t reach your assistant right now. %d answer is saved and goes once it\'s back.</item>
         <item quantity="other">Can\'t reach your assistant right now. %d answers are saved and go once it\'s back.</item>

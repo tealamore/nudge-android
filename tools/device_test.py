@@ -431,7 +431,7 @@ def asks_what_the_assistant_asks():
         stop()
     tap("I'm hungry")
     open_app()
-    find("Can't reach your assistant right now. 1 answer is saved and goes once it's back.")
+    find_starting("Can't reach your assistant right now. 1 answer is saved and goes once it's back.")
     picture("8-answer-saved")
     sh(f"am force-stop {APP}")
 

@@ -180,12 +180,6 @@ class HouseActivity : AppCompatActivity() {
 
     private fun clock(at: Instant): String = DateFormat.getTimeFormat(this).format(Date.from(at))
 
-    /** "Today, 8:05 PM", or the date when it was longer ago. */
-    private fun day(at: Instant): String = DateUtils.formatDateTime(
-        this, at.toEpochMilli(),
-        DateUtils.FORMAT_SHOW_TIME or if (DateUtils.isToday(at.toEpochMilli())) 0 else DateUtils.FORMAT_SHOW_DATE or DateUtils.FORMAT_ABBREV_MONTH
-    )
-
     /** Quiet hours are clock times at home, so they aren't moved to the phone's time zone. */
     private fun wallClock(text: String): String {
         val time = time(text) ?: return text
