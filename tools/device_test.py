@@ -1,0 +1,334 @@
+#!/usr/bin/env python3
+"""Uses the installed app like a person would, on an emulator, and checks what Android really does.
+
+    python3 tools/device_test.py app/build/outputs/apk/debug/app-debug.apk
+
+It installs a fresh copy, taps through the real screens, then locks the phone, puts it into deep
+sleep, restarts it and takes permissions away. It wipes the app's data and changes the lock screen
+and time zone, so it refuses to run on a real phone.
+"""
+import re
+import subprocess
+import sys
+import time
+import xml.etree.ElementTree as ET
+
+APP = "com.tealamore.nudge"
+PIN = "1234"
+SHOTS = "device-screenshots"
+
+
+def adb(*args, check=True, timeout=120):
+    done = subprocess.run(["adb", *args], capture_output=True, text=True, timeout=timeout)
+    if check and done.returncode != 0:
+        raise RuntimeError(f"adb {' '.join(args)} failed: {done.stdout}{done.stderr}")
+    return done.stdout
+
+
+def sh(command, check=True):
+    return adb("shell", command, check=check)
+
+
+def nodes():
+    """Everything on screen with text on it."""
+    for _ in range(8):
+        out = adb("exec-out", "uiautomator dump /dev/tty", check=False)
+        start, end = out.find("<?xml"), out.rfind("</hierarchy>")
+        if start >= 0 and end > 0:
+            tree = ET.fromstring(out[start:end + len("</hierarchy>")])
+            return [n for n in tree.iter("node")]
+        time.sleep(1)
+    return []
+
+
+def texts():
+    return [t for n in nodes() for t in (n.get("text"), n.get("content-desc")) if t]
+
+
+def find(text, wait=20):
+    until = time.time() + wait
+    while time.time() < until:
+        for node in nodes():
+            if text in (node.get("text"), node.get("content-desc")):
+                return node
+        time.sleep(0.5)
+    raise AssertionError(f'"{text}" is not on screen. On screen: {texts()}')
+
+
+def tap(text, wait=20):
+    left, top, right, bottom = map(int, re.findall(r"\d+", find(text, wait).get("bounds")))
+    sh(f"input tap {(left + right) // 2} {(top + bottom) // 2}")
+    time.sleep(1)
+
+
+def type_into(node_text, value):
+    tap(node_text)
+    sh("input keyevent KEYCODE_MOVE_END " + "KEYCODE_DEL " * 5)
+    sh(f"input text '{value}'")
+    sh("input keyevent KEYCODE_ESCAPE", check=False)
+    time.sleep(0.5)
+
+
+def picture(name):
+    subprocess.run(["mkdir", "-p", SHOTS], check=True)
+    with open(f"{SHOTS}/{name}.png", "wb") as file:
+        file.write(subprocess.run(["adb", "exec-out", "screencap -p"], capture_output=True).stdout)
+
+
+def open_app():
+    sh(f"am start -W -n {APP}/.ui.MainActivity")
+    time.sleep(1)
+
+
+def phone_time():
+    return float(sh("date +%s.%N").strip()[:14])
+
+
+def alarms():
+    """When each of the app's alarms is due, as seconds since 1970, with its name."""
+    dump = sh("dumpsys alarm")
+    found = {}
+    for block in re.split(r"\n\s+(?=(?:RTC|ELAPSED)[A-Z_]* #\d+: Alarm\{)", dump):
+        name = re.search(r"tag=\S*?" + re.escape(APP) + r"[./]?\S*?(RING|TICK)\b", block)
+        when = re.search(r"origWhen[= ](\d{13}|\d{4}-\d\d-\d\d \d\d:\d\d:\d\d(?:\.\d+)?)", block)
+        if name and when:
+            found[name.group(1)] = when.group(1)
+    return found
+
+
+def next_alarm_clock():
+    match = re.search(r"mNextAlarmClockForUser|Next alarm clock information", sh("dumpsys alarm"))
+    return bool(match) and APP in sh("dumpsys alarm")
+
+
+def ringing():
+    dump = sh("dumpsys notification --noredact")
+    return any(APP in block and "category=alarm" in block and "INSISTENT" in block
+               for block in dump.split("NotificationRecord("))
+
+
+def notification_showing(text):
+    dump = sh("dumpsys notification --noredact")
+    current = dump.split("Notification List:")[-1].split("mArchive")[0]
+    return any(APP in block and text in block for block in current.split("NotificationRecord("))
+
+
+def on_top():
+    dump = sh("dumpsys activity activities")
+    match = re.search(r"(?:topResumedActivity|mTopResumedActivity|ResumedActivity)[=:].*", dump)
+    return match.group(0) if match else ""
+
+
+def awake():
+    return "mWakefulness=Awake" in sh("dumpsys power")
+
+
+def wait_until(check, seconds, what):
+    until = time.time() + seconds
+    while time.time() < until:
+        if check():
+            return time.time()
+        time.sleep(0.5)
+    raise AssertionError(f"Waited {seconds} seconds and it never happened: {what}")
+
+
+def lock():
+    sh("input keyevent KEYCODE_SLEEP")
+    time.sleep(2)
+    assert not awake(), "The screen should be off"
+
+
+def unlock():
+    sh("input keyevent KEYCODE_WAKEUP")
+    time.sleep(1)
+    sh("wm dismiss-keyguard", check=False)
+    time.sleep(1)
+    if "isKeyguardShowing=true" in sh("dumpsys window") or "mKeyguardShowing=true" in sh("dumpsys activity activities"):
+        sh(f"input text {PIN}")
+        sh("input keyevent KEYCODE_ENTER")
+        time.sleep(2)
+
+
+def wait_for_boot():
+    adb("wait-for-device", timeout=300)
+    wait_until(lambda: sh("getprop sys.boot_completed", check=False).strip() == "1", 300, "the phone starts up")
+    time.sleep(5)
+
+
+def play_one_minute(chore="Laundry, 10 min"):
+    open_app()
+    tap("I'm starting to play")
+    tap("1 min")
+    started = phone_time()
+    tap(chore)
+    return started
+
+
+# ---- The tests, in order. Each leaves nothing running. ----
+
+def first_run():
+    """A first start asks for notifications, then everything it needs is on."""
+    open_app()
+    picture("1-first-run")
+    tap("Allow")
+    find("No break planned")
+    assert "Fix" not in texts(), f"Something is off that should be on: {texts()}"
+    type_into("Chore", "Laundry")
+    type_into("Min", "10")
+    tap("Add")
+    find("Laundry, 10 min")
+    tap("Settings")
+    type_into("60", "1")
+    picture("2-settings")
+    tap("Save")
+    picture("3-main")
+
+
+def rings_on_a_locked_sleeping_phone():
+    """The app isn't running, the phone is locked with a PIN and forced into deep sleep."""
+    sh(f"locksettings set-pin {PIN}")
+    started = play_one_minute()
+    sh("input keyevent KEYCODE_HOME")
+    lock()
+    sh(f"am kill {APP}")
+    sh("dumpsys battery unplug")
+    print("   ", sh("dumpsys deviceidle force-idle deep").strip())
+    assert "mState=IDLE" in sh("dumpsys deviceidle"), "The phone should be in deep sleep"
+    wait_until(ringing, 90, "it rings in deep sleep")
+    late = phone_time() - (started + 60)
+    print(f"    rang about {late:.0f} seconds after it was due")
+    assert -3 < late < 15, f"It rang {late:.0f} seconds off"
+    wait_until(awake, 10, "the screen turns on")
+    wait_until(lambda: "QuestionActivity" in on_top(), 10, "the ring screen opens over the lock screen")
+    audio = sh("dumpsys audio")
+    assert re.search(r"USAGE_ALARM.*?state:started|state:started.*?USAGE_ALARM", audio), "No alarm sound is playing"
+    picture("4-ringing-locked")
+    seen = texts()
+    assert any("Time for a break" in t for t in seen), seen
+    assert not any("Laundry" in t for t in seen), f"The lock screen shows the chore: {seen}"
+    tap("Doing it")
+    wait_until(lambda: not ringing(), 5, "Doing it stops the ring")
+    assert notification_showing("Paused for: Laundry")
+    sh("dumpsys deviceidle unforce")
+    sh("dumpsys battery reset")
+    unlock()
+    open_app()
+    tap("Answer")
+    tap("Completed")
+    tap("I've stopped")
+
+
+def snoozes_from_the_notification_while_in_use():
+    """With the phone in use the ring is a notification, and its buttons work twice in a row."""
+    open_app()
+    tap("I'm starting to play")
+    tap("1 min")
+    type_into("Or type one", "Water plants")
+    tap("Use this")
+    sh("input keyevent KEYCODE_HOME")
+    wait_until(ringing, 90, "it rings while the phone is in use")
+    sh("cmd statusbar expand-notifications")
+    time.sleep(2)
+    picture("5-ringing-in-use")
+    tap("Snooze 15 min")
+    wait_until(lambda: not ringing(), 5, "Snooze stops the ring")
+    sh("cmd statusbar collapse")
+    open_app()
+    assert any("Next break at" in t and "Water plants" in t for t in texts()), texts()
+
+
+def keeps_the_alarm_through_a_time_zone_change():
+    before = alarms()
+    assert "RING" in before, f"No alarm is set: {before}"
+    was = sh("getprop persist.sys.timezone").strip()
+    count_before = sh(f"dumpsys alarm | grep -c {APP}").strip()
+    sh("cmd alarm set-timezone Asia/Tokyo", check=False)
+    time.sleep(3)
+    after = alarms()
+    print(f"    {was}, {before} -> {sh('getprop persist.sys.timezone').strip()}, {after} ({count_before})")
+    assert "RING" in after
+    sh(f"cmd alarm set-timezone {was or 'America/New_York'}", check=False)
+    time.sleep(2)
+    assert alarms()["RING"] == before["RING"], "The alarm moved with the time zone"
+
+
+def rings_after_a_restart():
+    """A restart wipes every alarm. The app sets its own again."""
+    open_app()
+    tap("I've stopped playing")
+    started = play_one_minute()
+    sh("input keyevent KEYCODE_HOME")
+    adb("reboot")
+    time.sleep(5)
+    wait_for_boot()
+    unlock()
+    wait_until(lambda: "RING" in alarms() or ringing(), 60, "the alarm is set again after a restart")
+    late = phone_time() - (started + 60)
+    print(f"    back {late:.0f} seconds after the ring was due")
+    wait_until(ringing, 90, "it rings after a restart")
+    picture("6-after-restart")
+    open_app()
+    tap("Answer")
+    find("Pause for this, then come back: Laundry")
+    tap("I've stopped playing")
+
+
+def says_so_when_permissions_are_off():
+    open_app()
+    sh(f"cmd appops set {APP} USE_FULL_SCREEN_INTENT deny")
+    sh("input keyevent KEYCODE_HOME")
+    open_app()
+    find("Full-screen alerts are off. Breaks still ring, but only as a notification.")
+    play_one_minute()
+    sh("input keyevent KEYCODE_HOME")
+    lock()
+    wait_until(ringing, 90, "it still rings with full-screen alerts off")
+    unlock()
+    open_app()
+    tap("Answer")
+    tap("I've stopped playing")
+    sh(f"cmd appops set {APP} USE_FULL_SCREEN_INTENT allow")
+
+    sh(f"pm revoke {APP} android.permission.POST_NOTIFICATIONS", check=False)
+    time.sleep(1)
+    open_app()
+    if "Don’t allow" in texts() or "Don't allow" in texts():
+        tap("Don’t allow" if "Don’t allow" in texts() else "Don't allow")
+    find("Notifications are off, so breaks can't ring.")
+    picture("7-notifications-off")
+    assert "FATAL EXCEPTION" not in adb("logcat", "-d", "-b", "crash"), "The app crashed"
+
+
+TESTS = [
+    first_run,
+    rings_on_a_locked_sleeping_phone,
+    snoozes_from_the_notification_while_in_use,
+    keeps_the_alarm_through_a_time_zone_change,
+    rings_after_a_restart,
+    says_so_when_permissions_are_off,
+]
+
+
+def main():
+    adb("wait-for-device")
+    assert sh("getprop ro.kernel.qemu").strip() == "1" or sh("getprop ro.boot.qemu").strip() == "1", \
+        "This wipes the app's data, so it only runs on an emulator."
+    wait_for_boot()
+    print("Android", sh("getprop ro.build.version.release").strip(), sh("wm size").strip())
+    adb("uninstall", APP, check=False)
+    adb("install", sys.argv[1])
+    adb("logcat", "-c", check=False)
+    for test in TESTS:
+        print("RUN ", test.__name__, flush=True)
+        try:
+            test()
+        except Exception:
+            picture(f"failed-{test.__name__}")
+            print(adb("logcat", "-d", "-b", "crash", check=False)[-4000:])
+            raise
+        print("PASS", test.__name__, flush=True)
+    print(f"All {len(TESTS)} passed")
+
+
+if __name__ == "__main__":
+    main()
