@@ -1,6 +1,7 @@
 package com.tealamore.nudge.ui
 
 import android.os.Bundle
+import android.view.WindowManager
 import android.widget.EditText
 import android.widget.Toast
 import androidx.activity.enableEdgeToEdge
@@ -10,13 +11,16 @@ import androidx.core.view.isVisible
 import com.google.android.material.button.MaterialButton
 import com.tealamore.nudge.NudgeApp
 import com.tealamore.nudge.R
+import com.tealamore.nudge.assistant.Address
+import com.tealamore.nudge.assistant.KeyVault
 import com.tealamore.nudge.breaks.BreakSettings
 import com.tealamore.nudge.data.AppSettings
 import com.tealamore.nudge.databinding.ActivitySettingsBinding
 import com.tealamore.nudge.databinding.ItemNumberBinding
+import com.tealamore.nudge.phone.Nudge
 import com.tealamore.nudge.phone.Notifications
 
-/** Every number the break timer uses, the lock screen switch, and an example of each question. */
+/** The assistant's address and key, every number the break timer uses, and an example of each question. */
 class SettingsActivity : AppCompatActivity() {
 
     private lateinit var binding: ActivitySettingsBinding
@@ -25,11 +29,18 @@ class SettingsActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
+        // The key is typed here, so keep this screen out of screenshots and the recent apps view.
+        window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
         binding = ActivitySettingsBinding.inflate(layoutInflater)
         setContentView(binding.root)
         binding.root.padForSystemBars()
 
-        val settings = NudgeApp.nudge(this).settings
+        val nudge = NudgeApp.nudge(this)
+        val settings = nudge.settings
+        binding.address.setText(settings.assistantAddress)
+        // The saved key is never shown again, only that there is one.
+        if (nudge.hasKey) binding.keyLayout.setHint(R.string.key_saved)
+        binding.key.isSaveEnabled = false
         NumberSetting.entries.forEach { number ->
             val row = ItemNumberBinding.inflate(layoutInflater, binding.numbers, true)
             row.label.setText(number.label)
@@ -62,9 +73,31 @@ class SettingsActivity : AppCompatActivity() {
             }
             breaks = number.set(breaks, value)
         }
-        nudge.saveSettings(AppSettings(breaks, binding.showOnLockScreen.isChecked))
+        val address = binding.address.text.toString().trim()
+        val key = binding.key.text.toString().trim()
+        if (!checkConnection(address, key, nudge.hasKey)) return
+        nudge.saveSettings(
+            AppSettings(breaks, binding.showOnLockScreen.isChecked, address),
+            newKey = key.takeIf { it.isNotEmpty() }
+        )
         Toast.makeText(this, R.string.saved, Toast.LENGTH_SHORT).show()
         finish()
+    }
+
+    private fun checkConnection(address: String, key: String, hasKey: Boolean): Boolean {
+        binding.addressLayout.error = null
+        binding.keyLayout.error = null
+        if (address.isEmpty()) return true
+        when (Nudge.parseAddress(address)) {
+            is Address.Good -> Unit
+            Address.NotAnAddress -> binding.addressLayout.error = getString(R.string.address_wrong)
+            Address.NotPrivate -> binding.addressLayout.error = getString(R.string.address_not_private)
+        }
+        if (key.isEmpty() && !hasKey) binding.keyLayout.error = getString(R.string.key_missing)
+        if (key.isNotEmpty() && !KeyVault.looksRight(key)) binding.keyLayout.error = getString(R.string.key_wrong)
+        if (binding.addressLayout.error != null) binding.address.requestFocus()
+        else if (binding.keyLayout.error != null) binding.key.requestFocus()
+        return binding.addressLayout.error == null && binding.keyLayout.error == null
     }
 }
 

@@ -50,12 +50,24 @@ The **Run** button in Android Studio signs with a different key, so use it on an
 
 While the phone is locked, nothing names a chore unless you allow it in the app's settings. If your phone shows notifications in full on its lock screen, the app's say only "Time for a break" or "Time for a check-in", also while you use the phone. Hide sensitive notifications in the phone's own lock screen settings, and they show the whole question once it's unlocked.
 
+## Connect it to your assistant
+
+The app works by itself. Once it's connected, it also asks what your assistant asks, and sends your answers back.
+
+1. On the PC that runs the assistant, install [Tailscale](https://tailscale.com/download) and sign in. Do the same on the phone.
+2. In Tailscale's admin page, open **DNS** and choose **Enable HTTPS**. Your PC's Tailscale name then appears in a public list, so rename the PC there first if its name says anything private.
+3. On the PC, run `tailscale serve --bg 8420`. It prints an address that starts with `https://`.
+4. In the app, open **Settings**, type that address and the app's key, and tap **Save**. The main screen says when it's connected.
+
+If the assistant moves to a server, only the address changes. With no way to reach it, the app saves your answers and sends them in order once it's back.
+
 ## How it's built
 
 | Folder | What's in it |
 | :--- | :--- |
 | `contract` | The shapes of questions and answers, from the spec's contract. |
 | `breaks` | The break timer's rules. No clock and no Android, so whole sessions can be tested in a moment. |
+| `assistant` | The calls to the assistant, and what still has to be sent to it. No Android. |
 | `data` | Settings, and saving things as files. |
 | `phone` | Alarms, notifications and what happens after a restart. |
 | `ui` | The three screens: main, question and settings. |
@@ -66,6 +78,8 @@ The ring uses `setAlarmClock()`, the way a clock app does. The sound comes from 
 
 ## Security
 
+- The app only talks to the address in Settings, and only over https. It doesn't follow redirects, so the key can't be sent elsewhere.
+- The key is encrypted with one that can't leave the phone (Android Keystore). It's never shown again, logged or put in a screenshot.
 - Nothing is backed up or copied to a new phone.
 - Other apps can only open the main screen. They can't answer a question or set off an alarm.
 - Libraries and build actions are pinned to exact versions, and each build looks up known security holes in the libraries.
@@ -83,3 +97,5 @@ python3 tools/device_test.py app/build/outputs/apk/debug/app-debug.apk
 ```
 
 It erases the app's data, so it refuses to run on a real phone.
+
+To try the app with a stand-in for the assistant, run `python3 tools/fake_assistant.py --key any-key`. In a debug build on an emulator, its address is `http://10.0.2.2:8420`.

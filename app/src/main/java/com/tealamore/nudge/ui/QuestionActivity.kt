@@ -19,6 +19,7 @@ import androidx.lifecycle.repeatOnLifecycle
 import com.google.android.material.button.MaterialButton
 import com.tealamore.nudge.NudgeApp
 import com.tealamore.nudge.R
+import com.tealamore.nudge.assistant.AssistantState
 import com.tealamore.nudge.contract.Alert
 import com.tealamore.nudge.contract.Kind
 import com.tealamore.nudge.contract.Opt
@@ -44,6 +45,9 @@ class QuestionActivity : AppCompatActivity() {
     private var shown: Question? = null
     private var lockedWhenShown = false
 
+    /** Which side asked. Its next question replaces this one on the screen. */
+    private var fromAssistant = false
+
     /** "Another chore first" was tapped, so the list and the text field are open. */
     private var choosing = false
 
@@ -60,7 +64,8 @@ class QuestionActivity : AppCompatActivity() {
         open(answerToo = savedInstanceState == null)
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
-                nudge.state.collect { if (example() == null) follow(it.question) }
+                launch { nudge.state.collect { if (example() == null && !fromAssistant) follow(it.question) } }
+                launch { nudge.assistant.state.collect { if (example() == null && fromAssistant) follow(it) } }
             }
         }
     }
@@ -83,15 +88,32 @@ class QuestionActivity : AppCompatActivity() {
         example()?.let { shown = it; draw(it); return }
         val questionId = intent.getStringExtra(QUESTION_ID)
         val option = intent.getStringExtra(OPTION)
+        fromAssistant = questionId != null && questionId != nudge.state.value.question?.id &&
+            questionId == nudge.assistant.state.value.question?.id
         if (answerToo && questionId != null && option != null) nudge.answer(questionId, option)
-        follow(nudge.state.value.question)
+        if (fromAssistant) follow(nudge.assistant.state.value) else follow(nudge.state.value.question)
+    }
+
+    private fun follow(assistant: AssistantState) {
+        when {
+            assistant.question != null || !assistant.sending -> {
+                if (assistant.question == null && assistant.unsent.isNotEmpty()) {
+                    toast(getString(R.string.answer_saved))
+                    finish()
+                } else {
+                    follow(assistant.question)
+                }
+            }
+            // The next question may be a second away, like "What's blocking you?" after "Not this".
+            else -> drawSending()
+        }
     }
 
     private fun follow(question: Question?) {
         when {
             question == null -> {
                 if (shown == null) toast(getString(R.string.question_over))
-                else nudge.state.value.note?.takeUnless { keepPrivate() }?.let(::toast)
+                else if (!fromAssistant) nudge.state.value.note?.takeUnless { keepPrivate() }?.let(::toast)
                 finish()
             }
             question.id == shown?.id -> Unit
@@ -109,6 +131,16 @@ class QuestionActivity : AppCompatActivity() {
     }
 
     // ---- Drawing ----
+
+    private fun drawSending() {
+        showOverLockScreen(false)
+        shown = shown ?: Question(id = "", kind = "", text = "")
+        binding.text.setText(R.string.sending)
+        binding.why.isVisible = false
+        binding.reasons.isVisible = false
+        binding.typedLayout.isVisible = false
+        listOf(binding.changes, binding.tasks, binding.buttons).forEach { it.removeAllViews() }
+    }
 
     private fun draw(question: Question) {
         showOverLockScreen(question.alert == Alert.RING && question.kind == Kind.TIME_UP)
@@ -155,7 +187,7 @@ class QuestionActivity : AppCompatActivity() {
             val option = if (choosing) Opt.OTHER else Opt.TASK
             question.tasks.forEach { task ->
                 addButton(binding.tasks, label(task), R.layout.button_tonal) {
-                    answer(question, option, taskGid = task.gid)
+                    answer(question, option, taskGid = task.gid, subtask = task.pick?.subtask)
                 }
             }
             binding.typed.setOnEditorActionListener { _, _, _ -> answerTyped(question, option); true }
@@ -228,6 +260,7 @@ class QuestionActivity : AppCompatActivity() {
         question: Question,
         option: String,
         taskGid: String? = null,
+        subtask: String? = null,
         text: String? = null,
         taskGids: List<String> = emptyList(),
         changeIds: List<String> = emptyList()
@@ -239,7 +272,7 @@ class QuestionActivity : AppCompatActivity() {
             finish()
             return
         }
-        nudge.answer(question.id, option, taskGid, text, taskGids, changeIds)
+        nudge.answer(question.id, option, taskGid, subtask, text, taskGids, changeIds)
     }
 
     // ---- Helpers ----

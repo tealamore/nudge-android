@@ -3,6 +3,7 @@ package com.tealamore.nudge.contract
 import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.SerializationException
 import kotlinx.serialization.descriptors.PrimitiveKind
 import kotlinx.serialization.descriptors.PrimitiveSerialDescriptor
 import kotlinx.serialization.encoding.Decoder
@@ -10,6 +11,7 @@ import kotlinx.serialization.encoding.Encoder
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonNamingStrategy
 import java.time.Instant
+import java.time.format.DateTimeParseException
 import java.time.temporal.ChronoUnit
 
 /**
@@ -31,7 +33,16 @@ object InstantSerializer : KSerializer<Instant> {
     override val descriptor = PrimitiveSerialDescriptor("Instant", PrimitiveKind.STRING)
     override fun serialize(encoder: Encoder, value: Instant) =
         encoder.encodeString(value.truncatedTo(ChronoUnit.SECONDS).toString())
-    override fun deserialize(decoder: Decoder): Instant = Instant.parse(decoder.decodeString())
+
+    /** A time that isn't one makes the whole reply unreadable, like any other mistake in it. */
+    override fun deserialize(decoder: Decoder): Instant {
+        val text = decoder.decodeString()
+        return try {
+            Instant.parse(text)
+        } catch (e: DateTimeParseException) {
+            throw SerializationException("Not a time in UTC", e)
+        }
+    }
 }
 
 typealias Time = @Serializable(with = InstantSerializer::class) Instant
@@ -138,8 +149,45 @@ data class Answer(
     val answerId: String,
     val option: String,
     val taskGid: String? = null,
+    /** The picked part of a task, since one task can be listed once for each subtask. */
+    val subtask: String? = null,
     val taskGids: List<String> = emptyList(),
     val changeIds: List<String> = emptyList(),
     val text: String? = null,
     val answeredAt: Time
 )
+
+/** A game or a video, as the assistant sees it. The times are null until there's a plan. */
+@Serializable
+data class Session(
+    val id: String,
+    val kind: String,
+    val state: String,
+    val startedAt: Time? = null,
+    val headsUpAt: Time? = null,
+    val ringAt: Time? = null,
+    val ringQuestionId: String? = null,
+    val chore: SessionChore? = null,
+    val snoozesLeft: Int = 0
+)
+
+/** [gid] is null for a chore you typed. */
+@Serializable
+data class SessionChore(val gid: String? = null, val name: String)
+
+@Serializable
+data class Current(val session: Session? = null, val question: Question? = null)
+
+/** [status] is `accepted`, or `ignored` for an answer to an old question. */
+@Serializable
+data class AnswerReply(
+    val status: String,
+    val session: Session? = null,
+    val question: Question? = null
+)
+
+@Serializable
+data class ErrorReply(val error: ErrorDetail)
+
+@Serializable
+data class ErrorDetail(val code: String, val message: String = "")

@@ -4,6 +4,10 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import com.tealamore.nudge.NudgeApp
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 
 /** One of the app's own alarms went off. */
 class AlarmReceiver : BroadcastReceiver() {
@@ -15,10 +19,18 @@ class AnswerReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val questionId = intent.getStringExtra(QUESTION_ID) ?: return
         val option = intent.getStringExtra(OPTION) ?: return
-        NudgeApp.nudge(context).answer(questionId, option)
+        val sending = NudgeApp.nudge(context).answer(questionId, option) ?: return
+        // Android may stop the app once this returns, so hold on while the answer is on its way.
+        // It's saved already, so one that takes longer goes later.
+        val hold: PendingResult? = goAsync()
+        CoroutineScope(Dispatchers.Default).launch {
+            withTimeoutOrNull(LONGEST_HOLD) { sending.join() }
+            hold?.finish()
+        }
     }
 
     companion object {
+        private const val LONGEST_HOLD = 8_000L
         const val QUESTION_ID = "question_id"
         const val OPTION = "option"
     }
