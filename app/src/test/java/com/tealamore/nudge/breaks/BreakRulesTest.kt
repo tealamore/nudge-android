@@ -156,14 +156,14 @@ class BreakRulesTest {
     }
 
     @Test
-    fun `once snoozes run out an ignored ring comes back every 15 minutes`() {
+    fun `once snoozes run out an ignored ring comes back every 15 minutes, and stops after 3 in a row`() {
         playFor()
         pass(60)
         tap(Opt.SNOOZE)
         pass(15)
         tap(Opt.SNOOZE)
         pass(5)
-        repeat(3) {
+        repeat(2) {
             assertRinging("Laundry")
             pass(5)
             assertNull(state.question)
@@ -172,6 +172,38 @@ class BreakRulesTest {
             pass(1)
         }
         assertRinging("Laundry")
+        pass(5)
+        assertNull(state.session)
+        assertEquals("Nobody answered, so it stopped ringing. When you're ready: Laundry", state.note)
+        pass(600)
+        assertNull(state.question)
+    }
+
+    @Test
+    fun `an answer starts the count of ignored rings again`() {
+        playFor()
+        pass(60)
+        pass(5)
+        pass(15)
+        assertRinging("Laundry")
+        assertEquals(1, state.session?.unanswered)
+        tap(Opt.SNOOZE)
+        assertEquals(0, state.session?.unanswered)
+    }
+
+    @Test
+    fun `in quiet hours or a rest one ignored ring is enough`() {
+        val quiet = BreakRules(BreakSettings(), zone, isQuiet = { it >= Instant.parse("2026-12-24T03:30:00Z") }) { "id-${++ids}" }
+        fun ignoreARing(start: String) {
+            state = quiet.start(state.copy(session = null, question = null), Instant.parse(start))
+            state = quiet.tick(state, state.session!!.ringAt!!)
+            assertRinging("Laundry")
+            state = quiet.tick(state, question.expiresAt!!)
+        }
+        ignoreARing("2026-12-24T01:00:00Z")
+        assertNotNull("still early, so it comes back", state.session)
+        ignoreARing("2026-12-24T03:00:00Z")
+        assertNull(state.session)
     }
 
     @Test

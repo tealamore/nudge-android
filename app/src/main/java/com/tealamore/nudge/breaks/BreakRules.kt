@@ -25,6 +25,8 @@ import java.util.UUID
 class BreakRules(
     private val settings: BreakSettings = BreakSettings(),
     private val zone: ZoneId = ZoneId.systemDefault(),
+    /** Whether it's quiet hours or a rest, when one ring is enough. */
+    private val isQuiet: (Instant) -> Boolean = { false },
     private val newId: () -> String = { UUID.randomUUID().toString() }
 ) {
     val order = ChoreOrder(settings.dayStartHour, zone)
@@ -63,6 +65,7 @@ class BreakRules(
             null
         }
         val logged = log(state, question, answer.option, now, chosen).copy(question = null, note = null)
+            .withSession { it.copy(unanswered = 0) }
 
         return when (question.kind) {
             Kind.HOW_LONG -> onHowLong(logged, answer.option, now)
@@ -141,7 +144,7 @@ class BreakRules(
     private fun onIgnored(state: BreakState, question: Question, at: Instant): BreakState {
         val quiet = state.copy(question = null)
         return when (question.kind) {
-            Kind.TIME_UP -> snooze(quiet, at)
+            Kind.TIME_UP -> onUnansweredRing(quiet, at)
             Kind.BLOCKED_BY -> notToday(quiet, at)
             // Only "How long?" after a chore expires. No answer means you didn't go back to playing.
             Kind.HOW_LONG -> stop(quiet).copy(note = null)
@@ -153,6 +156,16 @@ class BreakRules(
             }
             else -> quiet
         }
+    }
+
+    /** Nobody may be there, so it doesn't go on all night. The assistant stops after as many. */
+    private fun onUnansweredRing(state: BreakState, at: Instant): BreakState {
+        val rings = (state.session?.unanswered ?: 0) + 1
+        if (rings < if (isQuiet(at)) RINGS_WHEN_QUIET else RINGS) {
+            return snooze(state.withSession { it.copy(unanswered = rings) }, at)
+        }
+        val stopped = stop(state)
+        return stopped.copy(note = listOfNotNull(NO_ANSWER, stopped.note).joinToString(" "))
     }
 
     // ---- Answers ----
@@ -449,6 +462,11 @@ class BreakRules(
 
         /** A ring later than this means the phone was off, so it's dropped. */
         private val LATEST_RING: Duration = Duration.ofMinutes(5)
+
+        /** Rings in a row with no answer before it stops. */
+        private const val RINGS = 3
+        private const val RINGS_WHEN_QUIET = 1
+        private const val NO_ANSWER = "Nobody answered, so it stopped ringing."
 
         private const val HEADS_UP = " minutes left, find a place to save."
 

@@ -23,6 +23,7 @@ import org.junit.rules.TemporaryFolder
 import java.io.File
 import java.time.Duration
 import java.time.Instant
+import java.time.ZoneId
 
 /** Today's list, completing, undo and the push address, against a fake assistant over real HTTP. */
 class TasksTest {
@@ -233,6 +234,22 @@ class TasksTest {
         fake.broken = null
         assistant.complete("c2", study)
         assertNull(state.notCompleted)
+    }
+
+    @Test
+    fun `quiet hours and rest are known while the assistant can't be reached`() {
+        fun quietAt(time: String) = state.isQuiet(Instant.parse(time), ZoneId.of("America/New_York"))
+        assertFalse("nothing is known", AssistantState().isQuiet(now))
+        assistant.sync()
+        fake.close()
+        assistant.sync()
+        assertFalse(quietAt("2026-12-24T03:29:00Z"))
+        assertTrue("22:30 at home", quietAt("2026-12-24T03:30:00Z"))
+        assertTrue(quietAt("2026-12-24T13:29:00Z"))
+        assertFalse("08:30 at home", quietAt("2026-12-24T13:30:00Z"))
+        assertTrue(AssistantState(restUntil = now + Duration.ofHours(1)).isQuiet(now))
+        assertFalse(AssistantState(restUntil = now).isQuiet(now))
+        assertFalse(AssistantState(quietHours = QuietHours("late", "")).isQuiet(now))
     }
 
     @Test

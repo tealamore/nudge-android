@@ -8,6 +8,7 @@ import com.tealamore.nudge.contract.Current
 import com.tealamore.nudge.contract.Device
 import com.tealamore.nudge.contract.Opt
 import com.tealamore.nudge.contract.Question
+import com.tealamore.nudge.contract.QuietHours
 import com.tealamore.nudge.contract.Session
 import com.tealamore.nudge.contract.Task
 import com.tealamore.nudge.contract.TaskList
@@ -22,6 +23,7 @@ import kotlinx.serialization.Serializable
 import java.security.MessageDigest
 import java.time.Duration
 import java.time.Instant
+import java.time.ZoneId
 
 enum class Link { NOT_SET_UP, UNKNOWN, OK, UNREACHABLE, KEY_REFUSED }
 
@@ -52,10 +54,16 @@ data class AssistantState(
     /** Fingerprint of the push address the assistant has, to send a new one only when it changes. */
     val registered: String? = null,
     val registeredAt: Time? = null,
+    /** Quiet hours and rest as the assistant last told them, for a ring while it can't be reached. */
+    val quietHours: QuietHours? = null,
+    val restUntil: Time? = null,
     /** When it last answered. */
     val reachedAt: Time? = null
 ) {
     fun question(id: String?): Question? = questions.firstOrNull { it.id == id }
+
+    fun isQuiet(at: Instant, zone: ZoneId = ZoneId.systemDefault()) =
+        (restUntil != null && at < restUntil) || quietHours?.holds(at.atZone(zone).toLocalTime()) == true
 }
 
 /** Something you did that the assistant hasn't confirmed yet. [id] is the same on every try. */
@@ -199,6 +207,10 @@ class Assistant(
             show(current, openQuestions(client) ?: listOfNotNull(current.question))
             optional { show(client.tasks()) }
             optional { client.activity().let { now -> update { it.copy(activity = now) } } }
+            optional {
+                val house = client.status()
+                update { it.copy(quietHours = house.quietHours, restUntil = house.restUntil) }
+            }
             optional { register(client) }
             false
         } catch (e: Unreachable) {

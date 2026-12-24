@@ -7,6 +7,7 @@ Gets you to pause a game for one chore, and asks what's in the way when you can'
 1. Tap **I'm starting to play** and pick how long, then which chore.
 2. Ten minutes before time is up, a silent note says to find a place to save.
 3. When time is up it rings like an alarm, even with the phone locked and asleep: **Doing it**, **Snooze** (15 minutes, then 5), **Not this**, or **I've stopped playing**.
+   After 3 rings in a row with no answer it stops, or after 1 in quiet hours or while you rest.
 4. **Not this** asks what's blocking you:
    - **I want to shower** or **Another chore first**: do that, then it asks when to do the first chore.
    - **I'm hungry**: quiet for 30 minutes.
