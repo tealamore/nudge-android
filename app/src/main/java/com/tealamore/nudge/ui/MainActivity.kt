@@ -76,6 +76,7 @@ class MainActivity : AppCompatActivity() {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
                 combine(nudge.state, nudge.assistant.state, ::Pair).collect { (own, assistant) ->
                     show(own)
+                    showAsking(assistant)
                     showLink(assistant)
                     showTasks(assistant)
                     showRunning(assistant)
@@ -122,7 +123,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun show(state: BreakState) {
-        val question = nudge.questions.firstOrNull()
+        val question = state.question
         val session = state.session
         val ringAt = session?.ringAt
         binding.status.text = when {
@@ -196,9 +197,8 @@ class MainActivity : AppCompatActivity() {
             val row = ItemChoreBinding.inflate(layoutInflater, binding.running, true)
             row.name.text = load.dueAt?.let { getString(R.string.running_until, load.text, clock(it)) }
                 ?: getString(R.string.running_waits, load.text)
-            row.remove.isVisible = assistant.question(load.questionId) != null
-            row.remove.setText(R.string.answer)
-            row.remove.setOnClickListener { load.questionId?.let(::openQuestion) }
+            // Its question is at the top.
+            row.remove.isVisible = false
         }
         activity.timers.forEach { timer ->
             val row = ItemChoreBinding.inflate(layoutInflater, binding.running, true)
@@ -251,6 +251,17 @@ class MainActivity : AppCompatActivity() {
         LocalDate.parse(date).format(DateTimeFormatter.ofPattern(DateFormat.getBestDateTimePattern(Locale.getDefault(), "MMMd")))
     } catch (e: DateTimeParseException) {
         date
+    }
+
+    private fun showAsking(assistant: AssistantState) {
+        binding.asking.removeAllViews()
+        assistant.questions.forEach { question ->
+            val row = ItemChoreBinding.inflate(layoutInflater, binding.asking, true)
+            row.name.text = question.text
+            row.remove.setText(R.string.answer)
+            row.remove.contentDescription = getString(R.string.answer_question, question.text)
+            row.remove.setOnClickListener { openQuestion(question.id) }
+        }
     }
 
     private fun openQuestion(id: String) = startActivity(QuestionActivity.intent(this, id))

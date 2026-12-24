@@ -79,9 +79,6 @@ class Nudge(
     val settings: AppSettings get() = savedSettings.read()
     val hasKey: Boolean get() = vault.read() != null
 
-    /** Both sides can ask at once. The phone's own timer goes first, because it's about right now. */
-    val questions: List<Question> get() = listOfNotNull(state.value.question) + assistant.state.value.questions
-
     // Made fresh each time, so a changed setting or time zone counts from the next tap.
     private val rules get() = BreakRules(settings.breaks)
 
