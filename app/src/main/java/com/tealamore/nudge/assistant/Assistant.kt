@@ -8,6 +8,7 @@ import com.tealamore.nudge.data.JsonFile
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
 enum class Link { NOT_SET_UP, UNKNOWN, OK, UNREACHABLE, KEY_REFUSED }
@@ -24,8 +25,17 @@ data class AssistantState(
     val sending: Boolean = false
 )
 
+/** Something you did that the assistant hasn't confirmed yet. [id] is the same on every try. */
 @Serializable
-data class Unsent(val questionId: String, val answer: Answer)
+sealed interface Unsent {
+    val id: String
+}
+
+@Serializable
+@SerialName("answer")
+data class SavedAnswer(val questionId: String, val answer: Answer) : Unsent {
+    override val id get() = answer.answerId
+}
 
 /**
  * Questions from the assistant and answers back to it. An answer is saved before it's sent, so it
@@ -48,7 +58,7 @@ class Assistant(
         val question = state.question
         // A second tap, or a tap on a question that has since changed.
         if (question?.id != questionId || question.options.none { it.id == answer.option }) state
-        else state.copy(question = null, unsent = state.unsent + Unsent(questionId, answer), sending = true)
+        else state.copy(question = null, unsent = state.unsent + SavedAnswer(questionId, answer), sending = true)
     }
 
     /**
@@ -87,17 +97,19 @@ class Assistant(
         while (true) {
             val next = _state.value.unsent.firstOrNull() ?: return
             try {
-                client.answer(next.questionId, next.answer)
+                when (next) {
+                    is SavedAnswer -> client.answer(next.questionId, next.answer)
+                }
             } catch (e: Rejected) {
                 // It will never be taken, and it must not block the ones after it.
             }
-            update { state -> state.copy(unsent = state.unsent.filterNot { it.answer.answerId == next.answer.answerId }) }
+            update { state -> state.copy(unsent = state.unsent.filterNot { it.id == next.id }) }
         }
     }
 
     private fun show(current: Current) = update { state ->
         // Answered while this was on its way, so what it says is already old.
-        val answered = state.unsent.map { it.questionId }
+        val answered = state.unsent.filterIsInstance<SavedAnswer>().map { it.questionId }
         state.copy(
             link = Link.OK,
             session = current.session,
