@@ -3,11 +3,11 @@ package com.tealamore.nudge.assistant
 import com.tealamore.nudge.breaks.BreakSession
 import com.tealamore.nudge.breaks.BreakState
 import com.tealamore.nudge.contract.Alert
+import com.tealamore.nudge.contract.PartVersion
 import com.tealamore.nudge.contract.Question
 import com.tealamore.nudge.contract.Session
 import com.tealamore.nudge.contract.SettingsRequest
 import com.tealamore.nudge.contract.Update
-import kotlinx.serialization.json.JsonPrimitive
 import org.junit.After
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
@@ -101,7 +101,8 @@ class UpdateTest {
     fun `reads the versions and pauses updates`() {
         val before = client.status()
         assertEquals("on", before.updates)
-        assertEquals(JsonPrimitive("1.0.42"), before.versions["addon"])
+        assertEquals(PartVersion("assistant", version = 40), before.versions.first())
+        assertEquals(listOf("laptop", "main"), before.versions.filter { it.part == "watcher" }.map { it.device })
         assertEquals("paused", client.change(SettingsRequest(updates = "paused")).updates)
         assertEquals("""{"updates":"paused"}""", fake.controls.last().second)
     }
