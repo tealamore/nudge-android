@@ -51,8 +51,8 @@ class Nudge(
     private val vault by lazy { KeyVault(File(context.filesDir, "assistant.key"), sealer()) }
     private val http by lazy { AssistantClient.http() }
     private val alarms = Alarms(context)
-    private val notifications = Notifications(context)
     private val background = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val notifications = Notifications(context) { settings.showOnLockScreen }
 
     private val _state = MutableStateFlow(savedState.read())
 

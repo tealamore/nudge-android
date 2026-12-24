@@ -7,6 +7,7 @@ import android.widget.Toast
 import androidx.activity.enableEdgeToEdge
 import androidx.annotation.StringRes
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.view.isVisible
 import com.google.android.material.button.MaterialButton
 import com.tealamore.nudge.NudgeApp
 import com.tealamore.nudge.R
@@ -17,6 +18,7 @@ import com.tealamore.nudge.data.AppSettings
 import com.tealamore.nudge.databinding.ActivitySettingsBinding
 import com.tealamore.nudge.databinding.ItemNumberBinding
 import com.tealamore.nudge.phone.Nudge
+import com.tealamore.nudge.phone.Notifications
 
 /** The assistant's address and key, every number the break timer uses, and an example of each question. */
 class SettingsActivity : AppCompatActivity() {
@@ -49,6 +51,7 @@ class SettingsActivity : AppCompatActivity() {
             fields[number] = row.value
         }
         binding.showOnLockScreen.isChecked = settings.showOnLockScreen
+        binding.lockScreenNote.isVisible = Notifications.phoneShowsThemLocked(this)
         Examples.names.forEach { (kind, name) ->
             val button = layoutInflater.inflate(R.layout.button_tonal, binding.examples, false) as MaterialButton
             button.setText(name)

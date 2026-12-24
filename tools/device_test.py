@@ -207,6 +207,11 @@ def wait_for_boot():
     print(f"    settled after {time.time() - started:.0f} seconds, processor {busy:.0%} busy")
 
 
+def hide_sensitive(hide):
+    """The phone's own setting for what its lock screen shows of a notification."""
+    sh(f"settings put secure lock_screen_allow_private_notifications {0 if hide else 1}")
+
+
 def make_it_light():
     """The same screen as a Pixel 7a with a quarter of the pixels to draw, and nothing in the way."""
     sh("wm size 540x1200")
@@ -215,6 +220,7 @@ def make_it_light():
     for scale in ("window_animation_scale", "transition_animation_scale", "animator_duration_scale"):
         sh(f"settings put global {scale} 0")
     sh("settings put secure show_ime_with_hard_keyboard 0")
+    hide_sensitive(True)
 
 
 def play(plan="1 min", chore="Laundry, 10 min"):
@@ -250,6 +256,8 @@ def first_run():
 def rings_on_a_locked_sleeping_phone():
     """The app isn't running, the phone is locked with a PIN and forced into deep sleep."""
     sh(f"locksettings set-pin {PIN}")
+    # The harder case for privacy: this phone shows notifications in full while it's locked.
+    hide_sensitive(False)
     started = play("5 min")
     sh("input keyevent KEYCODE_HOME")
     lock()
@@ -277,7 +285,9 @@ def rings_on_a_locked_sleeping_phone():
     assert not any("Laundry" in t for t in seen), f"The lock screen shows the chore: {seen}"
     tap("Doing it")
     wait_until(lambda: not ringing(), 5, "Doing it stops the ring")
-    assert notification_showing("Paused for: Laundry")
+    assert notification_showing("Time for a check-in")
+    assert not notification_showing("Laundry"), f"A notification names the chore: {notifications()}"
+    hide_sensitive(True)
     sh("dumpsys deviceidle unforce")
     sh("dumpsys battery reset")
     sh("settings delete global device_idle_constants")
@@ -485,6 +495,7 @@ def start_over():
     sh("dumpsys deviceidle unforce", check=False)
     sh("dumpsys battery reset")
     sh("settings delete global device_idle_constants")
+    hide_sensitive(True)
     unlock()
     sh(f"pm clear {APP}")
     sh(f"pm grant {APP} android.permission.POST_NOTIFICATIONS")

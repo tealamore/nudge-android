@@ -25,6 +25,7 @@ import com.tealamore.nudge.phone.AnswerReceiver
 import com.tealamore.nudge.phone.FakePushAddress
 import com.tealamore.nudge.phone.Notifications
 import com.tealamore.nudge.phone.SendWorker
+import com.tealamore.nudge.phone.hideSensitive
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -58,6 +59,7 @@ class ConnectedTest {
     @Before
     fun setUp() {
         shadowOf(app).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
+        hideSensitive(app, true)
         app.sealer = TestSealer()
         app.pushAddress = pushes
         WorkManagerTestInitHelper.initializeTestWorkManager(app)

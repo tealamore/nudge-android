@@ -7,6 +7,7 @@
     <string name="channel_silent">Silent notes</string>
     <string name="time_for_a_break">Time for a break</string>
     <string name="time_for_a_check_in">Time for a check-in</string>
+    <string name="open_for_note">Open Nudge for a note</string>
 
     <string name="nothing_planned">No break planned</string>
     <string name="next_break">Next break at %1$s</string>
@@ -30,6 +31,7 @@
     <string name="problem_ring_channel">\"Time\'s up\" notifications are turned down, so breaks may not ring.</string>
     <string name="problem_alarms">Alarms are off for this app, so breaks may ring late.</string>
     <string name="problem_full_screen">Full-screen alerts are off. Breaks still ring, but only as a notification.</string>
+    <string name="problem_sound">Your phone\'s alarm sound is set to none, so breaks won\'t make a sound.</string>
     <string name="problem_volume">Your alarm volume is at zero, so breaks won\'t make a sound.</string>
 
     <string name="use_this_chore">Use this</string>
@@ -78,7 +80,8 @@
     <string name="break_timer">Break timer</string>
     <string name="in_minutes">All in minutes.</string>
     <string name="lock_screen">Lock screen</string>
-    <string name="show_on_lock_screen">Show chore names on the ring screen while the phone is locked</string>
+    <string name="show_on_lock_screen">Show chore names while the phone is locked</string>
+    <string name="lock_screen_note">Your phone shows notifications in full while it\'s locked, so Nudge\'s don\'t name anything. To see names in them while you use the phone, hide sensitive notifications in its lock screen settings.</string>
     <string name="examples">Try each question</string>
     <string name="examples_note">These are examples. Your answers aren\'t saved.</string>
     <string name="save">Save</string>
