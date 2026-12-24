@@ -116,6 +116,8 @@ A push isn't trusted with anything: whatever it says, the app asks the assistant
 
 Those are the rules, the screens and the alarms, run without a phone. GitHub runs them for each pull request and each merge.
 
+They use a stand-in for the assistant, and check it against replies recorded from the real one. When the assistant's replies change, record them again with `tools/record_replies.py`.
+
 Once a night, if anything changed on main, GitHub also installs the app on an emulator and uses it like a person would. If that fails, the commit gets a red X and its release says so. To start it yourself, on any branch, open **Actions > Emulator, nightly** and choose **Run workflow**. To do the same with an emulator of your own:
 
 ```bash
