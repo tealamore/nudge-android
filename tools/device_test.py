@@ -140,6 +140,11 @@ def ringing():
     return any("category=alarm" in block and "INSISTENT" in block for block in notifications())
 
 
+def alarm_sounds():
+    """Whether Android is playing something as an alarm right now."""
+    return any("USAGE_ALARM" in line and "state:started" in line for line in sh("dumpsys audio").splitlines())
+
+
 def notification_showing(text):
     return any(text in block for block in notifications())
 
@@ -273,8 +278,11 @@ def rings_on_a_locked_sleeping_phone():
     assert -3 < late < 15, f"It rang {late:.0f} seconds off"
     wait_until(awake, 10, "the screen turns on")
     wait_until(lambda: "QuestionActivity" in on_top(), 10, "the ring screen opens over the lock screen")
-    audio = sh("dumpsys audio")
-    assert re.search(r"USAGE_ALARM.*?state:started|state:started.*?USAGE_ALARM", audio), "No alarm sound is playing"
+    try:
+        wait_until(alarm_sounds, 15, "the alarm sound plays")
+    except AssertionError:
+        print("    sound:", sh("settings get system alarm_alert").strip(), sh("dumpsys audio | grep -i 'usage=USAGE_' | tail -8"))
+        raise
     picture("4-ringing-locked")
     seen = texts()
     assert any("Time for a break" in t for t in seen), seen
