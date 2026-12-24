@@ -137,21 +137,44 @@ def lock():
     assert not awake(), "The screen should be off"
 
 
+def locked():
+    return bool(re.search(r"keyguardshowing=true", sh("dumpsys activity activities"), re.I)) or "Lock screen" in texts()
+
+
 def unlock():
-    sh("input keyevent KEYCODE_WAKEUP")
-    time.sleep(1)
-    sh("wm dismiss-keyguard", check=False)
-    time.sleep(1)
-    if "isKeyguardShowing=true" in sh("dumpsys window") or "mKeyguardShowing=true" in sh("dumpsys activity activities"):
+    for _ in range(6):
+        sh("input keyevent KEYCODE_WAKEUP")
+        sh("wm dismiss-keyguard", check=False)
+        time.sleep(2)
+        if not locked():
+            return
+        # Android asks for the PIN now.
         sh(f"input text {PIN}")
         sh("input keyevent KEYCODE_ENTER")
         time.sleep(2)
+    raise AssertionError(f"The phone stays locked: {texts()}")
 
 
 def wait_for_boot():
     adb("wait-for-device", timeout=300)
     wait_until(lambda: sh("getprop sys.boot_completed", check=False).strip() == "1", 300, "the phone starts up")
-    time.sleep(5)
+    # Everything starts at once after boot, and on a small computer that can take minutes.
+    started = time.time()
+    while time.time() - started < 240 and float(sh("cat /proc/loadavg").split()[0]) > 4:
+        time.sleep(5)
+    print(f"    settled after {time.time() - started:.0f} seconds, load {sh('cat /proc/loadavg').strip()}")
+    if "Wait" in texts():
+        tap("Wait")
+
+
+def make_it_light():
+    """The same screen as a Pixel 7a with a quarter of the pixels to draw, and nothing in the way."""
+    sh("wm size 540x1200")
+    sh("wm density 210")
+    sh("settings put global hide_error_dialogs 1")
+    for scale in ("window_animation_scale", "transition_animation_scale", "animator_duration_scale"):
+        sh(f"settings put global {scale} 0")
+    sh("settings put secure show_ime_with_hard_keyboard 0")
 
 
 def play_one_minute(chore="Laundry, 10 min"):
@@ -427,7 +450,7 @@ def start_over():
 def explain():
     """What the phone looked like when a test failed."""
     for name, look in {
-        "on screen": texts, "on top": on_top, "alarm": ring_alarm, "awake": awake,
+        "on screen": texts, "on top": on_top, "locked": locked, "alarm": ring_alarm, "awake": awake,
         "notifications": lambda: [block[:400] for block in notifications()],
         "crashes": lambda: adb("logcat", "-d", "-b", "crash", check=False)[-3000:],
         "app log": lambda: sh(f"logcat -d --pid=$(pidof {APP}) | tail -25", check=False),
@@ -443,6 +466,7 @@ def main():
     assert "1" in (sh("getprop ro.kernel.qemu").strip(), sh("getprop ro.boot.qemu").strip()), \
         "This wipes the app's data, so it only runs on an emulator."
     wait_for_boot()
+    make_it_light()
     print("Android", sh("getprop ro.build.version.release").strip(), sh("wm size").strip(), sh("wm density").strip())
     adb("uninstall", APP, check=False)
     adb("install", sys.argv[1])
