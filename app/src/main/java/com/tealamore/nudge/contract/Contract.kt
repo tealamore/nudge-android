@@ -3,6 +3,7 @@ package com.tealamore.nudge.contract
 import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.SerializationException
 import kotlinx.serialization.descriptors.PrimitiveKind
 import kotlinx.serialization.descriptors.PrimitiveSerialDescriptor
 import kotlinx.serialization.encoding.Decoder
@@ -10,6 +11,7 @@ import kotlinx.serialization.encoding.Encoder
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonNamingStrategy
 import java.time.Instant
+import java.time.format.DateTimeParseException
 import java.time.temporal.ChronoUnit
 
 /**
@@ -31,7 +33,16 @@ object InstantSerializer : KSerializer<Instant> {
     override val descriptor = PrimitiveSerialDescriptor("Instant", PrimitiveKind.STRING)
     override fun serialize(encoder: Encoder, value: Instant) =
         encoder.encodeString(value.truncatedTo(ChronoUnit.SECONDS).toString())
-    override fun deserialize(decoder: Decoder): Instant = Instant.parse(decoder.decodeString())
+
+    /** A time that isn't one makes the whole reply unreadable, like any other mistake in it. */
+    override fun deserialize(decoder: Decoder): Instant {
+        val text = decoder.decodeString()
+        return try {
+            Instant.parse(text)
+        } catch (e: DateTimeParseException) {
+            throw SerializationException("Not a time in UTC", e)
+        }
+    }
 }
 
 typealias Time = @Serializable(with = InstantSerializer::class) Instant
