@@ -127,6 +127,21 @@ class ConnectedTest {
     }
 
     @Test
+    fun `an answer the assistant can't use brings the question back and says so`() {
+        fake.ask("q1", "morning", "keep")
+        connect()
+        eventually { asked != null }
+        fake.refuseAnswers = 400
+        val why = app.getString(R.string.not_taken)
+        ActivityScenario.launch<QuestionActivity>(QuestionActivity.intent(app, "q1")).use { screen ->
+            screen.tap("keep")
+            eventually { ShadowToast.getTextOfLatestToast() == why && "keep" in screen.reads() }
+            assertTrue("Question q1" in screen.reads())
+        }
+        ActivityScenario.launch(MainActivity::class.java).use { screen -> eventually { why in screen.reads() } }
+    }
+
+    @Test
     fun `an answer with the PC off is saved, and Android sends it later by itself`() {
         fake.ask("q1")
         connect()

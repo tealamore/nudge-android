@@ -265,6 +265,34 @@ class TasksTest {
     }
 
     @Test
+    fun `an answer the assistant can't use says so once, and the question stays`() {
+        fake.ask("m1", "morning", "bump", "keep")
+        assistant.sync()
+        fake.refuseAnswers = 400
+        assistant.answer("m1", Answer("a1", "bump", taskGids = listOf("1"), answeredAt = now))
+        assistant.sync()
+        assertTrue(state.notTaken)
+        assertTrue("it isn't tried again", state.unsent.isEmpty())
+        assertEquals("m1", state.questions.single().id)
+        fake.refuseAnswers = null
+        assistant.answer("m1", Answer("a2", "keep", answeredAt = now))
+        assertFalse(state.notTaken)
+        assistant.sync()
+        assertFalse(state.notTaken)
+    }
+
+    @Test
+    fun `an answer to a question the assistant no longer knows is just over`() {
+        fake.ask("m1", "morning", "keep")
+        assistant.sync()
+        fake.refuseAnswers = 404
+        assistant.answer("m1", Answer("a1", "keep", answeredAt = now))
+        assistant.sync()
+        assertFalse(state.notTaken)
+        assertTrue(state.unsent.isEmpty())
+    }
+
+    @Test
     fun `Completed on a task that's been deleted says it wasn't recorded, and offers no Undo`() {
         assistant.complete("c1", gym)
         fake.broken = { fake.json("""{"status": "not_saved", "undo_until": null}""") }

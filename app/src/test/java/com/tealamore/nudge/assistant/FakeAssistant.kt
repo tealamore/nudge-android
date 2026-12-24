@@ -92,6 +92,10 @@ class FakeAssistant : AutoCloseable {
     @Volatile
     var broken: (() -> MockResponse)? = null
 
+    /** Turns down every answer with this status, and keeps the question open. */
+    @Volatile
+    var refuseAnswers: Int? = null
+
     /** Answers this one path with this instead. */
     @Volatile
     var odd: Pair<String, String>? = null
@@ -135,7 +139,8 @@ class FakeAssistant : AutoCloseable {
             path.size == 3 && path[1] == "questions" && request.method == "GET" ->
                 questions[path[2]]?.let { json(ContractJson.encodeToString(Question.serializer(), it)) }
                     ?: error(404, "not_found")
-            path.size == 4 && path[1] == "questions" && path[3] == "answer" -> answer(path[2], request)
+            path.size == 4 && path[1] == "questions" && path[3] == "answer" ->
+                refuseAnswers?.let { error(it, "bad_field") } ?: answer(path[2], request)
             !hasTaskCalls -> error(404, "no_such_path")
             request.path == "/v1/questions?status=open" && hasReminders -> json(
                 ContractJson.encodeToString(

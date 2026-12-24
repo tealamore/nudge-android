@@ -45,6 +45,8 @@ data class AssistantState(
     val tooLate: String? = null,
     /** The assistant didn't take this completion, so the task is still open. */
     val notCompleted: String? = null,
+    /** The assistant couldn't use the last answer. Trying it again as it is wouldn't help. */
+    val notTaken: Boolean = false,
     /** An answer is on its way, so the next question may be about to arrive. */
     val sending: Boolean = false,
     /** Fingerprint of the push address the assistant has, to send a new one only when it changes. */
@@ -126,6 +128,7 @@ class Assistant(
             undo = if (answer.option == Opt.COMPLETED) Undo(answer.answerId, question.tasks.firstOrNull()?.label ?: question.text) else state.undo,
             tooLate = null,
             notCompleted = null,
+            notTaken = false,
             sending = true
         )
     }
@@ -142,7 +145,8 @@ class Assistant(
             list = state.list?.let { it.copy(tasks = it.tasks - task) },
             undo = Undo(id, task.label),
             tooLate = null,
-            notCompleted = null
+            notCompleted = null,
+            notTaken = false
         )
     }
 
@@ -265,6 +269,8 @@ class Assistant(
                 if (next is SavedAnswer && completeAnyway(next)) continue
                 // It will never be taken, and it must not block the ones after it.
                 if (next is SavedCompletion) couldNotComplete(next.id, next.name)
+                // A question that the assistant no longer knows is over, so there's nothing to answer again.
+                if (next is SavedAnswer && e.status != 404) update { it.copy(notTaken = true) }
                 if (next is SavedUndo && e.code == AssistantClient.TOO_LATE) update { it.copy(tooLate = next.name) }
                 if (next !is SavedUndo) startUndoTime(next.id, null)
             }
