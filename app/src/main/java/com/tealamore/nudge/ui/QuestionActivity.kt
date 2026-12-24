@@ -122,13 +122,13 @@ class QuestionActivity : AppCompatActivity() {
         when {
             question == null -> {
                 if (shown == null) toast(getString(R.string.question_over))
-                else if (!fromAssistant) nudge.state.value.note?.let(::toast)
+                else if (!fromAssistant) nudge.state.value.note?.takeUnless { keepPrivate() }?.let(::toast)
                 finish()
             }
             question.id == shown?.id -> Unit
             // You're off doing the chore. Its buttons wait in the notification and the app.
             question.kind == Kind.IN_PROGRESS && shown != null -> {
-                toast(question.text)
+                if (!keepPrivate()) toast(question.text)
                 finish()
             }
             else -> {
@@ -154,7 +154,7 @@ class QuestionActivity : AppCompatActivity() {
 
     private fun draw(question: Question) {
         showOverLockScreen(question.alert == Alert.RING && question.kind == Kind.TIME_UP)
-        val hide = isLocked() && !nudge.settings.showOnLockScreen
+        val hide = keepPrivate()
         lockedWhenShown = hide
         binding.text.text = when {
             hide -> getString(Notifications.publicText(question)) + "\n" + getString(R.string.unlock)
@@ -321,6 +321,9 @@ class QuestionActivity : AppCompatActivity() {
         if (show) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         else window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
     }
+
+    /** On a locked phone nothing names a chore, unless Settings allows it. */
+    private fun keepPrivate() = isLocked() && !nudge.settings.showOnLockScreen
 
     private fun isLocked() = getSystemService(KeyguardManager::class.java).isKeyguardLocked
 
