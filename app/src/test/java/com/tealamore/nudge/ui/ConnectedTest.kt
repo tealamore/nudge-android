@@ -208,6 +208,25 @@ class ConnectedTest {
     }
 
     @Test
+    fun `playing can start while the assistant's question waits on the main screen`() {
+        fake.ask("q1")
+        connect()
+        eventually { shown() != null }
+        ActivityScenario.launch(MainActivity::class.java).use { screen ->
+            ShadowLooper.idleMainLooper()
+            screen.onActivity { a ->
+                assertEquals(app.getString(R.string.start_playing), a.findViewById<TextView>(R.id.mainButton).text)
+                val answer = a.window.decorView.texts().single { it.text.toString() == "Answer" }
+                assertEquals("Answer: Question q1", answer.contentDescription)
+                answer.performClick()
+            }
+            assertEquals(QuestionActivity::class.java.name, shadowOf(app).nextStartedActivity.component!!.className)
+            screen.onActivity { it.findViewById<View>(R.id.mainButton).performClick() }
+            assertNotNull(nudge.state.value.session)
+        }
+    }
+
+    @Test
     fun `the break timer still works by itself while a question waits`() {
         fake.ask("q1")
         connect()
