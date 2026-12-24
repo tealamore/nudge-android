@@ -201,6 +201,9 @@ class Assistant(
         if (state.question(question.id) != null) state else state.copy(questions = listOf(question) + state.questions)
     }
 
+    /** What a push said about the game, for when the assistant can't be asked. */
+    fun heard(closed: Boolean) = update { gamePlan().heard(it, closed) }
+
     /** Moves the assistant's plan along with the time, except for the ring. */
     fun tick() {
         // Most of the time there's nothing, and nothing to save.
