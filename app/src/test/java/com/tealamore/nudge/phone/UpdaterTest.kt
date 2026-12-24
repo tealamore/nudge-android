@@ -17,6 +17,7 @@ import com.tealamore.nudge.ui.PIXEL_7A
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -177,5 +178,18 @@ class UpdaterTest {
         val work = WorkManager.getInstance(app)
         assertEquals(1, work.getWorkInfosForUniqueWork(Updater.NOW).get().size)
         assertNotNull(work.getWorkInfosForUniqueWork(Updater.DAILY).get().single().periodicityInfo)
+    }
+
+    @Test
+    fun `an earlier check that's still waiting for its turn doesn't hold up a new one`() {
+        fun waiting() = WorkManager.getInstance(app).getWorkInfosForUniqueWork(Updater.NOW).get()
+            .single { !it.state.isFinished }.id
+        ActivityScenario.launch(MainActivity::class.java).use { }
+        val stuck = waiting()
+        ActivityScenario.launch(MainActivity::class.java).use { }
+        assertEquals("not each time you come back to it", stuck, waiting())
+        now += Duration.ofHours(1)
+        ActivityScenario.launch(MainActivity::class.java).use { }
+        assertNotEquals(stuck, waiting())
     }
 }
