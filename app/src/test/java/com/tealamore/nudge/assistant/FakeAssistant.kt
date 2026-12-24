@@ -228,6 +228,9 @@ class FakeAssistant : AutoCloseable {
         if (!again && tasks.none { it.gid == completion.taskGid }) {
             return json("""{"status": "already_completed", "undo_until": null}""")
         }
+        if (!again && completion.subtask != null && tasks.none { it.gid == completion.taskGid && it.pick?.subtask == completion.subtask }) {
+            return json("""{"status": "not_found", "undo_until": null}""")
+        }
         completed[completion.id] = completion
         if (!again) {
             val (off, left) = tasks.partition { it.gid == completion.taskGid && it.pick?.subtask == completion.subtask }
