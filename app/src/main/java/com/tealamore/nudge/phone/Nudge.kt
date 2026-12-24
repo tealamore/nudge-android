@@ -40,7 +40,7 @@ class Nudge(private val context: Context, sealer: () -> Sealer, private val now:
     private val http by lazy { AssistantClient.http() }
     private val alarms = Alarms(context)
     private val background = CoroutineScope(SupervisorJob() + Dispatchers.IO)
-    private val notifications = Notifications(context) { settings.showOnLockScreen }
+    private val notifications = Notifications(context) { settings }
 
     private val _state = MutableStateFlow(savedState.read())
 

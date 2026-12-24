@@ -37,6 +37,7 @@ import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.shadows.ShadowLog
 import org.robolectric.shadows.ShadowLooper
+import java.time.Instant
 import java.util.concurrent.Executors
 
 /** The whole app against a fake assistant over real HTTP: settings, screens, notifications, retries. */
@@ -147,6 +148,24 @@ class ConnectedTest {
                 executor.shutdown()
             }
         }
+
+    @Test
+    fun `a ring from the assistant always ends, even when it gives no end`() {
+        fun ring(id: String, end: Instant?) {
+            fake.ask(id, "time_up", "doing", "snooze", "not_this")
+            fake.questions[id] = fake.questions.getValue(id).copy(alert = "ring", expiresAt = end)
+        }
+        ring("q1", end = null)
+        connect()
+        eventually { shown() != null }
+        assertTrue(shown()!!.flags and Notification.FLAG_INSISTENT != 0)
+        assertEquals(300_000L, shown()!!.timeoutAfter)
+        fake.questions.remove("q1")
+        ring("q2", end = Instant.now().plusSeconds(7200))
+        nudge.sync()
+        eventually { asked?.id == "q2" && shown() != null }
+        assertEquals(300_000L, shown()!!.timeoutAfter)
+    }
 
     @Test
     fun `tapping a notification button twice answers once`() {

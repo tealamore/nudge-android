@@ -72,7 +72,10 @@ class AssistantClient(http: OkHttpClient, private val address: HttpUrl, private 
     }
 
     private fun problem(response: Response): Exception {
-        if (response.code !in 400..499) return Unreachable("The assistant answered ${response.code}")
+        // 408 and 429 ask to wait, so what was sent isn't refused.
+        if (response.code !in 400..499 || response.code == 408 || response.code == 429) {
+            return Unreachable("The assistant answered ${response.code}")
+        }
         // Only the assistant's own errors count as a no. Another server's 404 must not drop an answer.
         val error = try {
             ContractJson.decodeFromString(ErrorReply.serializer(), read(response)).error
