@@ -47,6 +47,12 @@
             android:parentActivityName=".ui.MainActivity"
             android:windowSoftInputMode="adjustResize" />
 
+        <activity
+            android:name=".ui.HouseActivity"
+            android:exported="false"
+            android:label="@string/connection"
+            android:parentActivityName=".ui.MainActivity" />
+
         <receiver
             android:name=".phone.AlarmReceiver"
             android:exported="false" />

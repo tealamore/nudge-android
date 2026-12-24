@@ -50,6 +50,14 @@ class FakeAssistant : AutoCloseable {
     val workflows = mutableListOf<Workflow>()
     val timers = linkedMapOf<String, HouseTimer>()
 
+    /** The bodies of the calls that change something in the house, as they came. */
+    val controls = mutableListOf<Pair<String, String>>()
+    var status = """
+        {"rest_until": null, "quiet_hours": {"start": "22:30", "end": "08:30"}, "quiet_now": false,
+         "nudges_today": 2, "nudge_cap": 6, "nudge_engine": "shadow",
+         "asana": {"on": true, "last_sync": "2026-12-24T01:00:00Z", "failures": 0}, "weather_updated_at": null}
+    """
+
     /** An assistant from before the task list existed. */
     var hasTaskCalls = true
 
@@ -100,6 +108,11 @@ class FakeAssistant : AutoCloseable {
                     QuestionList.serializer(), QuestionList(questions.values.reversed().filter { it.status == "open" })
                 )
             )
+            request.path == "/v1/questions?status=recent" -> json(
+                ContractJson.encodeToString(QuestionList.serializer(), QuestionList(questions.values.reversed().take(50)))
+            )
+            request.path == "/v1/status" -> json(status)
+            request.path in listOf("/v1/free", "/v1/rest", "/v1/settings", "/v1/sync") -> control(request)
             request.path == "/v1/activity" && hasReminders ->
                 json(ContractJson.encodeToString(Activity.serializer(), Activity(workflows, timers.values.toList())))
             request.path == "/v1/workflows" && hasReminders -> startLaundry()
@@ -128,6 +141,24 @@ class FakeAssistant : AutoCloseable {
                 }
             }
             else -> error(404, "no_such_path")
+        }
+    }
+
+    private fun control(request: RecordedRequest): MockResponse {
+        val body = request.body.readUtf8()
+        controls += "${request.method} ${request.path}" to body
+        return when (request.path) {
+            "/v1/free" -> {
+                val question = due()?.let { ContractJson.encodeToString(Question.serializer(), it) }
+                json("""{"question": $question}""")
+            }
+            "/v1/rest" -> json(if (":0}" in body) """{"rest_until": null}""" else """{"rest_until": "2099-01-01T03:00:00Z"}""")
+            "/v1/settings" -> {
+                if ("learned" in body) status = status.replace("shadow", "learned")
+                if ("23:15" in body) status = status.replace("22:30", "23:15")
+                json(status)
+            }
+            else -> json("""{"status": "ok", "last_sync": "2026-12-24T01:00:00Z"}""")
         }
     }
 

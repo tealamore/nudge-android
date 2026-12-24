@@ -6,18 +6,28 @@ import com.tealamore.nudge.contract.AnswerReply
 import com.tealamore.nudge.contract.Completion
 import com.tealamore.nudge.contract.CompletionReply
 import com.tealamore.nudge.contract.ContractJson
+import com.tealamore.nudge.contract.CopyReply
 import com.tealamore.nudge.contract.Current
 import com.tealamore.nudge.contract.Device
 import com.tealamore.nudge.contract.ErrorReply
+import com.tealamore.nudge.contract.FreeReply
+import com.tealamore.nudge.contract.HouseStatus
 import com.tealamore.nudge.contract.HouseTimer
 import com.tealamore.nudge.contract.NewTimer
 import com.tealamore.nudge.contract.Question
 import com.tealamore.nudge.contract.QuestionList
+import com.tealamore.nudge.contract.RestReply
+import com.tealamore.nudge.contract.RestRequest
+import com.tealamore.nudge.contract.SettingsRequest
 import com.tealamore.nudge.contract.StartWorkflow
 import com.tealamore.nudge.contract.TaskList
 import com.tealamore.nudge.contract.TimerReply
 import com.tealamore.nudge.contract.WorkflowReply
 import kotlinx.serialization.KSerializer
+import kotlinx.serialization.json.JsonObjectBuilder
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
+import kotlinx.serialization.json.putJsonObject
 import okhttp3.HttpUrl
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
@@ -87,6 +97,36 @@ class AssistantClient(http: OkHttpClient, private val address: HttpUrl, private 
     /** Throws [Rejected] with [TOO_LATE] when it already went off. */
     fun cancelTimer(id: String) = send("timers/${segment(id)}", "DELETE", null) { }
 
+    /** The last 50, whatever became of them, newest first. */
+    fun recentQuestions(): List<Question> = call(QuestionList.serializer(), "questions?status=recent").questions
+
+    fun free(): Question? = call(FreeReply.serializer(), "free", "POST", NOTHING).question
+
+    fun rest(request: RestRequest): RestReply = call(
+        RestReply.serializer(), "rest", "PUT",
+        fields { if (request.tonight) put("tonight", true) else put("minutes", request.minutes ?: 0) }
+    )
+
+    fun status(): HouseStatus = call(HouseStatus.serializer(), "status")
+
+    fun change(request: SettingsRequest): HouseStatus = call(
+        HouseStatus.serializer(), "settings", "PUT",
+        fields {
+            request.quietHours?.let { hours ->
+                putJsonObject("quiet_hours") {
+                    put("start", hours.start)
+                    put("end", hours.end)
+                }
+            }
+            request.nudgeEngine?.let { put("nudge_engine", it) }
+        }
+    )
+
+    fun copyAsana(): CopyReply = call(CopyReply.serializer(), "sync", "POST", NOTHING)
+
+    /** For calls where leaving a field out means something else than sending null. */
+    private fun fields(fill: JsonObjectBuilder.() -> Unit) = buildJsonObject(fill).toString().toRequestBody(JSON)
+
     private fun <T> body(type: KSerializer<T>, value: T) = ContractJson.encodeToString(type, value).toRequestBody(JSON)
 
     private fun <T> call(reply: KSerializer<T>, path: String, method: String = "GET", body: RequestBody? = null): T =
@@ -136,6 +176,7 @@ class AssistantClient(http: OkHttpClient, private val address: HttpUrl, private 
 
     companion object {
         private val JSON = "application/json; charset=utf-8".toMediaType()
+        private val NOTHING = "{}".toRequestBody(JSON)
         const val TOO_LATE = "too_late"
         private const val LARGEST_REPLY = 1024L * 1024
 

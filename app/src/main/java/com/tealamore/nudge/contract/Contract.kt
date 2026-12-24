@@ -253,3 +253,39 @@ data class NewTimer(val id: String, val minutes: Int, val label: String)
 
 @Serializable
 data class TimerReply(val timer: HouseTimer)
+
+/** Something to do right now, or null when nothing fits. */
+@Serializable
+data class FreeReply(val question: Question? = null)
+
+/** [minutes] of 0 ends a rest. Only one of the two is sent. */
+data class RestRequest(val minutes: Int? = null, val tonight: Boolean = false)
+
+@Serializable
+data class RestReply(val restUntil: Time? = null)
+
+/** Clock times like `22:30`, in the assistant's time zone. */
+@Serializable
+data class QuietHours(val start: String, val end: String)
+
+/** Only what changes is sent. The engine is `rules`, `shadow` or `learned`. */
+data class SettingsRequest(val quietHours: QuietHours? = null, val nudgeEngine: String? = null)
+
+@Serializable
+data class AsanaStatus(val on: Boolean = false, val lastSync: Time? = null, val failures: Int = 0)
+
+@Serializable
+data class HouseStatus(
+    val restUntil: Time? = null,
+    val quietHours: QuietHours,
+    val quietNow: Boolean = false,
+    val nudgesToday: Int = 0,
+    val nudgeCap: Int = 0,
+    val nudgeEngine: String = "",
+    val asana: AsanaStatus = AsanaStatus(),
+    val weatherUpdatedAt: Time? = null
+)
+
+/** [status] is `ok` or `failed`. */
+@Serializable
+data class CopyReply(val status: String, val lastSync: Time? = null)

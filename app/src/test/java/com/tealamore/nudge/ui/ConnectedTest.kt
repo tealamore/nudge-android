@@ -417,5 +417,49 @@ class ConnectedTest {
         }
     }
 
+    // ---- The controls ----
+
+    @Test
+    fun `I'm free opens a suggestion, and Something else brings the next one`() {
+        connect()
+        ActivityScenario.launch(MainActivity::class.java).use { screen ->
+            fake.ask("idea", "nudge", "doing", "another")
+            screen.tap("I'm free")
+            eventually { shadowOf(app).peekNextStartedActivity()?.component?.className?.endsWith("QuestionActivity") == true }
+        }
+        ActivityScenario.launch<QuestionActivity>(QuestionActivity.intent(app, "idea")).use { screen ->
+            fake.ask("idea-2", "nudge", "doing", "another")
+            screen.tap("another")
+            eventually { "Question idea-2" in screen.reads() }
+        }
+    }
+
+    @Test
+    fun `the assistant's screen shows its status, rests, and shows what it kept after a change`() {
+        fake.ask("old", "notice", "ok")
+        connect()
+        ActivityScenario.launch(HouseActivity::class.java).use { screen ->
+            eventually { screen.reads().any { it.startsWith("Nudges today: 2 of at most 6") } }
+            assertTrue("From 10:30 PM" in screen.reads())
+            eventually { "Question old" in screen.reads() }
+            screen.tap("Rest for 2 hours")
+            eventually { screen.reads().any { it.startsWith("Resting until") } }
+            screen.tap("What it has learned")
+            eventually { fake.controls.any { it.second == """{"nudge_engine":"learned"}""" } }
+            assertEquals("PUT /v1/rest" to """{"minutes":120}""", fake.controls.first())
+        }
+    }
+
+    @Test
+    fun `with the PC off the switches say so and stay as they were`() {
+        connect()
+        fake.dropNext = 1000
+        ActivityScenario.launch(HouseActivity::class.java).use { screen ->
+            eventually { ShadowToast.getTextOfLatestToast()?.startsWith("Your assistant can't be reached") == true }
+            assertTrue(screen.reads().any { it.startsWith("Last reached") })
+            screen.onActivity { assertFalse(it.findViewById<View>(R.id.quietStart).isEnabled) }
+        }
+    }
+
     private fun title() = shown()?.extras?.getCharSequence(Notification.EXTRA_TITLE)?.toString()
 }
