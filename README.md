@@ -23,7 +23,7 @@ You need [Android Studio](https://developer.android.com/studio) and a USB cable.
 2. On the phone, open **Settings > About phone** and tap **Build number** seven times. Then turn on **Settings > System > Developer options > USB debugging**.
 3. Plug the phone in and allow the computer on its screen.
 4. Press the green **Run** button.
-5. When the app opens, allow notifications.
+5. When the app opens, allow notifications. Then turn **USB debugging** off again.
 
 To hide chore names in notifications on the lock screen too, turn off sensitive notifications in the phone's own lock screen settings. The ring screen hides them unless you change it in the app's settings.
 
