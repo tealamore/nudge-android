@@ -36,7 +36,7 @@ Everything here is yours to do, because it uses your key, your accounts and your
 4. **Put it away.** Keep `nudge.p12` and its password in your password manager. Without them, a new version can't install over the old one. Then press **Win + V** and choose **Clear all**.
 5. **Build it.** Open **Actions**, choose the newest run on `main` and **Re-run all jobs**.
 6. **On your phone,** open this repository's **Releases** page, signed in to GitHub, and download **nudge.apk** from the newest one.
-7. **Open the file** and allow your browser to install apps when Android asks.
+7. **Open the file** and allow your browser to install apps when Android asks. Google may offer to scan it first, because it isn't from the Play Store.
 8. **Open Nudge** and allow notifications. If it shows anything in red at the top, tap **Fix** beside it.
 
 It works by itself now: add a chore, tap **I'm starting to play**, and it rings.
