@@ -203,7 +203,8 @@ class Assistant(
                 when (next) {
                     is SavedAnswer -> {
                         val reply = client.answer(next.questionId, next.answer)
-                        update { it.copy(next = reply.question?.id) }
+                        // One that was already waiting doesn't follow from this answer.
+                        update { it.copy(next = reply.question?.id?.takeIf { id -> it.question(id) == null }) }
                         startUndoTime(next.id, now() + UNDO_TIME)
                     }
                     is SavedCompletion -> startUndoTime(next.id, client.complete(next.completion).undoUntil)

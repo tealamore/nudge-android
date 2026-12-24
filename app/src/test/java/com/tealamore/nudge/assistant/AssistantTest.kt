@@ -6,6 +6,7 @@ import okhttp3.mockwebserver.MockResponse
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -116,6 +117,21 @@ class AssistantTest {
         tap("doing", id = "long gone", answerId = "c")
         assistant.sync()
         assertEquals(1, fake.answers.size)
+    }
+
+    @Test
+    fun `only a question that's new since the answer follows from it`() {
+        fake.ask("wash", "workflow", "hang")
+        fake.ask("bill", "deadline", "completed")
+        assistant.sync()
+        assistant.answer("wash", Answer("a1", "hang", answeredAt = Instant.parse("2026-12-24T01:11:00Z")))
+        assistant.sync()
+        assertNull("the bill was already waiting", assistant.state.value.next)
+        assertNotNull(assistant.state.value.question("bill"))
+        fake.ask("dry", "workflow", "folded")
+        assistant.answer("bill", Answer("a2", "completed", answeredAt = Instant.parse("2026-12-24T01:11:00Z")))
+        assistant.sync()
+        assertEquals("dry", assistant.state.value.next)
     }
 
     @Test
