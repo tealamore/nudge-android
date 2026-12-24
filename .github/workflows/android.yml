@@ -65,6 +65,8 @@ jobs:
   device:
     name: On an Android emulator
     needs: build
+    # It takes a while, and what's merged has been through it already.
+    if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 40
     env:
