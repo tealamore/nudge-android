@@ -32,7 +32,7 @@ To hide chore names in notifications on the lock screen too, turn off sensitive 
 The app works by itself. Once it's connected, it also asks what your assistant asks, and sends your answers back.
 
 1. On the PC that runs the assistant, install [Tailscale](https://tailscale.com/download) and sign in. Do the same on the phone.
-2. In Tailscale's admin page, turn on **HTTPS Certificates** under DNS.
+2. In Tailscale's admin page, open **DNS** and choose **Enable HTTPS**. Your PC's Tailscale name then appears in a public list, so rename the PC there first if its name says anything private.
 3. On the PC, run `tailscale serve --bg 8420`. It prints an address that starts with `https://`.
 4. In the app, open **Settings**, type that address and the app's key, and tap **Save**. The main screen says when it's connected.
 
