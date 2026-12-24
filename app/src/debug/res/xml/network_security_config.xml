@@ -1,9 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The same as the main one, plus 10.0.2.2: how an emulator reaches the computer it runs on. -->
+<!--
+  Everything goes over https. The one exception is 10.0.2.2, which only exists inside an emulator
+  and is the computer it runs on, so the app can be tried there against a stand-in assistant.
+-->
 <network-security-config>
     <base-config cleartextTrafficPermitted="false" />
     <domain-config cleartextTrafficPermitted="true">
-        <domain includeSubdomains="true">ts.net</domain>
         <domain includeSubdomains="false">10.0.2.2</domain>
     </domain-config>
 </network-security-config>
