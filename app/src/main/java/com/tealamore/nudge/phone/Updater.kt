@@ -65,7 +65,8 @@ class Updater(
         saved.update { it.copy(checkedAt = now()) }
         work.enqueueUniqueWork(
             NOW,
-            ExistingWorkPolicy.KEEP,
+            // A check that Android stopped halfway waits 15 minutes for its next try. This one doesn't.
+            ExistingWorkPolicy.REPLACE,
             OneTimeWorkRequestBuilder<UpdateWorker>()
                 .setConstraints(online)
                 .setBackoffCriteria(BackoffPolicy.LINEAR, TRY_AGAIN)
