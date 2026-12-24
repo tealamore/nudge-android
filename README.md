@@ -15,17 +15,38 @@ Gets you to pause a game for one chore, and asks what's in the way when you can'
 
 A chore that runs by itself, like laundry, is suggested first. Every number is in **Settings**, along with an example of each question.
 
-## Try it on your phone
+## Install it on your phone
 
-You need [Android Studio](https://developer.android.com/studio) and a USB cable.
+Each time a pull request is merged, GitHub builds the app and signs it with your key. Every new version then installs over the last one and keeps your chores and settings.
 
-1. In Android Studio, choose **File > New > Project from Version Control** and paste this repository's address. Pick the branch you want at the bottom right.
-2. On the phone, open **Settings > About phone** and tap **Build number** seven times. Then turn on **Settings > System > Developer options > USB debugging**.
-3. Plug the phone in and allow the computer on its screen.
-4. Press the green **Run** button.
-5. When the app opens, allow notifications. Then turn **USB debugging** off again.
+### Once: make your key
 
-This is a test copy, signed with a key that Android Studio made on your PC. A signed version can't install over it, so you'd remove this one first, and its chores with it.
+1. On your PC, start Docker Desktop, open PowerShell in a folder outside this repository, and run this. It asks you to make up a password.
+
+   ```powershell
+   docker run --rm -it -v "${PWD}:/key" -w /key eclipse-temurin:21 keytool -genkeypair -keystore nudge.p12 -storetype PKCS12 -alias nudge -keyalg RSA -keysize 4096 -validity 36500 -dname CN=Nudge
+   ```
+
+2. Copy the key as text:
+
+   ```powershell
+   [Convert]::ToBase64String([IO.File]::ReadAllBytes("$PWD/nudge.p12")) | Set-Clipboard
+   ```
+
+3. On GitHub, open this repository's **Settings > Secrets and variables > Actions**. Add a secret named `SIGNING_KEY` and paste the text. Add another named `SIGNING_PASSWORD` with your password. If something was merged before this, open **Actions**, choose the newest run and **Re-run all jobs**.
+4. Clear the copied key from Windows' clipboard history: press **Win + V** and choose **Clear all**.
+5. Keep `nudge.p12` and its password somewhere safe, like your password manager. If you lose them, the next version can't install over the one you have.
+
+Anyone who can push a branch to this repository could add a workflow that reads the key. Today that's only you and Claude, so think of this before you give someone else access.
+
+### Each version
+
+1. Merge the pull request and give GitHub a few minutes to build it.
+2. On your phone, open this repository's **Releases** page, signed in to GitHub, and download **nudge.apk** from the newest one.
+3. Open it. The first time, Android asks whether your browser may install apps.
+4. When the app opens, allow notifications.
+
+The **Run** button in Android Studio signs with a different key, so use it on an emulator and not on your phone. If you already did, remove that copy first. Its chores go with it.
 
 While the phone is locked, nothing names a chore unless you allow it in the app's settings. If your phone shows notifications in full on its lock screen, the app's say only "Time for a break" or "Time for a check-in", also while you use the phone. Hide sensitive notifications in the phone's own lock screen settings, and they show the whole question once it's unlocked.
 

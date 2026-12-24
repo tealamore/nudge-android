@@ -3,6 +3,10 @@ plugins {
     alias(libs.plugins.kotlin.serialization)
 }
 
+// Android only installs a build over one with a lower number. On main, GitHub gives the number of
+// its run, which always goes up. Any other build is a test copy, number 1.
+val buildNumber = providers.environmentVariable("APP_VERSION").map { it.toInt() }.getOrElse(1)
+
 android {
     namespace = "com.tealamore.nudge"
     // The app works on Android 17 while targeting 16. Targeting 17 would add a "nearby devices"
@@ -14,8 +18,8 @@ android {
         // The Pixel 7a shipped with Android 13.
         minSdk = 33
         targetSdk = 36
-        versionCode = 1
-        versionName = "1.0"
+        versionCode = buildNumber
+        versionName = "1.0.$buildNumber"
     }
 
     buildTypes {
