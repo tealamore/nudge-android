@@ -105,6 +105,19 @@ def open_app():
     time.sleep(1)
 
 
+def connect():
+    """Types the stand-in's address and key, unless they're still there from an earlier test."""
+    open_app()
+    tap("Settings")
+    if "Key (saved, type a new one to replace it)" in texts():
+        sh("input keyevent KEYCODE_BACK")
+        time.sleep(1)
+    else:
+        type_into("Address", f"http://10.0.2.2:{PORT}")
+        type_into("Key", KEY)
+        tap("Save")
+
+
 def phone_time():
     return float(sh("date +%s.%N").strip()[:14])
 
@@ -367,11 +380,7 @@ def asks_what_the_assistant_asks():
     """Over real HTTP: connects, answers, loses the assistant, and catches up when it's back."""
     fake, stop = fake_assistant.serve(PORT, KEY)
     try:
-        open_app()
-        tap("Settings")
-        type_into("Address", f"http://10.0.2.2:{PORT}")
-        type_into("Key", KEY)
-        tap("Save")
+        connect()
         find("Connected to your assistant")
         find("Nothing crossed off since 6:30. Study for 30 minutes?")
         picture("7-assistant-question")
