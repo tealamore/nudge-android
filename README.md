@@ -17,13 +17,33 @@ A chore that runs by itself, like laundry, is suggested first. Every number is i
 
 ## Install it on your phone
 
-You need [Android Studio](https://developer.android.com/studio) and a USB cable.
+Each time a pull request is merged, GitHub builds the app and signs it with your key. Every new version then installs over the last one and keeps your chores and settings.
 
-1. In Android Studio, choose **File > New > Project from Version Control** and paste this repository's address. Pick the branch you want at the bottom right.
-2. On the phone, open **Settings > About phone** and tap **Build number** seven times. Then turn on **Settings > System > Developer options > USB debugging**.
-3. Plug the phone in and allow the computer on its screen.
-4. Press the green **Run** button.
-5. When the app opens, allow notifications. Then turn **USB debugging** off again.
+### Once: make your key
+
+1. On your PC, start Docker Desktop, open PowerShell in a folder outside this repository, and run this. It asks you to make up a password.
+
+   ```powershell
+   docker run --rm -it -v "${PWD}:/key" -w /key eclipse-temurin:21 keytool -genkeypair -keystore nudge.p12 -storetype PKCS12 -alias nudge -keyalg RSA -keysize 4096 -validity 36500 -dname CN=Nudge
+   ```
+
+2. Copy the key as text:
+
+   ```powershell
+   [Convert]::ToBase64String([IO.File]::ReadAllBytes("$PWD/nudge.p12")) | Set-Clipboard
+   ```
+
+3. On GitHub, open this repository's **Settings > Secrets and variables > Actions**. Add a secret named `SIGNING_KEY` and paste the text. Add another named `SIGNING_PASSWORD` with your password. If something was merged before this, open **Actions**, choose the newest run and **Re-run all jobs**.
+4. Keep `nudge.p12` and its password somewhere safe, like your password manager. If you lose them, the next version can't install over the one you have.
+
+### Each version
+
+1. Merge the pull request and give GitHub a few minutes to build it.
+2. On your phone, open this repository's **Releases** page, signed in to GitHub, and download **nudge.apk** from the newest one.
+3. Open it. The first time, Android asks whether your browser may install apps.
+4. When the app opens, allow notifications.
+
+The **Run** button in Android Studio signs with a different key, so use it on an emulator and not on your phone.
 
 To hide chore names in notifications on the lock screen too, turn off sensitive notifications in the phone's own lock screen settings. The ring screen hides them unless you change it in the app's settings.
 
@@ -50,8 +70,8 @@ Without this step everything works, but questions only show when you open the ap
 
 1. At [console.firebase.google.com](https://console.firebase.google.com), create a project. You don't need Google Analytics.
 2. Add an Android app to it with the package name `com.tealamore.nudge`.
-3. Download `google-services.json` and put it in this project's `app` folder. Git ignores it, so it won't be uploaded.
-4. Press **Run** in Android Studio again.
+3. Download `google-services.json` and open it in Notepad. On GitHub, open this repository's **Settings > Secrets and variables > Actions**, add a secret named `FIREBASE_FILE`, and paste the whole file.
+4. Under **Actions**, open the newest run on `main` and choose **Re-run all jobs**. Then install the new version from **Releases**.
 
 The assistant needs its own Firebase file to send pushes. A push only says that there's something new. What it is comes straight from the assistant, so Google never sees it.
 

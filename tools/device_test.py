@@ -455,9 +455,12 @@ def shows_laundry_and_timers():
         time.sleep(2)
         picture("11-two-reminders")
         sh("cmd statusbar collapse")
-        tap("Answer")
-        tap("Completed" if "Library books are due at 5 PM" in texts() else "In the dryer")
-        wait_until(lambda: len(fake.answers) == 1, 10, "the answer arrives")
+        find("I'm starting to play")
+        for count in (1, 2):
+            tap("Answer")
+            tap("Completed" if "Library books are due at 5 PM" in texts() else "In the dryer")
+            wait_until(lambda: len(fake.answers) == count, 10, "the answer arrives")
+            find("I'm starting to play")
     finally:
         stop()
 

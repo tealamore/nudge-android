@@ -12,7 +12,7 @@ permissions:
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   build:
@@ -56,6 +56,19 @@ jobs:
           ./gradlew assembleDebug
           cp kept/app-debug.apk app/build/outputs/apk/debug/
           rm app/google-services.json
+
+      - name: Build the version for your phone, not signed yet
+        env:
+          FIREBASE_FILE: ${{ secrets.FIREBASE_FILE }}
+        run: |
+          if [ -n "$FIREBASE_FILE" ]; then printf '%s' "$FIREBASE_FILE" > app/google-services.json; fi
+          tools/patiently.sh ./gradlew assembleRelease
+          rm -f app/google-services.json
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: app-unsigned
+          path: app/build/outputs/apk/release/app-release-unsigned.apk
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -116,3 +129,46 @@ jobs:
           path: |
             device-screenshots/
             emulator.txt
+
+  # Signs what was just built and tested, and puts it on the Releases page. The key is only here:
+  # none of the project's own code or libraries runs in this job.
+  release:
+    name: Sign it and put it on the Releases page
+    needs: build
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    env:
+      SIGNING_KEY: ${{ secrets.SIGNING_KEY }}
+      SIGNING_PASSWORD: ${{ secrets.SIGNING_PASSWORD }}
+    steps:
+      - if: env.SIGNING_KEY == ''
+        run: echo "::notice::There's no signing key yet, so there's nothing to install. The README has the steps."
+
+      - if: env.SIGNING_KEY != ''
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: app-unsigned
+
+      - if: env.SIGNING_KEY != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tools="$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)"
+          trap 'rm -f "$RUNNER_TEMP/key.p12"' EXIT
+          (umask 077; printf '%s' "$SIGNING_KEY" | base64 --decode > "$RUNNER_TEMP/key.p12")
+          "$tools/zipalign" -P 16 -f 4 app-release-unsigned.apk aligned.apk
+          "$tools/apksigner" sign --ks "$RUNNER_TEMP/key.p12" --ks-type PKCS12 \
+            --ks-pass env:SIGNING_PASSWORD --out nudge.apk aligned.apk
+          "$tools/apksigner" verify --print-certs nudge.apk
+          number="$("$tools/aapt2" dump badging nudge.apk | sed -n "s/.*versionCode='\([0-9]*\)'.*/\1/p")"
+          export GH_REPO="$GITHUB_REPOSITORY"
+          # Running the same commit again replaces its file.
+          if gh release view "build-$number" > /dev/null 2>&1; then
+            gh release upload "build-$number" nudge.apk --clobber
+          else
+            gh release create "build-$number" nudge.apk --target "$GITHUB_SHA" --title "Build $number" \
+              --notes "Open nudge.apk on your phone to install it over the one you have."
+          fi
