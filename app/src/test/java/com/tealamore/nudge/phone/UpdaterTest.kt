@@ -131,6 +131,15 @@ class UpdaterTest {
     }
 
     @Test
+    fun `a file that was damaged while it waited is not installed`() {
+        ActivityScenario.launch(MainActivity::class.java).use { assertTrue(run()) }
+        File(app.cacheDir, "updates").listFiles()!!.single().writeText("something")
+        assertFalse(run())
+        assertEquals(0, sessions.size)
+        assertTrue(nudge.updater.refused)
+    }
+
+    @Test
     fun `paused, a test copy or nothing connected means no update`() {
         fake.status = fake.status.replace(""""updates": "on"""", """"updates": "paused"""")
         assertFalse(run())

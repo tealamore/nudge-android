@@ -40,7 +40,6 @@ import java.io.File
 import java.io.IOException
 import java.nio.file.Files
 import java.nio.file.StandardCopyOption
-import java.security.MessageDigest
 import java.time.Duration
 
 /** The assistant didn't answer as itself: no network, it's off, or something else is there. Try later. */
@@ -155,7 +154,6 @@ class AssistantClient(http: OkHttpClient, private val address: HttpUrl, private 
 
     private fun save(response: Response, offer: Offer, to: File) {
         val from = response.body?.byteStream() ?: throw WrongBuild()
-        val digest = MessageDigest.getInstance("SHA-256")
         var size = 0L
         to.outputStream().use { file ->
             val buffer = ByteArray(64 * 1024)
@@ -163,13 +161,12 @@ class AssistantClient(http: OkHttpClient, private val address: HttpUrl, private 
                 val read = from.read(buffer)
                 if (read < 0) break
                 size += read
+                // Never more than was offered, whatever keeps coming.
                 if (size > offer.size) throw WrongBuild()
-                digest.update(buffer, 0, read)
                 file.write(buffer, 0, read)
             }
         }
-        val sha256 = digest.digest().joinToString("") { "%02x".format(it) }
-        if (size != offer.size || sha256 != offer.sha256) throw WrongBuild()
+        if (!offer.isIn(to)) throw WrongBuild()
     }
 
     /** For calls where leaving a field out means something else than sending null. */

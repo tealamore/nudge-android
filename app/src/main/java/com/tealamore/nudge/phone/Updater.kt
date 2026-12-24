@@ -94,8 +94,9 @@ class Updater(
                     return false
                 }
             }
-            val fits = isThisApp(build, offer.version)
-            if (fits && busy()) return true
+            if (busy()) return true
+            // Checked right before installing, because the file may have waited here for a while.
+            val fits = offer.isIn(build) && isThisApp(build, offer.version)
             saved.update { it.copy(tried = offer.version, triedAt = now(), refused = !fits) }
             if (fits) install(build) else clean()
             false

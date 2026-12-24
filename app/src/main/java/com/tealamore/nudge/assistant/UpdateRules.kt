@@ -5,11 +5,28 @@ import com.tealamore.nudge.contract.Alert
 import com.tealamore.nudge.contract.Time
 import com.tealamore.nudge.contract.Update
 import kotlinx.serialization.Serializable
+import java.io.File
+import java.security.MessageDigest
 import java.time.Duration
 import java.time.Instant
 
 /** A build the assistant has for this app, once everything it says about it makes sense. */
 data class Offer(val version: Int, val sha256: String, val size: Long) {
+    /** Whether [build] is exactly what was offered. */
+    fun isIn(build: File): Boolean {
+        if (build.length() != size) return false
+        val digest = MessageDigest.getInstance("SHA-256")
+        build.inputStream().use { from ->
+            val buffer = ByteArray(64 * 1024)
+            while (true) {
+                val read = from.read(buffer)
+                if (read < 0) break
+                digest.update(buffer, 0, read)
+            }
+        }
+        return digest.digest().joinToString("") { "%02x".format(it) } == sha256
+    }
+
     companion object {
         private val SHA_256 = Regex("[0-9a-f]{64}")
         private const val LARGEST = 200L * 1024 * 1024
