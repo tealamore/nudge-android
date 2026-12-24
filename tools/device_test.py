@@ -222,10 +222,10 @@ def make_it_light():
     sh("settings put secure show_ime_with_hard_keyboard 0")
 
 
-def play_one_minute(chore="Laundry, 10 min"):
+def play(plan="1 min", chore="Laundry, 10 min"):
     open_app()
     tap("I'm starting to play")
-    tap("1 min")
+    tap(plan)
     started = phone_time()
     tap(chore)
     return started
@@ -246,6 +246,7 @@ def first_run():
     find("Laundry, 10 min")
     tap("Settings")
     type_into("60", "1")
+    type_into("120", "5")
     picture("2-settings")
     tap("Save")
     picture("3-main")
@@ -254,18 +255,18 @@ def first_run():
 def rings_on_a_locked_sleeping_phone():
     """The app isn't running, the phone is locked with a PIN and forced into deep sleep."""
     sh(f"locksettings set-pin {PIN}")
-    started = play_one_minute()
+    started = play("5 min")
     sh("input keyevent KEYCODE_HOME")
     lock()
     # Only the app's process, as Android does when it needs the memory. The alarm has to start it.
     wait_until(lambda: not sh(f"am kill {APP}; pidof {APP}", check=False).strip(), 20, "the app isn't running")
     sh("dumpsys battery unplug")
     # Android stays out of deep sleep when an alarm clock is due within 30 minutes. This turns that
-    # help off, so the ring has to come through deep sleep by itself.
+    # off. Android still wakes a few minutes before an alarm clock, which can't be turned off.
     sh("settings put global device_idle_constants min_time_to_alarm=1000")
     wait_until(deeply_asleep, 20, "the phone goes into deep sleep")
-    wait_until(ringing, 90, "it rings in deep sleep")
-    late = phone_time() - (started + 60)
+    wait_until(ringing, 330, "it rings after deep sleep")
+    late = phone_time() - (started + 300)
     print(f"    rang about {late:.0f} seconds after it was due")
     assert -3 < late < 15, f"It rang {late:.0f} seconds off"
     wait_until(awake, 10, "the screen turns on")
@@ -313,7 +314,7 @@ def snoozes_from_the_notification_while_in_use():
 def keeps_the_alarm_through_a_time_zone_change():
     open_app()
     tap("I'm starting to play")
-    tap("2 hours")
+    tap("5 min")
     before = ring_alarm()
     assert before, "No alarm is set"
     was = sh("getprop persist.sys.timezone").strip() or "GMT"
@@ -332,7 +333,7 @@ def keeps_the_alarm_through_a_time_zone_change():
 
 def rings_after_a_restart():
     """A restart wipes every alarm. The app sets its own again."""
-    started = play_one_minute()
+    started = play()
     sh("input keyevent KEYCODE_HOME")
     adb("reboot")
     adb("wait-for-disconnect")
@@ -487,7 +488,7 @@ def says_so_when_permissions_are_off():
     sh("input keyevent KEYCODE_HOME")
     open_app()
     find("Full-screen alerts are off. Breaks still ring, but only as a notification.")
-    play_one_minute()
+    play()
     sh("input keyevent KEYCODE_HOME")
     lock()
     wait_until(ringing, 90, "it still rings with full-screen alerts off")
@@ -536,6 +537,7 @@ def start_over():
     tap("Add")
     tap("Settings")
     type_into("60", "1")
+    type_into("120", "5")
     tap("Save")
 
 
