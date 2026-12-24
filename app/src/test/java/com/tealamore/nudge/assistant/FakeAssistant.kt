@@ -59,7 +59,11 @@ class FakeAssistant : AutoCloseable {
         {"rest_until": null, "quiet_hours": {"start": "22:30", "end": "08:30"}, "quiet_now": false,
          "nudges_today": 2, "nudge_cap": 6, "nudge_engine": "shadow",
          "asana": {"on": true, "last_sync": "2026-12-24T01:00:00Z", "failures": 0}, "weather_updated_at": null,
-         "updates": "on", "versions": {"assistant": 40, "app": null, "watcher": 38, "addon": "1.0.42"}}
+         "updates": "on", "versions": [
+            {"part": "assistant", "device": null, "version": 40, "seen_at": null},
+            {"part": "app", "device": "main", "version": 41, "seen_at": "2026-12-24T00:50:00Z"},
+            {"part": "watcher", "device": "laptop", "version": 38, "seen_at": "2026-12-24T00:55:00Z"},
+            {"part": "watcher", "device": "main", "version": 0, "seen_at": "2026-12-24T00:56:00Z"}]}
     """
 
     /** The build it hands out, and what it says about it. */
@@ -133,7 +137,7 @@ class FakeAssistant : AutoCloseable {
             )
             request.path == "/v1/status" -> json(status)
             request.path!!.startsWith("/v1/updates/app?have=") ->
-                json(ContractJson.encodeToString(Update.serializer(), build?.second ?: Update()))
+                json(ContractJson.encodeToString(Update.serializer(), build?.second.takeIf { "paused" !in status } ?: Update()))
             build != null && request.path == "/v1/updates/app/${build!!.second.version}/file" -> {
                 val response = MockResponse().setBody(Buffer().write(build!!.first))
                 if (loseNextReply) {

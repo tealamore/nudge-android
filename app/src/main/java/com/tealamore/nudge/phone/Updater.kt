@@ -80,8 +80,7 @@ class Updater(
         val client = client()
         if (!isOn() || client == null) return false
         return try {
-            // Paused holds a build that's already here too.
-            if (client.status().updates == PAUSED) return false
+            // While updates are paused the assistant offers nothing, so a build that's already here waits too.
             val offer = Offer.of(client.update(have()), have()) ?: return false
             if (!UpdateRules.mayTry(saved.read(), offer.version, now())) return false
             val build = File(folder, "${offer.version}-${offer.sha256.take(12)}.apk")
