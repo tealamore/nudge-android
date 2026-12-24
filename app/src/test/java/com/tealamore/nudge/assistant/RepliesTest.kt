@@ -82,10 +82,7 @@ class RepliesTest {
     @Test
     fun `every call and every kind of question was recorded`() {
         assertEquals(types.keys, recorded.map { it.call }.toSet())
-        val kinds = recorded.filter { it.call == "GET /v1/questions?status=recent" }
-            .flatMap { it.body.jsonObject.getValue("questions").jsonArray }.map { it.jsonObject.text("kind") }
-        // The assistant makes every kind the same way. These need a longer game than the recording plays.
-        assertEquals(listOf(Kind.AFTER_BLOCKER, Kind.TINY_TASK, Kind.IN_PROGRESS, Kind.NOTICE), Kind.SHOWN - kinds.toSet())
+        assertEquals(emptyList<String>(), Kind.SHOWN - buildSet { recorded.forEach { addKinds(it.body) } })
     }
 
     @Test
@@ -94,9 +91,16 @@ class RepliesTest {
             val type = if (reply.status in 200..299) types.getValue(reply.call) else ErrorReply.serializer()
             if (type != null) assertSame(reply.call, readAndWrite(type, reply.body), reply.body)
         }
-        // The recording's assistant didn't have a newer build to hand out.
-        val unseen = setOf("GET /v1/updates/app sha256", "GET /v1/updates/app size")
-        assertEquals("the app waits for something that's never sent", unseen, missing - sent)
+        assertEquals("the app waits for something that's never sent", emptySet<String>(), missing - sent)
+    }
+
+    /** The kinds of the questions in a reply. Only a question has both a kind and options. */
+    private fun MutableSet<String>.addKinds(from: JsonElement) {
+        if (from is JsonArray) from.forEach { addKinds(it) }
+        if (from is JsonObject) {
+            if ("options" in from) add(from.text("kind"))
+            from.values.forEach { addKinds(it) }
+        }
     }
 
     private val sent = mutableSetOf<String>()
@@ -196,7 +200,9 @@ class RepliesTest {
             is JsonObject -> {
                 val objects = real.filterIsInstance<JsonObject>()
                 assertTrue("$where is never an object", objects.isNotEmpty())
-                assertEquals("$where: other fields", objects.flatMap { it.keys }.toSet(), fake.keys)
+                // Most replies always have the same fields. The one about updates has fewer when there is none.
+                val fits = objects.map { it.keys }.toSet()
+                assertTrue("$where: ${fake.keys} instead of one of $fits", fake.keys in fits)
                 fake.forEach { (name, value) -> assertFits("$where $name", value, objects.mapNotNull { it[name] }) }
             }
             is JsonArray -> {
