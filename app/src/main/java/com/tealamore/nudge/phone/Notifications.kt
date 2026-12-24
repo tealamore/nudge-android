@@ -24,13 +24,14 @@ import com.tealamore.nudge.contract.Kind
 import com.tealamore.nudge.contract.Opt
 import com.tealamore.nudge.contract.Option
 import com.tealamore.nudge.contract.Question
+import com.tealamore.nudge.data.AppSettings
 import com.tealamore.nudge.ui.MainActivity
 import com.tealamore.nudge.ui.QuestionActivity
 import java.time.Duration
 import java.time.Instant
 
 /** Shows the current question and note as notifications: one that rings, one normal, one silent. */
-class Notifications(private val context: Context, private val showNames: () -> Boolean) {
+class Notifications(private val context: Context, private val settings: () -> AppSettings) {
 
     private val manager = NotificationManagerCompat.from(context)
 
@@ -101,9 +102,7 @@ class Notifications(private val context: Context, private val showNames: () -> B
             .setSilent(question.alert == Alert.SILENT)
             // Swapped in on the lock screen when your phone hides sensitive notifications.
             .setPublicVersion(publicVersion(question, channel))
-        question.expiresAt?.let {
-            builder.setTimeoutAfter(Duration.between(Instant.now(), it).toMillis().coerceAtLeast(1))
-        }
+        lastsFor(question)?.let { builder.setTimeoutAfter(it.toMillis().coerceAtLeast(1)) }
         // Without the question its buttons would make no sense, and some name a chore. The ring's don't.
         if (names || rings) quickOptions(question).forEach { builder.addAction(action(question, it)) }
         if (rings) {
@@ -121,7 +120,18 @@ class Notifications(private val context: Context, private val showNames: () -> B
      * A phone that shows notifications in full while it's locked would show the chore too, public
      * version or not. On such a phone no notification names one, unless Settings allows it.
      */
-    private fun namesAllowed() = showNames() || !phoneShowsThemLocked(context)
+    private fun namesAllowed() = settings().showOnLockScreen || !phoneShowsThemLocked(context)
+
+    /**
+     * Until it runs out, or null for no end. A ring always ends: the assistant may give it no end,
+     * and may be gone by the time it should stop. The question itself still waits in the app.
+     */
+    private fun lastsFor(question: Question): Duration? {
+        val left = question.expiresAt?.let { Duration.between(Instant.now(), it) }
+        if (question.alert != Alert.RING) return left
+        val longest = Duration.ofMinutes(settings().breaks.longestRingMinutes.toLong())
+        return if (left == null || left > longest) longest else left
+    }
 
     private fun publicVersion(question: Question, channel: String): Notification =
         NotificationCompat.Builder(context, channel)

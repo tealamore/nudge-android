@@ -64,6 +64,7 @@
     <string name="complete">Complete</string>
     <string name="complete_task">Complete %1$s</string>
     <string name="completed_task">Completed: %1$s</string>
+    <string name="not_completed">Your assistant didn\'t record %1$s as completed. Try it again from your list.</string>
     <string name="too_late">Too late to undo. %1$s is already completed in Asana.</string>
     <string name="late_since">late since %1$s</string>
 
