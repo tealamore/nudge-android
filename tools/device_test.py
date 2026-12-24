@@ -49,7 +49,7 @@ def find(text, wait=20):
     until = time.time() + wait
     while time.time() < until:
         for node in nodes():
-            if text in (node.get("text"), node.get("content-desc")):
+            if text in (node.get("text"), node.get("content-desc"), node.get("hint")):
                 return node
         time.sleep(0.5)
     raise AssertionError(f'"{text}" is not on screen. On screen: {texts()}')
@@ -65,7 +65,6 @@ def type_into(node_text, value):
     tap(node_text)
     sh("input keyevent KEYCODE_MOVE_END " + "KEYCODE_DEL " * 5)
     sh(f"input text '{value}'")
-    sh("input keyevent KEYCODE_ESCAPE", check=False)
     time.sleep(0.5)
 
 
@@ -84,33 +83,27 @@ def phone_time():
     return float(sh("date +%s.%N").strip()[:14])
 
 
-def alarms():
-    """When each of the app's alarms is due, as seconds since 1970, with its name."""
+def ring_alarm():
+    """When the app's alarm clock is due, in milliseconds since 1970, or None."""
     dump = sh("dumpsys alarm")
-    found = {}
-    for block in re.split(r"\n\s+(?=(?:RTC|ELAPSED)[A-Z_]* #\d+: Alarm\{)", dump):
-        name = re.search(r"tag=\S*?" + re.escape(APP) + r"[./]?\S*?(RING|TICK)\b", block)
-        when = re.search(r"origWhen[= ](\d{13}|\d{4}-\d\d-\d\d \d\d:\d\d:\d\d(?:\.\d+)?)", block)
-        if name and when:
-            found[name.group(1)] = when.group(1)
-    return found
+    if f"{APP}.RING" not in dump:
+        return None
+    match = re.search(r"Next alarm clock information:.*?time:(\d{13})", dump, re.S)
+    return int(match.group(1)) if match else None
 
 
-def next_alarm_clock():
-    match = re.search(r"mNextAlarmClockForUser|Next alarm clock information", sh("dumpsys alarm"))
-    return bool(match) and APP in sh("dumpsys alarm")
+def notifications():
+    """The app's notifications that are up right now, as Android describes them."""
+    dump = sh("dumpsys notification --noredact")
+    return [block for block in dump.split("mArchive")[0].split("NotificationRecord(")[1:] if f"pkg={APP}" in block]
 
 
 def ringing():
-    dump = sh("dumpsys notification --noredact")
-    return any(APP in block and "category=alarm" in block and "INSISTENT" in block
-               for block in dump.split("NotificationRecord("))
+    return any("category=alarm" in block and "INSISTENT" in block for block in notifications())
 
 
 def notification_showing(text):
-    dump = sh("dumpsys notification --noredact")
-    current = dump.split("Notification List:")[-1].split("mArchive")[0]
-    return any(APP in block and text in block for block in current.split("NotificationRecord("))
+    return any(text in block for block in notifications())
 
 
 def on_top():
@@ -138,21 +131,44 @@ def lock():
     assert not awake(), "The screen should be off"
 
 
+def locked():
+    return bool(re.search(r"keyguardshowing=true", sh("dumpsys activity activities"), re.I)) or "Lock screen" in texts()
+
+
 def unlock():
-    sh("input keyevent KEYCODE_WAKEUP")
-    time.sleep(1)
-    sh("wm dismiss-keyguard", check=False)
-    time.sleep(1)
-    if "isKeyguardShowing=true" in sh("dumpsys window") or "mKeyguardShowing=true" in sh("dumpsys activity activities"):
+    for _ in range(6):
+        sh("input keyevent KEYCODE_WAKEUP")
+        sh("wm dismiss-keyguard", check=False)
+        time.sleep(2)
+        if not locked():
+            return
+        # Android asks for the PIN now.
         sh(f"input text {PIN}")
         sh("input keyevent KEYCODE_ENTER")
         time.sleep(2)
+    raise AssertionError(f"The phone stays locked: {texts()}")
 
 
 def wait_for_boot():
     adb("wait-for-device", timeout=300)
     wait_until(lambda: sh("getprop sys.boot_completed", check=False).strip() == "1", 300, "the phone starts up")
-    time.sleep(5)
+    # Everything starts at once after boot, and on a small computer that can take minutes.
+    started = time.time()
+    while time.time() - started < 240 and float(sh("cat /proc/loadavg").split()[0]) > 4:
+        time.sleep(5)
+    print(f"    settled after {time.time() - started:.0f} seconds, load {sh('cat /proc/loadavg').strip()}")
+    if "Wait" in texts():
+        tap("Wait")
+
+
+def make_it_light():
+    """The same screen as a Pixel 7a with a quarter of the pixels to draw, and nothing in the way."""
+    sh("wm size 540x1200")
+    sh("wm density 210")
+    sh("settings put global hide_error_dialogs 1")
+    for scale in ("window_animation_scale", "transition_animation_scale", "animator_duration_scale"):
+        sh(f"settings put global {scale} 0")
+    sh("settings put secure show_ime_with_hard_keyboard 0")
 
 
 def play_one_minute(chore="Laundry, 10 min"):
@@ -193,7 +209,7 @@ def rings_on_a_locked_sleeping_phone():
     sh(f"am kill {APP}")
     sh("dumpsys battery unplug")
     print("   ", sh("dumpsys deviceidle force-idle deep").strip())
-    assert "mState=IDLE" in sh("dumpsys deviceidle"), "The phone should be in deep sleep"
+    assert sh("dumpsys deviceidle get deep").strip() == "IDLE", "The phone should be in deep sleep"
     wait_until(ringing, 90, "it rings in deep sleep")
     late = phone_time() - (started + 60)
     print(f"    rang about {late:.0f} seconds after it was due")
@@ -214,8 +230,9 @@ def rings_on_a_locked_sleeping_phone():
     unlock()
     open_app()
     tap("Answer")
-    tap("Completed")
+    tap("Stop for now")
     tap("I've stopped")
+    find("I'm starting to play")
 
 
 def snoozes_from_the_notification_while_in_use():
@@ -235,34 +252,38 @@ def snoozes_from_the_notification_while_in_use():
     sh("cmd statusbar collapse")
     open_app()
     assert any("Next break at" in t and "Water plants" in t for t in texts()), texts()
+    tap("I've stopped playing")
 
 
 def keeps_the_alarm_through_a_time_zone_change():
-    before = alarms()
-    assert "RING" in before, f"No alarm is set: {before}"
-    was = sh("getprop persist.sys.timezone").strip()
-    count_before = sh(f"dumpsys alarm | grep -c {APP}").strip()
-    sh("cmd alarm set-timezone Asia/Tokyo", check=False)
+    open_app()
+    tap("I'm starting to play")
+    tap("2 hours")
+    before = ring_alarm()
+    assert before, "No alarm is set"
+    was = sh("getprop persist.sys.timezone").strip() or "GMT"
+    sh("cmd alarm set-timezone Asia/Tokyo")
     time.sleep(3)
-    after = alarms()
-    print(f"    {was}, {before} -> {sh('getprop persist.sys.timezone').strip()}, {after} ({count_before})")
-    assert "RING" in after
-    sh(f"cmd alarm set-timezone {was or 'America/New_York'}", check=False)
-    time.sleep(2)
-    assert alarms()["RING"] == before["RING"], "The alarm moved with the time zone"
+    after = ring_alarm()
+    zone = sh("getprop persist.sys.timezone").strip()
+    sh(f"cmd alarm set-timezone {was}")
+    print(f"    {was} {before} -> {zone} {after}")
+    assert zone == "Asia/Tokyo" and after == before, "The alarm moved with the time zone"
+    open_app()
+    tap("Answer")
+    tap("Laundry, 10 min")
+    tap("I've stopped playing")
 
 
 def rings_after_a_restart():
     """A restart wipes every alarm. The app sets its own again."""
-    open_app()
-    tap("I've stopped playing")
     started = play_one_minute()
     sh("input keyevent KEYCODE_HOME")
     adb("reboot")
-    time.sleep(5)
+    adb("wait-for-disconnect")
     wait_for_boot()
     unlock()
-    wait_until(lambda: "RING" in alarms() or ringing(), 60, "the alarm is set again after a restart")
+    wait_until(lambda: ring_alarm() or ringing(), 60, "the alarm is set again after a restart")
     late = phone_time() - (started + 60)
     print(f"    back {late:.0f} seconds after the ring was due")
     wait_until(ringing, 90, "it rings after a restart")
@@ -309,25 +330,63 @@ TESTS = [
 ]
 
 
+def start_over():
+    """After a failed test, a clean app again, so the next ones still say something."""
+    sh("cmd statusbar collapse")
+    sh("dumpsys deviceidle unforce", check=False)
+    unlock()
+    sh(f"pm clear {APP}")
+    sh(f"pm grant {APP} android.permission.POST_NOTIFICATIONS")
+    open_app()
+    type_into("Chore", "Laundry")
+    type_into("Min", "10")
+    tap("Add")
+    tap("Settings")
+    type_into("60", "1")
+    tap("Save")
+
+
+def explain():
+    """What the phone looked like when a test failed."""
+    for name, look in {
+        "on screen": texts, "on top": on_top, "locked": locked, "alarm": ring_alarm, "awake": awake,
+        "notifications": lambda: [block[:400] for block in notifications()],
+        "crashes": lambda: adb("logcat", "-d", "-b", "crash", check=False)[-3000:],
+        "app log": lambda: sh(f"logcat -d --pid=$(pidof {APP}) | tail -25", check=False),
+    }.items():
+        try:
+            print(f"    {name}: {look()}")
+        except Exception as problem:
+            print(f"    {name}: {problem}")
+
+
 def main():
     adb("wait-for-device")
-    assert sh("getprop ro.kernel.qemu").strip() == "1" or sh("getprop ro.boot.qemu").strip() == "1", \
+    assert "1" in (sh("getprop ro.kernel.qemu").strip(), sh("getprop ro.boot.qemu").strip()), \
         "This wipes the app's data, so it only runs on an emulator."
     wait_for_boot()
-    print("Android", sh("getprop ro.build.version.release").strip(), sh("wm size").strip())
+    make_it_light()
+    print("Android", sh("getprop ro.build.version.release").strip(), sh("wm size").strip(), sh("wm density").strip())
     adb("uninstall", APP, check=False)
     adb("install", sys.argv[1])
     adb("logcat", "-c", check=False)
+    failed = []
     for test in TESTS:
         print("RUN ", test.__name__, flush=True)
         try:
             test()
-        except Exception:
+            print("PASS", test.__name__, flush=True)
+        except Exception as problem:
+            failed.append(test.__name__)
+            print("FAIL", test.__name__, repr(problem), flush=True)
             picture(f"failed-{test.__name__}")
-            print(adb("logcat", "-d", "-b", "crash", check=False)[-4000:])
-            raise
-        print("PASS", test.__name__, flush=True)
-    print(f"All {len(TESTS)} passed")
+            explain()
+            try:
+                start_over()
+            except Exception as again:
+                print("    and starting over failed:", repr(again), flush=True)
+    print(f"{len(TESTS) - len(failed)} of {len(TESTS)} passed. Failed: {failed or 'none'}")
+    sys.exit(1 if failed else 0)
 
 
 if __name__ == "__main__":
