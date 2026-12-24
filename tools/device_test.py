@@ -206,8 +206,12 @@ def rings_on_a_locked_sleeping_phone():
     started = play_one_minute()
     sh("input keyevent KEYCODE_HOME")
     lock()
-    sh(f"am kill {APP}")
+    # Only the app's process, as Android does when it needs the memory. The alarm has to start it.
+    wait_until(lambda: not sh(f"am kill {APP}; pidof {APP}", check=False).strip(), 20, "the app isn't running")
     sh("dumpsys battery unplug")
+    # Android stays out of deep sleep when an alarm clock is due within 30 minutes. This turns that
+    # help off, so the ring has to come through deep sleep by itself.
+    sh("settings put global device_idle_constants min_time_to_alarm=1000")
     print("   ", sh("dumpsys deviceidle force-idle deep").strip())
     assert sh("dumpsys deviceidle get deep").strip() == "IDLE", "The phone should be in deep sleep"
     wait_until(ringing, 90, "it rings in deep sleep")
@@ -227,6 +231,7 @@ def rings_on_a_locked_sleeping_phone():
     assert notification_showing("Paused for: Laundry")
     sh("dumpsys deviceidle unforce")
     sh("dumpsys battery reset")
+    sh("settings delete global device_idle_constants")
     unlock()
     open_app()
     tap("Answer")
@@ -334,6 +339,8 @@ def start_over():
     """After a failed test, a clean app again, so the next ones still say something."""
     sh("cmd statusbar collapse")
     sh("dumpsys deviceidle unforce", check=False)
+    sh("dumpsys battery reset")
+    sh("settings delete global device_idle_constants")
     unlock()
     sh(f"pm clear {APP}")
     sh(f"pm grant {APP} android.permission.POST_NOTIFICATIONS")
