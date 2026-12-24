@@ -220,14 +220,18 @@ class Assistant(
         client.openQuestions()
     } catch (e: Rejected) {
         null
+    } catch (e: Unreadable) {
+        null
     }
 
-    /** An older assistant may not have this call yet, and the rest should still work. */
+    /** An older assistant may not have this call yet, or a newer one another reply. The rest should still work. */
     private fun optional(call: () -> Unit) {
         try {
             call()
         } catch (e: Rejected) {
             // Nothing to show. The next sync asks again.
+        } catch (e: Unreadable) {
+            // The same, from a newer assistant than this version knows.
         }
     }
 
