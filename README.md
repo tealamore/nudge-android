@@ -17,7 +17,7 @@ A chore that runs by itself, like laundry, is suggested first. Every number is i
 
 ## Install it on your phone
 
-Each time something is merged, GitHub builds the app and signs it with your key. Every new version then installs over the last one and keeps your chores and settings.
+Each time a pull request is merged, GitHub builds the app and signs it with your key. Every new version then installs over the last one and keeps your chores and settings.
 
 ### Once: make your key
 
@@ -33,12 +33,12 @@ Each time something is merged, GitHub builds the app and signs it with your key.
    [Convert]::ToBase64String([IO.File]::ReadAllBytes("$PWD/nudge.p12")) | Set-Clipboard
    ```
 
-3. On GitHub, open this repository's **Settings > Secrets and variables > Actions**. Add a secret named `SIGNING_KEY` and paste the text. Add another named `SIGNING_PASSWORD` with your password.
+3. On GitHub, open this repository's **Settings > Secrets and variables > Actions**. Add a secret named `SIGNING_KEY` and paste the text. Add another named `SIGNING_PASSWORD` with your password. If something was merged before this, open **Actions**, choose the newest run and **Re-run all jobs**.
 4. Keep `nudge.p12` and its password somewhere safe, like your password manager. If you lose them, the next version can't install over the one you have.
 
 ### Each version
 
-1. Merge a pull request and give GitHub a few minutes to build it.
+1. Merge the pull request and give GitHub a few minutes to build it.
 2. On your phone, open this repository's **Releases** page, signed in to GitHub, and download **nudge.apk** from the newest one.
 3. Open it. The first time, Android asks whether your browser may install apps.
 4. When the app opens, allow notifications.

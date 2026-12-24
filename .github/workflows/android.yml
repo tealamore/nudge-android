@@ -164,5 +164,11 @@ jobs:
             --ks-pass env:SIGNING_PASSWORD --out nudge.apk aligned.apk
           "$tools/apksigner" verify --print-certs nudge.apk
           number="$("$tools/aapt2" dump badging nudge.apk | sed -n "s/.*versionCode='\([0-9]*\)'.*/\1/p")"
-          gh release create "build-$number" nudge.apk --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
-            --title "Build $number" --notes "Open nudge.apk on your phone to install it over the one you have."
+          export GH_REPO="$GITHUB_REPOSITORY"
+          # Running the same commit again replaces its file.
+          if gh release view "build-$number" > /dev/null 2>&1; then
+            gh release upload "build-$number" nudge.apk --clobber
+          else
+            gh release create "build-$number" nudge.apk --target "$GITHUB_SHA" --title "Build $number" \
+              --notes "Open nudge.apk on your phone to install it over the one you have."
+          fi
