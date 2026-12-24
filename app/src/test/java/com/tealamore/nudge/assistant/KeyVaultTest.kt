@@ -8,6 +8,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import java.io.File
+import java.security.ProviderException
 
 class KeyVaultTest {
 
@@ -30,6 +31,16 @@ class KeyVaultTest {
         assertNull(KeyVault(file, TestSealer()).read())
         file.writeBytes(ByteArray(3))
         assertNull(KeyVault(file, TestSealer()).read())
+    }
+
+    @Test
+    fun `a broken key store counts as no key, and the app stays up`() {
+        KeyVault(file, TestSealer()).save("secret")
+        val broken = object : Sealer {
+            override fun seal(plain: ByteArray) = throw ProviderException()
+            override fun open(sealed: ByteArray) = throw ProviderException()
+        }
+        assertNull(KeyVault(file, broken).read())
     }
 
     @Test
