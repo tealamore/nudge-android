@@ -3,10 +3,9 @@ plugins {
     alias(libs.plugins.kotlin.serialization)
 }
 
-// Android only installs a build over one with a lower number. The time of the commit always goes up,
-// and is the same wherever it's built. Counted from 2026, which leaves room until 2094.
-val secondsSince2026 = providers.exec { commandLine("git", "log", "-1", "--format=%ct") }
-    .standardOutput.asText.map { (it.trim().toLong() - 1_767_225_600).toInt() }
+// Android only installs a build over one with a lower number. On main, GitHub gives the number of
+// its run, which always goes up. Any other build is a test copy, number 1.
+val version = providers.environmentVariable("APP_VERSION").map { it.toInt() }.getOrElse(1)
 
 android {
     namespace = "com.tealamore.nudge"
@@ -19,8 +18,8 @@ android {
         // The Pixel 7a shipped with Android 13.
         minSdk = 33
         targetSdk = 36
-        versionCode = secondsSince2026.get()
-        versionName = "1.0"
+        versionCode = version
+        versionName = "1.0.$version"
     }
 
     buildTypes {
