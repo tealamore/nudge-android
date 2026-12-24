@@ -84,6 +84,10 @@ class FakeAssistant : AutoCloseable {
     @Volatile
     var broken: (() -> MockResponse)? = null
 
+    /** Turns down every answer with this status, and keeps the question open. */
+    @Volatile
+    var refuseAnswers: Int? = null
+
     var undoUntil = "2026-12-24T01:30:30Z"
 
     private val replies = mutableMapOf<String, String>()
@@ -121,7 +125,8 @@ class FakeAssistant : AutoCloseable {
             path.size == 3 && path[1] == "questions" && request.method == "GET" ->
                 questions[path[2]]?.let { json(ContractJson.encodeToString(Question.serializer(), it)) }
                     ?: error(404, "unknown_question")
-            path.size == 4 && path[1] == "questions" && path[3] == "answer" -> answer(path[2], request)
+            path.size == 4 && path[1] == "questions" && path[3] == "answer" ->
+                refuseAnswers?.let { error(it, "bad_field") } ?: answer(path[2], request)
             !hasTaskCalls -> error(404, "no_such_path")
             request.path == "/v1/questions?status=open" && hasReminders -> json(
                 ContractJson.encodeToString(

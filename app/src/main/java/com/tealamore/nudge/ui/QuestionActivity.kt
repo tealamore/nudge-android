@@ -46,6 +46,9 @@ class QuestionActivity : AppCompatActivity() {
     private var shown: Question? = null
     private var lockedWhenShown = false
 
+    /** "Sending…" is on screen in place of the question. */
+    private var sending = false
+
     /** Which side asked. Its next question replaces this one on the screen. */
     private var fromAssistant = false
     private var assistantQuestion: String? = null
@@ -82,7 +85,7 @@ class QuestionActivity : AppCompatActivity() {
     override fun onResume() {
         super.onResume()
         // Unlocked since it was drawn, so the names can show now.
-        shown?.let { if (lockedWhenShown && !isLocked()) draw(it) }
+        shown?.let { if (lockedWhenShown && !isLocked() && !sending) draw(it) }
     }
 
     /** Opened by a tap on "Not this" in a notification: that tap is the answer. */
@@ -105,6 +108,8 @@ class QuestionActivity : AppCompatActivity() {
         val question = assistant.question(assistantQuestion) ?: assistant.question(assistant.next)
         when {
             question != null -> {
+                // The same question again, because the assistant couldn't use the answer.
+                if (sending && assistant.notTaken) toast(getString(R.string.not_taken))
                 assistantQuestion = question.id
                 follow(question)
             }
@@ -114,7 +119,10 @@ class QuestionActivity : AppCompatActivity() {
                 toast(getString(R.string.answer_saved))
                 finish()
             }
-            else -> follow(null)
+            else -> {
+                if (sending && assistant.notTaken) toast(getString(R.string.not_taken))
+                follow(null)
+            }
         }
     }
 
@@ -125,7 +133,7 @@ class QuestionActivity : AppCompatActivity() {
                 else if (!fromAssistant) nudge.state.value.note?.takeUnless { keepPrivate() }?.let(::toast)
                 finish()
             }
-            question.id == shown?.id -> Unit
+            question.id == shown?.id && !sending -> Unit
             // You're off doing the chore. Its buttons wait in the notification and the app.
             question.kind == Kind.IN_PROGRESS && shown != null -> {
                 if (!keepPrivate()) toast(question.text)
@@ -143,6 +151,7 @@ class QuestionActivity : AppCompatActivity() {
 
     private fun drawSending() {
         showOverLockScreen(false)
+        sending = true
         shown = shown ?: Question(id = "", kind = "", text = "")
         binding.text.setText(R.string.sending)
         binding.why.isVisible = false
@@ -153,6 +162,7 @@ class QuestionActivity : AppCompatActivity() {
     }
 
     private fun draw(question: Question) {
+        sending = false
         showOverLockScreen(question.alert == Alert.RING && question.kind == Kind.TIME_UP)
         val hide = keepPrivate()
         lockedWhenShown = hide

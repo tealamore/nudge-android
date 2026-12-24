@@ -182,12 +182,14 @@ class MainActivity : AppCompatActivity() {
             }
         }
         val undo = assistant.undo
-        binding.undoBar.isVisible = undo != null || assistant.tooLate != null || assistant.notCompleted != null
+        binding.undoBar.isVisible =
+            undo != null || assistant.tooLate != null || assistant.notCompleted != null || assistant.notTaken
         binding.undo.isVisible = undo != null && assistant.notCompleted == null
         binding.undoText.text = when {
             assistant.notCompleted != null -> getString(R.string.not_completed, assistant.notCompleted)
             undo != null -> getString(R.string.completed_task, undo.name)
             assistant.tooLate != null -> getString(R.string.too_late, assistant.tooLate)
+            assistant.notTaken -> getString(R.string.not_taken)
             else -> null
         }
     }

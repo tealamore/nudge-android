@@ -11,6 +11,7 @@ import com.tealamore.nudge.contract.Task
 import com.tealamore.nudge.data.JsonFile
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
@@ -232,6 +233,34 @@ class TasksTest {
         fake.broken = null
         assistant.complete("c2", study)
         assertNull(state.notCompleted)
+    }
+
+    @Test
+    fun `an answer the assistant can't use says so once, and the question stays`() {
+        fake.ask("m1", "morning", "bump", "keep")
+        assistant.sync()
+        fake.refuseAnswers = 400
+        assistant.answer("m1", Answer("a1", "bump", taskGids = listOf("1"), answeredAt = now))
+        assistant.sync()
+        assertTrue(state.notTaken)
+        assertTrue("it isn't tried again", state.unsent.isEmpty())
+        assertEquals("m1", state.questions.single().id)
+        fake.refuseAnswers = null
+        assistant.answer("m1", Answer("a2", "keep", answeredAt = now))
+        assertFalse(state.notTaken)
+        assistant.sync()
+        assertFalse(state.notTaken)
+    }
+
+    @Test
+    fun `an answer to a question the assistant no longer knows is just over`() {
+        fake.ask("m1", "morning", "keep")
+        assistant.sync()
+        fake.refuseAnswers = 404
+        assistant.answer("m1", Answer("a1", "keep", answeredAt = now))
+        assistant.sync()
+        assertFalse(state.notTaken)
+        assertTrue(state.unsent.isEmpty())
     }
 
     @Test
