@@ -1,0 +1,145 @@
+package com.tealamore.nudge.contract
+
+import kotlinx.serialization.ExperimentalSerializationApi
+import kotlinx.serialization.KSerializer
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.descriptors.PrimitiveKind
+import kotlinx.serialization.descriptors.PrimitiveSerialDescriptor
+import kotlinx.serialization.encoding.Decoder
+import kotlinx.serialization.encoding.Encoder
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonNamingStrategy
+import java.time.Instant
+import java.time.temporal.ChronoUnit
+
+/**
+ * The shapes from "The contract between the parts" in the spec. The phone's own break timer uses
+ * the same ones, so every question looks and works the same wherever it came from.
+ *
+ * Kinds, options and alerts stay strings: a value this version doesn't know must not crash it.
+ */
+@OptIn(ExperimentalSerializationApi::class)
+val ContractJson = Json {
+    namingStrategy = JsonNamingStrategy.SnakeCase
+    ignoreUnknownKeys = true
+    encodeDefaults = true
+    explicitNulls = true
+}
+
+/** UTC times without fractions, like `2026-12-24T00:10:00Z`. */
+object InstantSerializer : KSerializer<Instant> {
+    override val descriptor = PrimitiveSerialDescriptor("Instant", PrimitiveKind.STRING)
+    override fun serialize(encoder: Encoder, value: Instant) =
+        encoder.encodeString(value.truncatedTo(ChronoUnit.SECONDS).toString())
+    override fun deserialize(decoder: Decoder): Instant = Instant.parse(decoder.decodeString())
+}
+
+typealias Time = @Serializable(with = InstantSerializer::class) Instant
+
+object Kind {
+    const val HOW_LONG = "how_long"
+    const val PICK_CHORE = "pick_chore"
+    const val TIME_UP = "time_up"
+    const val NUDGE = "nudge"
+    const val BLOCKED_BY = "blocked_by"
+    const val AFTER_BLOCKER = "after_blocker"
+    const val TINY_TASK = "tiny_task"
+    const val IN_PROGRESS = "in_progress"
+    const val MORNING = "morning"
+}
+
+object Opt {
+    const val NO_PLAN = "no_plan"
+    const val WORKING = "working"
+    const val TASK = "task"
+    const val DOING = "doing"
+    const val SNOOZE = "snooze"
+    const val NOT_THIS = "not_this"
+    const val STOPPED = "stopped"
+    const val SHOWER = "shower"
+    const val HUNGRY = "hungry"
+    const val TIRED = "tired"
+    const val OTHER = "other"
+    const val NOT_TODAY = "not_today"
+    const val OUT = "out"
+    const val NOW = "now"
+    const val NO = "no"
+    const val COMPLETED = "completed"
+    const val STOP = "stop"
+    const val RUNNING = "running"
+    const val DONE = "done"
+    const val MOVE = "move"
+    const val UNDO = "undo"
+    const val KEEP = "keep"
+    const val BUMP = "bump"
+}
+
+object Alert {
+    const val RING = "ring"
+    const val NORMAL = "normal"
+    const val SILENT = "silent"
+}
+
+@Serializable
+data class Option(val id: String, val label: String)
+
+/** The part of a task being suggested. [subtask] and [blockMinutes] are null for a whole task. */
+@Serializable
+data class Pick(
+    val label: String,
+    val minutes: Int? = null,
+    val subtask: String? = null,
+    val blockMinutes: Int? = null
+)
+
+@Serializable
+data class Task(
+    val gid: String,
+    val name: String,
+    val minutes: Int? = null,
+    val minutesDone: Int = 0,
+    val dueOn: String? = null,
+    val firstDueOn: String? = null,
+    val selfRunning: Boolean = false,
+    val subtasks: List<String> = emptyList(),
+    val pick: Pick? = null
+)
+
+/** Something the start of the day did to a task: finished it, or bumped it to today. */
+@Serializable
+data class Change(
+    val id: String,
+    val kind: String,
+    val taskGid: String,
+    val name: String,
+    val from: String? = null,
+    val to: String? = null
+)
+
+@Serializable
+data class Question(
+    val id: String,
+    val kind: String,
+    val status: String = "open",
+    val sessionId: String? = null,
+    val alert: String = Alert.NORMAL,
+    val text: String,
+    val options: List<Option> = emptyList(),
+    val tasks: List<Task> = emptyList(),
+    val changes: List<Change> = emptyList(),
+    val allowText: Boolean = false,
+    val reasons: List<String> = emptyList(),
+    val createdAt: Time? = null,
+    val expiresAt: Time? = null
+)
+
+@Serializable
+data class Answer(
+    val answerId: String,
+    val option: String,
+    val taskGid: String? = null,
+    val taskGids: List<String> = emptyList(),
+    val changeIds: List<String> = emptyList(),
+    val text: String? = null,
+    val answeredAt: Time
+)

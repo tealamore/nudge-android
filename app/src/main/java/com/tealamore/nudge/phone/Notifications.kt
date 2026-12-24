@@ -1,0 +1,219 @@
+package com.tealamore.nudge.phone
+
+import android.Manifest
+import android.annotation.SuppressLint
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.media.AudioAttributes
+import android.media.RingtoneManager
+import android.net.Uri
+import android.provider.Settings
+import androidx.core.app.NotificationCompat
+import androidx.core.app.NotificationManagerCompat
+import androidx.core.content.ContextCompat
+import com.tealamore.nudge.R
+import com.tealamore.nudge.breaks.BreakRules
+import com.tealamore.nudge.breaks.BreakState
+import com.tealamore.nudge.contract.Alert
+import com.tealamore.nudge.contract.Kind
+import com.tealamore.nudge.contract.Opt
+import com.tealamore.nudge.contract.Option
+import com.tealamore.nudge.contract.Question
+import com.tealamore.nudge.ui.MainActivity
+import com.tealamore.nudge.ui.QuestionActivity
+import java.time.Duration
+import java.time.Instant
+
+/** Shows the current question and note as notifications: one that rings, one normal, one silent. */
+class Notifications(private val context: Context, private val showNames: () -> Boolean) {
+
+    private val manager = NotificationManagerCompat.from(context)
+
+    init {
+        createChannels()
+    }
+
+    /** Only what changed is shown again, so nothing makes a sound twice. */
+    fun update(before: BreakState, after: BreakState) {
+        if (before.question?.id != after.question?.id) showQuestion(after.question)
+        if (before.note != after.note) showNote(after.note)
+    }
+
+    fun showAgain(state: BreakState) {
+        showQuestion(state.question)
+        showNote(state.note)
+    }
+
+    private fun showQuestion(question: Question?) {
+        manager.cancel(QUESTION)
+        if (question != null) post(QUESTION, build(question))
+    }
+
+    private fun showNote(note: String?) {
+        manager.cancel(NOTE)
+        if (note == null) return
+        val text = if (namesAllowed() || BreakRules.isHeadsUp(note)) note else context.getString(R.string.open_for_note)
+        post(
+            NOTE,
+            base(SILENT_CHANNEL, text)
+                .setContentIntent(openMain())
+                .setAutoCancel(true)
+                .setSilent(true)
+                .build()
+        )
+    }
+
+    private fun build(question: Question): Notification {
+        val rings = question.alert == Alert.RING
+        val names = namesAllowed()
+        val channel = when (question.alert) {
+            Alert.RING -> RING_CHANNEL
+            Alert.SILENT -> SILENT_CHANNEL
+            else -> QUESTION_CHANNEL
+        }
+        val builder = base(channel, if (names) question.text else context.getString(publicText(question)))
+            .setContentIntent(openQuestion(question))
+            .setOngoing(rings || question.kind == Kind.IN_PROGRESS)
+            .setSilent(question.alert == Alert.SILENT)
+            // Swapped in on the lock screen when your phone hides sensitive notifications.
+            .setPublicVersion(publicVersion(question, channel))
+        question.expiresAt?.let {
+            builder.setTimeoutAfter(Duration.between(Instant.now(), it).toMillis().coerceAtLeast(1))
+        }
+        // Without the question its buttons would make no sense, and some name a chore. The ring's don't.
+        if (names || rings) quickOptions(question).forEach { builder.addAction(action(question, it)) }
+        if (rings) {
+            builder.setCategory(NotificationCompat.CATEGORY_ALARM)
+                .setPriority(NotificationCompat.PRIORITY_MAX)
+                .setFullScreenIntent(openQuestion(question), true)
+        }
+        return builder.build().apply {
+            // Repeats the sound until it's answered or runs out.
+            if (rings) flags = flags or Notification.FLAG_INSISTENT
+        }
+    }
+
+    /**
+     * A phone that shows notifications in full while it's locked would show the chore too, public
+     * version or not. On such a phone no notification names one, unless Settings allows it.
+     */
+    private fun namesAllowed() = showNames() || !phoneShowsThemLocked(context)
+
+    private fun publicVersion(question: Question, channel: String): Notification =
+        NotificationCompat.Builder(context, channel)
+            .setSmallIcon(R.drawable.ic_notification)
+            .setContentTitle(context.getString(publicText(question)))
+            .build()
+
+    private fun base(channel: String, text: String) = NotificationCompat.Builder(context, channel)
+        .setSmallIcon(R.drawable.ic_notification)
+        .setColor(ContextCompat.getColor(context, R.color.primary))
+        .setContentTitle(text)
+        .setStyle(NotificationCompat.BigTextStyle().setBigContentTitle(text))
+        .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
+
+    private fun action(question: Question, option: Option): NotificationCompat.Action {
+        // "Not this" leads straight to "What's blocking you?", which needs the whole screen.
+        val opensScreen = option.id == Opt.NOT_THIS
+        val intent = if (opensScreen) {
+            PendingIntent.getActivity(
+                context, 0,
+                QuestionActivity.intent(context, question.id, option.id).setData(address(question, option.id)),
+                FLAGS
+            )
+        } else {
+            PendingIntent.getBroadcast(
+                context, 0,
+                Intent(context, AnswerReceiver::class.java)
+                    .setData(address(question, option.id))
+                    .putExtra(AnswerReceiver.QUESTION_ID, question.id)
+                    .putExtra(AnswerReceiver.OPTION, option.id),
+                FLAGS
+            )
+        }
+        return NotificationCompat.Action.Builder(0, option.label, intent)
+            .setAuthenticationRequired(opensScreen)
+            .build()
+    }
+
+    private fun openQuestion(question: Question) = PendingIntent.getActivity(
+        context, 0,
+        QuestionActivity.intent(context, question.id).setData(address(question, "open")),
+        FLAGS
+    )
+
+    private fun openMain() = PendingIntent.getActivity(context, 0, Intent(context, MainActivity::class.java), FLAGS)
+
+    /** Gives each button an intent of its own, so an old notification can't answer a new question. */
+    private fun address(question: Question, part: String): Uri =
+        Uri.Builder().scheme("nudge").authority("question").appendPath(question.id).appendPath(part).build()
+
+    // Checked in the first line. Without the permission the question waits in the app.
+    @SuppressLint("MissingPermission")
+    private fun post(id: Int, notification: Notification) {
+        if (mayNotify(context)) manager.notify(id, notification)
+    }
+
+    private fun createChannels() {
+        val alarmSound = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)
+            ?: Settings.System.DEFAULT_ALARM_ALERT_URI
+        val ring = NotificationChannel(
+            RING_CHANNEL, context.getString(R.string.channel_ring), NotificationManager.IMPORTANCE_HIGH
+        ).apply {
+            setSound(
+                alarmSound,
+                AudioAttributes.Builder()
+                    .setUsage(AudioAttributes.USAGE_ALARM)
+                    .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                    .build()
+            )
+            enableVibration(true)
+            vibrationPattern = longArrayOf(0, 800, 600, 800, 600)
+        }
+        val question = NotificationChannel(
+            QUESTION_CHANNEL, context.getString(R.string.channel_question), NotificationManager.IMPORTANCE_HIGH
+        )
+        val silent = NotificationChannel(
+            SILENT_CHANNEL, context.getString(R.string.channel_silent), NotificationManager.IMPORTANCE_LOW
+        )
+        manager.createNotificationChannels(listOf(ring, question, silent))
+    }
+
+    companion object {
+        const val RING_CHANNEL = "ring"
+        const val QUESTION_CHANNEL = "question"
+        const val SILENT_CHANNEL = "silent"
+        const val QUESTION = 1
+        const val NOTE = 2
+        private const val FLAGS = PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+
+        fun mayNotify(context: Context) = ContextCompat.checkSelfPermission(
+            context, Manifest.permission.POST_NOTIFICATIONS
+        ) == PackageManager.PERMISSION_GRANTED
+
+        /** The phone's own lock screen setting. When it can't be read, the careful answer. */
+        fun phoneShowsThemLocked(context: Context): Boolean {
+            fun isOn(setting: String) = try {
+                Settings.Secure.getInt(context.contentResolver, setting, 1) != 0
+            } catch (e: SecurityException) {
+                true
+            }
+            return isOn("lock_screen_show_notifications") && isOn("lock_screen_allow_private_notifications")
+        }
+
+        /** What a locked screen may say: that something is asked, never what. */
+        fun publicText(question: Question) =
+            if (question.alert == Alert.RING) R.string.time_for_a_break else R.string.time_for_a_check_in
+
+        /** Options one tap can answer. A notification has room for three. */
+        fun quickOptions(question: Question): List<Option> =
+            question.options.filter { it.id !in NEEDS_A_CHOICE }.take(3)
+
+        private val NEEDS_A_CHOICE = setOf(Opt.TASK, Opt.OTHER, Opt.MOVE, Opt.UNDO, Opt.BUMP)
+    }
+}
