@@ -1,0 +1,150 @@
+name: Emulator, nightly
+
+# Uses the app on an emulator like a person would. That takes too long for every push, so it runs
+# once a night on main, and whenever you press "Run workflow" under Actions, on any branch.
+#
+# A failure sends no email. It shows as a red X on the commit, and in the name of its release.
+on:
+  schedule:
+    - cron: "23 8 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  statuses: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  # The name of the mark it leaves on the commit.
+  MARK: Emulator
+
+jobs:
+  emulator:
+    name: Use the app on an emulator
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    # A job that fails would send an email. The job below shows the failure instead.
+    continue-on-error: true
+    outputs:
+      result: ${{ steps.passed.outcome == 'success' && 'success' || 'failure' }}
+      skipped: ${{ steps.changed.outputs.skipped }}
+      commit: ${{ steps.changed.outputs.commit }}
+    env:
+      IMAGE: system-images;android-36;google_apis;x86_64
+      ANDROID_AVD_HOME: ${{ github.workspace }}/avd
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 50
+
+      - name: See whether anything changed since the last time it passed
+        id: changed
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # The last commit that changed more than text files. That's the one that was built.
+          commit=$(git log -1 -m --first-parent --format=%H -- . ':(exclude,glob)**/*.md')
+          commit=${commit:-$GITHUB_SHA}
+          echo "commit=$commit" >> "$GITHUB_OUTPUT"
+          mark=$(gh api "repos/$GITHUB_REPOSITORY/commits/$commit/status" --jq ".statuses[] | select(.context == \"$MARK\") | .state")
+          if [ "$GITHUB_EVENT_NAME" = schedule ] && [ "$mark" = success ]; then
+            echo "Nothing changed since $commit, which passed." | tee -a "$GITHUB_STEP_SUMMARY"
+            echo "skipped=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        if: steps.changed.outputs.skipped != 'true'
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - uses: gradle/actions/setup-gradle@0723195856401067f7a2779048b490ace7a47d7c # v5.0.2
+        if: steps.changed.outputs.skipped != 'true'
+        with:
+          cache-read-only: true
+
+      # Two versions, so the app can also update from one to the other.
+      - name: Build the app
+        if: steps.changed.outputs.skipped != 'true'
+        run: |
+          for number in 7 8; do
+            APP_VERSION=$number tools/patiently.sh ./gradlew assembleDebug
+            cp app/build/outputs/apk/debug/app-debug.apk "app-$number.apk"
+          done
+
+      # GitHub's image comes with Android's tools and this license already in place.
+      - name: Make an emulator
+        if: steps.changed.outputs.skipped != 'true'
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          mkdir -p "$ANDROID_AVD_HOME"
+          tools="$ANDROID_HOME/cmdline-tools/latest/bin"
+          "$tools/sdkmanager" emulator platform-tools "$IMAGE" < /dev/null > sdk.txt || { tail -20 sdk.txt; exit 1; }
+          echo no | "$tools/avdmanager" create avd -n phone -k "$IMAGE" --device "pixel_7"
+          echo "hw.keyboard=yes" >> "$ANDROID_AVD_HOME/phone.avd/config.ini"
+
+      - name: Use the app on it
+        id: passed
+        if: steps.changed.outputs.skipped != 'true'
+        run: |
+          export PATH="$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH"
+          nohup emulator -avd phone -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -cores 2 -memory 3072 > emulator.txt 2>&1 &
+          timeout 600 adb wait-for-device
+          NEWER_BUILD=8:app-8.apk python3 tools/device_test.py app-7.apk | tee results.txt
+          exit "${PIPESTATUS[0]}"
+
+      - name: Show the results
+        if: always() && steps.changed.outputs.skipped != 'true'
+        run: |
+          { echo '```'; grep -E '^(PASS|FAIL|[0-9]+ of)' results.txt || echo "It didn't get as far as the tests."; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always() && steps.changed.outputs.skipped != 'true'
+        with:
+          name: device-screenshots
+          path: |
+            device-screenshots/
+            emulator.txt
+            results.txt
+          if-no-files-found: ignore
+
+  # Only this job may change anything, and none of the project's own code or libraries runs in it.
+  tell:
+    name: Mark the commit and its release
+    needs: emulator
+    if: always() && needs.emulator.outputs.skipped != 'true' && needs.emulator.result != 'cancelled'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+      statuses: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      RESULT: ${{ needs.emulator.outputs.result || 'failure' }}
+      COMMIT: ${{ needs.emulator.outputs.commit || github.sha }}
+    steps:
+      - name: Mark the commit
+        run: |
+          for commit in $(printf '%s\n' "$GITHUB_SHA" "$COMMIT" | sort -u); do
+            gh api "repos/$GH_REPO/statuses/$commit" -f context="$MARK" -f state="$RESULT" --silent \
+              -f target_url="$GITHUB_SERVER_URL/$GH_REPO/actions/runs/$GITHUB_RUN_ID"
+          done
+
+      # The phone only takes a release by itself once it isn't marked as a pre-release any more.
+      - name: Mark its release
+        if: github.ref == 'refs/heads/main'
+        run: |
+          release=$(gh api "repos/$GH_REPO/releases?per_page=100" \
+            --jq "[.[] | select(.target_commitish == \"$COMMIT\" and (.tag_name | startswith(\"build-\")))][0].tag_name // empty")
+          if [ -z "$release" ]; then echo "There's no release of this commit."; exit 0; fi
+          if [ "$RESULT" = success ]; then
+            gh release edit "$release" --title "Build ${release#build-}" --prerelease=false --latest
+          else
+            gh release edit "$release" --title "Build ${release#build-}, failed on the emulator" --prerelease
+          fi
