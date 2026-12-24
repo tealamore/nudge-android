@@ -42,6 +42,8 @@ Your chores for the day then come from the assistant. **Complete** marks one as 
 
 The reminders come through the app too: moving laundry along, deadlines, timers, the morning list and plain messages. Each is a notification of its own, with its own buttons. **Start laundry** and **Set a timer** are on the main screen, and what's running shows there with the time it's due. A task opens in Asana when you tap it.
 
+**I'm free** asks for something that fits right now. **Your assistant** at the top opens its own switches: rest, quiet hours, what decides on a nudge, its status, and the last 50 messages. Pull the main screen down to copy Asana again.
+
 ### Pushes
 
 Without this step everything works, but questions only show when you open the app.
@@ -62,7 +64,7 @@ The assistant needs its own Firebase file to send pushes. A push only says that 
 | `assistant` | The calls to the assistant, and what still has to be sent to it. No Android. |
 | `data` | Settings, and saving things as files. |
 | `phone` | Alarms, notifications and what happens after a restart. |
-| `ui` | The three screens: main, question and settings. |
+| `ui` | The four screens: main, question, settings and the assistant's switches. |
 
 The ring uses `setAlarmClock()`, the way a clock app does. The sound comes from the notification itself, so it keeps ringing even if Android stops the app.
 
