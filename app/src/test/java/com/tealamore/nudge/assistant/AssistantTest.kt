@@ -135,6 +135,38 @@ class AssistantTest {
     }
 
     @Test
+    fun `a time that isn't one counts as no answer, and nothing crashes or gets lost`() {
+        fake.ask("q1")
+        assistant.sync()
+        tap("doing")
+        listOf("", "2026-12-24 00:10:00", "2026-12-24T00:10:00", "soon").forEach { time ->
+            fake.broken = {
+                fake.json("""{"session": null, "question": {"id": "q2", "kind": "nudge", "text": "x", "created_at": "$time"}}""")
+            }
+            assertTrue(time, assistant.sync())
+            assertEquals(Link.UNREACHABLE, state.link)
+        }
+        fake.broken = null
+        assistant.sync()
+        assertEquals("doing", fake.answers.single().second.option)
+    }
+
+    @Test
+    fun `asked to slow down, it keeps the answer for later`() {
+        fake.ask("q1")
+        assistant.sync()
+        tap("doing")
+        listOf(429, 408).forEach { status ->
+            fake.broken = { fake.error(status, "slow_down") }
+            assertTrue(assistant.sync())
+            assertEquals(1, state.unsent.size)
+        }
+        fake.broken = null
+        assistant.sync()
+        assertEquals("doing", fake.answers.single().second.option)
+    }
+
+    @Test
     fun `an answer the assistant refuses is dropped and the next still goes`() {
         fake.ask("q1")
         assistant.sync()

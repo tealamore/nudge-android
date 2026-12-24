@@ -43,6 +43,8 @@ data class AssistantState(
     val undo: Undo? = null,
     /** An undo came too late for this one, so Asana has it as completed. */
     val tooLate: String? = null,
+    /** The assistant didn't take this completion, so the task is still open. */
+    val notCompleted: String? = null,
     /** An answer is on its way, so the next question may be about to arrive. */
     val sending: Boolean = false,
     /** Fingerprint of the push address the assistant has, to send a new one only when it changes. */
@@ -59,13 +61,18 @@ sealed interface Unsent {
 
 @Serializable
 @SerialName("answer")
-data class SavedAnswer(val questionId: String, val answer: Answer) : Unsent {
+data class SavedAnswer(
+    val questionId: String,
+    val answer: Answer,
+    /** What "Completed" completes, in case the question is gone by the time this arrives. */
+    val completes: SavedCompletion? = null
+) : Unsent {
     override val id get() = answer.answerId
 }
 
 @Serializable
 @SerialName("completion")
-data class SavedCompletion(val completion: Completion) : Unsent {
+data class SavedCompletion(val completion: Completion, val name: String = "") : Unsent {
     override val id get() = completion.id
 }
 
@@ -104,26 +111,47 @@ class Assistant(
         val question = state.question(questionId)
         // A second tap, or a tap on a question that has since changed.
         if (question == null || question.options.none { it.id == answer.option }) return@update state
+        val task = question.tasks.firstOrNull().takeIf { answer.option == Opt.COMPLETED }
         state.copy(
             questions = state.questions - question,
             next = null,
-            unsent = state.unsent + SavedAnswer(questionId, answer),
+            unsent = state.unsent + SavedAnswer(questionId, answer, task?.let { completion(answer.answerId, it, answer.answeredAt) }),
             // The contract: this answer's id is also the completion's id.
             undo = if (answer.option == Opt.COMPLETED) Undo(answer.answerId, question.tasks.firstOrNull()?.label ?: question.text) else state.undo,
             tooLate = null,
+            notCompleted = null,
             sending = true
         )
     }
 
     /** Completes what was picked: the task, one subtask or one block. Call [sync] to send it. */
     fun complete(id: String, task: Task) = update { state ->
-        val completion = Completion(id, task.gid, task.pick?.subtask, task.pick?.blockMinutes, now())
+        val completion = completion(id, task, now())
+        if (state.unsent.any { it is SavedCompletion && it.isSame(completion) && !state.isUndone(it) }) {
+            // A second tap on the same one, before the list without it was on screen.
+            return@update state
+        }
         state.copy(
-            unsent = state.unsent + SavedCompletion(completion),
+            unsent = state.unsent + completion,
             list = state.list?.let { it.copy(tasks = it.tasks - task) },
             undo = Undo(id, task.label),
-            tooLate = null
+            tooLate = null,
+            notCompleted = null
         )
+    }
+
+    private fun SavedCompletion.isSame(other: SavedCompletion) =
+        completion.copy(id = "", completedAt = other.completion.completedAt) == other.completion.copy(id = "")
+
+    private fun AssistantState.isUndone(saved: SavedCompletion) =
+        unsent.any { it is SavedUndo && it.completionId == saved.id }
+
+    private fun completion(id: String, task: Task, at: Instant) =
+        SavedCompletion(Completion(id, task.gid, task.pick?.subtask, task.pick?.blockMinutes, at), task.label)
+
+    /** Says that a completion couldn't be recorded, so nobody relies on it. */
+    fun couldNotComplete(id: String, name: String) = update { state ->
+        state.copy(notCompleted = name, undo = state.undo?.takeIf { it.completionId != id })
     }
 
     /**
@@ -203,6 +231,7 @@ class Assistant(
                 when (next) {
                     is SavedAnswer -> {
                         val reply = client.answer(next.questionId, next.answer)
+                        if (reply.status == IGNORED && completeAnyway(next)) continue
                         // One that was already waiting doesn't follow from this answer.
                         update { it.copy(next = reply.question?.id?.takeIf { id -> it.question(id) == null }) }
                         startUndoTime(next.id, now() + UNDO_TIME)
@@ -211,12 +240,25 @@ class Assistant(
                     is SavedUndo -> client.undo(next.completionId)
                 }
             } catch (e: Rejected) {
+                if (next is SavedAnswer && completeAnyway(next)) continue
                 // It will never be taken, and it must not block the ones after it.
+                if (next is SavedCompletion) couldNotComplete(next.id, next.name)
                 if (next is SavedUndo && e.code == AssistantClient.TOO_LATE) update { it.copy(tooLate = next.name) }
                 if (next !is SavedUndo) startUndoTime(next.id, null)
             }
             update { state -> state.copy(unsent = state.unsent.filterNot { it.id == next.id }) }
         }
+    }
+
+    /**
+     * "Completed" on a question that's gone by now, like a deadline that came back an hour later.
+     * The answer counts for nothing then, but the task was still done, so it's sent as a completion
+     * with the same id. Returns whether the answer was one of those.
+     */
+    private fun completeAnyway(answer: SavedAnswer): Boolean {
+        val completion = answer.completes ?: return false
+        update { state -> state.copy(unsent = state.unsent.map { if (it == answer) completion else it }) }
+        return true
     }
 
     /** The assistant has the completion now. With no time given it can't be undone. */
@@ -266,6 +308,9 @@ class Assistant(
     private companion object {
         /** Quietest first. One this version doesn't know counts as the quietest. */
         val LOUDNESS = listOf(Alert.SILENT, Alert.NORMAL, Alert.RING)
+
+        /** The reply to an answer whose question isn't open any more. */
+        const val IGNORED = "ignored"
 
         /** What the contract promises. For an answer, the reply doesn't say. */
         val UNDO_TIME: Duration = Duration.ofSeconds(30)

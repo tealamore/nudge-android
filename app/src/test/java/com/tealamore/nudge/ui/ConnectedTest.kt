@@ -159,6 +159,24 @@ class ConnectedTest {
         }
 
     @Test
+    fun `a ring from the assistant always ends, even when it gives no end`() {
+        fun ring(id: String, end: Instant?) {
+            fake.ask(id, "time_up", "doing", "snooze", "not_this")
+            fake.questions[id] = fake.questions.getValue(id).copy(alert = "ring", expiresAt = end)
+        }
+        ring("q1", end = null)
+        connect()
+        eventually { shown() != null }
+        assertTrue(shown()!!.flags and Notification.FLAG_INSISTENT != 0)
+        assertEquals(300_000L, shown()!!.timeoutAfter)
+        fake.questions.remove("q1")
+        ring("q2", end = Instant.now().plusSeconds(7200))
+        nudge.sync()
+        eventually { asked?.id == "q2" && shown("q2") != null }
+        assertEquals(300_000L, shown("q2")!!.timeoutAfter)
+    }
+
+    @Test
     fun `tapping a notification button twice answers once`() {
         fake.ask("q1")
         connect()
@@ -319,6 +337,25 @@ class ConnectedTest {
             screen.onActivity { it.findViewById<View>(R.id.undo).performClick() }
             eventually { fake.completed.isEmpty() }
         }
+    }
+
+    @Test
+    fun `a task finished in a break counts even if it has left the list since`() {
+        fake.tasks = listOf(study)
+        connect()
+        eventually { nudge.openChores().isNotEmpty() }
+        nudge.startPlaying()
+        nudge.answer(nudge.state.value.question!!.id, "60")
+        app.now = { Instant.now().plusSeconds(3600) }
+        nudge.tick()
+        nudge.answer(nudge.state.value.question!!.id, "doing")
+        fake.tasks = emptyList()
+        nudge.sync()
+        eventually { nudge.openChores().isEmpty() }
+        fake.tasks = listOf(study)
+        nudge.answer(nudge.state.value.question!!.id, "completed")
+        eventually { fake.completed.isNotEmpty() }
+        assertEquals("study (30x2)", fake.completed.values.single().subtask)
     }
 
     @Test

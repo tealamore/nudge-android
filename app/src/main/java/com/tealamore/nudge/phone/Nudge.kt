@@ -58,7 +58,7 @@ class Nudge(
     private val http by lazy { AssistantClient.http() }
     private val alarms = Alarms(context)
     private val background = CoroutineScope(SupervisorJob() + Dispatchers.IO)
-    private val notifications = Notifications(context) { settings.showOnLockScreen }
+    private val notifications = Notifications(context) { settings }
 
     private val _state = MutableStateFlow(savedState.read())
 
@@ -99,8 +99,11 @@ class Nudge(
         val answer = Answer(newId(), option, taskGid, subtask, taskGids, changeIds, text, now())
         val own = state.value.question
         if (questionId == own?.id) {
-            val done = if (own.kind == Kind.IN_PROGRESS && option == Opt.COMPLETED) taskOf(own) else null
+            val completed = own.kind == Kind.IN_PROGRESS && option == Opt.COMPLETED
+            val done = if (completed) taskOf(own) else null
             change { rules.answer(it, questionId, answer) }
+            if (completed && done == null) own.tasks.firstOrNull()?.takeIf { BreakRules.isTask(it.gid) }
+                ?.let { assistant.couldNotComplete(answer.answerId, it.name) }
             return done?.let(::complete)
         }
         if (assistant.state.value.question(questionId) == null) return null
@@ -109,10 +112,14 @@ class Nudge(
         return sync()
     }
 
-    /** The task on your list that a question from the phone's own timer is about, if there is one. */
+    /**
+     * The task on your list that a question from the phone's own timer is about, if there is one.
+     * It may have left the list since the break began, so the session's own copy counts too.
+     */
     private fun taskOf(question: Question): Task? {
         val choreId = question.tasks.firstOrNull()?.gid
-        return state.value.chores.firstOrNull { it.id == choreId }?.task
+        val session = state.value.session
+        return (state.value.chores + listOfNotNull(session?.chore, session?.waiting)).firstOrNull { it.id == choreId }?.task
     }
 
     /** Marks a task from your list as completed. The assistant tells Asana after 30 seconds. */
