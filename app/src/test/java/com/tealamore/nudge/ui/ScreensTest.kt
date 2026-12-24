@@ -142,6 +142,13 @@ class ScreensTest {
     }
 
     @Test
+    fun `Settings at the top isn't in capitals`() {
+        ActivityScenario.launch(MainActivity::class.java).use { screen ->
+            screen.onActivity { assertFalse(it.findViewById<TextView>(R.id.settings).isAllCaps) }
+        }
+    }
+
+    @Test
     fun `the main button starts a session, then stops it`() {
         ActivityScenario.launch(MainActivity::class.java).use { screen ->
             screen.onActivity { it.findViewById<View>(R.id.mainButton).performClick() }

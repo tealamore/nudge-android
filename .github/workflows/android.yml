@@ -92,7 +92,7 @@ jobs:
           sudo udevadm trigger --name-match=kvm
 
       # GitHub's image comes with Android's tools and this license already in place.
-      - name: Make an emulator the size of a Pixel 7a
+      - name: Make an emulator
         run: |
           mkdir -p "$ANDROID_AVD_HOME"
           tools="$ANDROID_HOME/cmdline-tools/latest/bin"
@@ -103,7 +103,7 @@ jobs:
       - name: Use the app on it
         run: |
           export PATH="$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH"
-          nohup emulator -avd phone -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect > emulator.txt 2>&1 &
+          nohup emulator -avd phone -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -cores 2 -memory 3072 > emulator.txt 2>&1 &
           timeout 600 adb wait-for-device
           python3 tools/device_test.py app-debug.apk
 
