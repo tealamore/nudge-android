@@ -543,6 +543,25 @@ class ConnectedTest {
     }
 
     @Test
+    fun `an overfull day lets you move other tasks than the ones it suggests`() {
+        val read = study.copy(pick = Pick("read", 30, "read (30)"))
+        fake.tasks = listOf(gym, study, read)
+        fake.ask("full", "morning", "move", "keep")
+        fake.questions["full"] = fake.questions.getValue("full").copy(tasks = listOf(gym))
+        connect()
+        eventually { nudge.assistant.state.value.list != null && shown("full") != null }
+        ActivityScenario.launch<QuestionActivity>(QuestionActivity.intent(app, "full")).use { screen ->
+            val seen = screen.reads()
+            assertEquals("$seen", listOf("Gym, 60 min", "Or pick others", "Research, 120 min"), seen.drop(1).take(3))
+            screen.tap("Gym, 60 min")
+            screen.tap("Research, 120 min")
+            screen.tap("move")
+        }
+        eventually { fake.answers.isNotEmpty() }
+        assertEquals(listOf(study.gid), fake.answers.single().second.taskGids)
+    }
+
+    @Test
     fun `the morning brief lists the day, and a deadline links to its task in Asana only`() {
         fake.ask("day", "brief", "ok")
         fake.questions["day"] = fake.questions.getValue("day").copy(tasks = listOf(gym, study))
