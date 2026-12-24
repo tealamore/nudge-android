@@ -35,15 +35,34 @@ def sh(command, check=True):
     return adb("shell", command, check=check)
 
 
+def middle(node):
+    left, top, right, bottom = map(int, re.findall(r"\d+", node.get("bounds")))
+    return f"{(left + right) // 2} {(top + bottom) // 2}"
+
+
+def others_hang(found):
+    """On a slow computer Android's own apps can hang after boot. That isn't what's tested here."""
+    hangs = [n.get("text") for n in found if "isn't responding" in n.get("text", "")]
+    if not hangs or any("Nudge" in text for text in hangs):
+        return False
+    print("   ", hangs[0], flush=True)
+    for node in found:
+        if node.get("text") == "Wait":
+            sh(f"input tap {middle(node)}")
+    return True
+
+
 def nodes():
     """Everything on screen with text on it."""
     for _ in range(8):
         out = adb("exec-out", "uiautomator dump /dev/tty", check=False)
         start, end = out.find("<?xml"), out.rfind("</hierarchy>")
         if start >= 0 and end > 0:
-            tree = ET.fromstring(out[start:end + len("</hierarchy>")])
-            return [n for n in tree.iter("node")]
+            found = list(ET.fromstring(out[start:end + len("</hierarchy>")]).iter("node"))
+            if not others_hang(found):
+                return found
         time.sleep(1)
+    print("    The screen can't be read:", out[-200:])
     return []
 
 
@@ -72,8 +91,7 @@ def find_starting(start, wait=20):
 
 
 def tap(text, wait=20):
-    left, top, right, bottom = map(int, re.findall(r"\d+", find(text, wait).get("bounds")))
-    sh(f"input tap {(left + right) // 2} {(top + bottom) // 2}")
+    sh(f"input tap {middle(find(text, wait))}")
     time.sleep(1)
 
 
@@ -168,13 +186,12 @@ def unlock():
 def wait_for_boot():
     adb("wait-for-device", timeout=300)
     wait_until(lambda: sh("getprop sys.boot_completed", check=False).strip() == "1", 300, "the phone starts up")
+    make_it_light()
     # Everything starts at once after boot, and on a small computer that can take minutes.
     started = time.time()
     while time.time() - started < 240 and float(sh("cat /proc/loadavg").split()[0]) > 4:
         time.sleep(5)
     print(f"    settled after {time.time() - started:.0f} seconds, load {sh('cat /proc/loadavg').strip()}")
-    if "Wait" in texts():
-        tap("Wait")
 
 
 def make_it_light():
@@ -222,8 +239,12 @@ def rings_on_a_locked_sleeping_phone():
     started = play_one_minute()
     sh("input keyevent KEYCODE_HOME")
     lock()
-    sh(f"am kill {APP}")
+    # Only the app's process, as Android does when it needs the memory. The alarm has to start it.
+    wait_until(lambda: not sh(f"am kill {APP}; pidof {APP}", check=False).strip(), 20, "the app isn't running")
     sh("dumpsys battery unplug")
+    # Android stays out of deep sleep when an alarm clock is due within 30 minutes. This turns that
+    # help off, so the ring has to come through deep sleep by itself.
+    sh("settings put global device_idle_constants min_time_to_alarm=1000")
     print("   ", sh("dumpsys deviceidle force-idle deep").strip())
     assert sh("dumpsys deviceidle get deep").strip() == "IDLE", "The phone should be in deep sleep"
     wait_until(ringing, 90, "it rings in deep sleep")
@@ -243,6 +264,7 @@ def rings_on_a_locked_sleeping_phone():
     assert notification_showing("Paused for: Laundry")
     sh("dumpsys deviceidle unforce")
     sh("dumpsys battery reset")
+    sh("settings delete global device_idle_constants")
     unlock()
     open_app()
     tap("Answer")
@@ -483,6 +505,8 @@ def start_over():
     """After a failed test, a clean app again, so the next ones still say something."""
     sh("cmd statusbar collapse")
     sh("dumpsys deviceidle unforce", check=False)
+    sh("dumpsys battery reset")
+    sh("settings delete global device_idle_constants")
     unlock()
     sh(f"pm clear {APP}")
     sh(f"pm grant {APP} android.permission.POST_NOTIFICATIONS")
@@ -495,12 +519,17 @@ def start_over():
     tap("Save")
 
 
+def hung():
+    """The times the app itself hung. Android's own message about it is switched off."""
+    return [line for line in adb("logcat", "-d", "-b", "events", check=False).splitlines() if "am_anr" in line and APP in line]
+
+
 def explain():
     """What the phone looked like when a test failed."""
     for name, look in {
         "on screen": texts, "on top": on_top, "locked": locked, "alarm": ring_alarm, "awake": awake,
         "notifications": lambda: [block[:400] for block in notifications()],
-        "crashes": lambda: adb("logcat", "-d", "-b", "crash", check=False)[-3000:],
+        "hung": hung, "crashes": lambda: adb("logcat", "-d", "-b", "crash", check=False)[-3000:],
         "app log": lambda: sh(f"logcat -d --pid=$(pidof {APP}) | tail -25", check=False),
     }.items():
         try:
@@ -514,7 +543,6 @@ def main():
     assert "1" in (sh("getprop ro.kernel.qemu").strip(), sh("getprop ro.boot.qemu").strip()), \
         "This wipes the app's data, so it only runs on an emulator."
     wait_for_boot()
-    make_it_light()
     print("Android", sh("getprop ro.build.version.release").strip(), sh("wm size").strip(), sh("wm density").strip())
     adb("uninstall", APP, check=False)
     adb("install", sys.argv[1])
@@ -534,6 +562,7 @@ def main():
                 start_over()
             except Exception as again:
                 print("    and starting over failed:", repr(again), flush=True)
+    print("    Times the app hung:", hung() or "none")
     print(f"{len(TESTS) - len(failed)} of {len(TESTS)} passed. Failed: {failed or 'none'}")
     sys.exit(1 if failed else 0)
 
