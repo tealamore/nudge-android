@@ -15,7 +15,7 @@ Gets you to pause a game for one chore, and asks what's in the way when you can'
 
 A chore that runs by itself, like laundry, is suggested first. Every number is in **Settings**, along with an example of each question.
 
-## Try it on your phone
+## Install it on your phone
 
 Each time a pull request is merged, GitHub builds the app and signs it with your key. Every new version then installs over the last one and keeps your chores and settings.
 
@@ -43,9 +43,7 @@ Each time a pull request is merged, GitHub builds the app and signs it with your
 3. Open it. The first time, Android asks whether your browser may install apps.
 4. When the app opens, allow notifications.
 
-The **Run** button in Android Studio signs with a different key, so use it on an emulator and not on your phone.
-
-This is a test copy, signed with a key that Android Studio made on your PC. A signed version can't install over it, so you'd remove this one first, and its chores with it.
+The **Run** button in Android Studio signs with a different key, so use it on an emulator and not on your phone. If you already did, remove that copy first. Its chores go with it.
 
 To hide chore names in notifications on the lock screen too, turn off sensitive notifications in the phone's own lock screen settings. The ring screen hides them unless you change it in the app's settings.
 
