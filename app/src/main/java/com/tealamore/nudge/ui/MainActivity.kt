@@ -120,8 +120,12 @@ class MainActivity : AppCompatActivity() {
         val message = when (assistant.link) {
             Link.UNREACHABLE ->
                 if (assistant.reachedAt == null) getString(R.string.link_never_reached)
-                else if (saved == 0) getString(R.string.link_unreachable)
-                else resources.getQuantityString(R.plurals.link_unreachable_saved, saved, saved)
+                else listOf(
+                    if (saved == 0) getString(R.string.link_unreachable)
+                    else resources.getQuantityString(R.plurals.link_unreachable_saved, saved, saved),
+                    // A list from yesterday shouldn't pass for today's.
+                    getString(R.string.as_of, day(assistant.reachedAt))
+                ).joinToString(" ")
             Link.KEY_REFUSED, Link.KEY_OF_ANOTHER, Link.ADDRESS_REFUSED -> getString(Nudge.whyRefused(assistant.link))
             Link.OK -> getString(if (nudge.hasPushes) R.string.link_ok else R.string.link_ok_no_pushes)
             Link.UNKNOWN -> getString(R.string.link_connecting).takeIf { nudge.settings.assistantAddress.isNotEmpty() }
