@@ -844,15 +844,15 @@ class ConnectedTest {
     }
 
     @Test
-    fun `the assistant's screen says whether reminders can wake the phone`() {
+    fun `the assistant's screen says whether it is set up to wake the phone`() {
         val status = fake.status
         connect()
-        mapOf("on" to "Reminders can wake", "off" to "needs its Firebase key", "refused" to "Google turned", "later" to null).forEach { (pushes, line) ->
+        mapOf("on" to "is set up to wake", "off" to "has no Firebase key", "refused" to "Google didn't accept", "later" to null).forEach { (pushes, line) ->
             fake.status = status.replace(""""pushes": "on"""", """"pushes": "$pushes"""")
             ActivityScenario.launch(HouseActivity::class.java).use { screen ->
                 eventually { screen.reads().any { it.startsWith("Nudges today") } }
                 val shown = screen.reads().first { it.startsWith("Nudges today") }
-                assertEquals(shown, line, listOf("Reminders can wake", "needs its Firebase key", "Google turned").firstOrNull { it in shown })
+                assertEquals(shown, line, listOf("is set up to wake", "has no Firebase key", "Google didn't accept").firstOrNull { it in shown })
             }
         }
     }

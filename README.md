@@ -80,7 +80,7 @@ The app looks for a new version once a day and when you open it, and installs it
 
 ### Pushes
 
-Your list, **Complete**, laundry, timers and **I'm free** work without this. For the assistant to ask or remind you in the app, it has to be able to wake your phone. Until then, what it asks waits in the app until you open it, and only a break it has already planned still rings.
+Your list, **Complete**, laundry, timers and **I'm free** work without this. For the assistant to ask or remind you by itself, it has to be able to wake your phone. Until then it doesn't nudge you, ask how long you'll play or watch, or send the morning list, and its reminders wait in the app until you open it. The app's own break timer still rings.
 
 These are yours too, because the project belongs to your Google account:
 

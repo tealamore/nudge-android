@@ -79,7 +79,7 @@
     <string name="not_accepted_yet">Your assistant doesn\'t accept this app yet. The main screen says why.</string>
     <string name="link_key_refused">Your assistant didn\'t accept the key. Check it in Settings.</string>
 
-    <string name="link_ok_no_pushes">Connected to your assistant. Pushes aren\'t set up in this build, so what it asks waits here until you open the app.</string>
+    <string name="link_ok_no_pushes">Connected to your assistant. Pushes aren\'t set up in this build, so it can\'t nudge you, and its reminders wait here until you open the app.</string>
     <string name="today">Today</string>
     <string name="no_tasks">Nothing left on today\'s list.</string>
     <string name="complete">Complete</string>
@@ -147,9 +147,9 @@
         <item quantity="other">%d failed tries since then</item>
     </plurals>
     <string name="status_weather">Weather updated: %1$s</string>
-    <string name="status_pushes_on">Reminders can wake your phone</string>
-    <string name="status_pushes_off">Reminders can\'t wake your phone yet. The assistant needs its Firebase key.</string>
-    <string name="status_pushes_refused">Reminders can\'t wake your phone. Google turned the assistant\'s Firebase key down.</string>
+    <string name="status_pushes_on">Your assistant is set up to wake your phone</string>
+    <string name="status_pushes_off">Your assistant can\'t wake your phone yet, because it has no Firebase key.</string>
+    <string name="status_pushes_refused">Google didn\'t accept your assistant\'s last push. Check its Firebase settings.</string>
     <string name="copy_asana">Copy Asana now</string>
     <string name="asana_copied">Your list is up to date.</string>
     <string name="asana_failed">Asana didn\'t answer. Your assistant will try again.</string>
