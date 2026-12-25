@@ -2,6 +2,7 @@ package com.tealamore.nudge.assistant
 
 import com.tealamore.nudge.contract.Answer
 import com.tealamore.nudge.contract.Device
+import com.tealamore.nudge.contract.NewTask
 import com.tealamore.nudge.contract.NewTimer
 import com.tealamore.nudge.contract.Pick
 import com.tealamore.nudge.contract.QuietHours
@@ -35,6 +36,7 @@ class TasksTest {
     private val http = AssistantClient.http()
     private var now = Instant.parse("2026-12-24T01:30:00Z")
     private var device: Device? = null
+    private val keptHere = mutableListOf<NewTask>()
     private lateinit var assistant: Assistant
 
     private val gym = Task("1", "Gym", 60)
@@ -57,6 +59,7 @@ class TasksTest {
         saved = JsonFile(File(folder.root, "assistant.json"), AssistantState.serializer()) { AssistantState() },
         now = { now },
         device = { device },
+        keepHere = { keptHere += it },
         client = { AssistantClient(http, fake.server.url("/"), fake.key) }
     )
 
@@ -142,6 +145,100 @@ class TasksTest {
         assistant.sync()
         assertTrue(fake.completed.isEmpty())
         assertTrue(state.unsent.isEmpty())
+    }
+
+    // ---- Adding ----
+
+    private val vacuum = NewTask("n1", "Vacuum", 15)
+    private val plumber = NewTask("n2", "Call the plumber")
+
+    @Test
+    fun `something new is on the list once Asana has it`() {
+        assistant.add(vacuum)
+        assertEquals("in sight at once", listOf(vacuum), state.adding)
+        assistant.sync()
+        assertEquals(listOf(vacuum), fake.added.values.toList())
+        assertEquals(listOf("Gym", "Research", "Research", "Vacuum"), state.list?.tasks?.map { it.name })
+        assertTrue(state.adding.isEmpty() && state.unsent.isEmpty())
+    }
+
+    @Test
+    fun `added with no signal, it survives a restart and goes over once, even after a lost reply`() {
+        fake.dropNext = 100
+        assistant.add(vacuum)
+        assistant.add(plumber)
+        assertTrue(assistant.sync())
+        assistant = open()
+        assertEquals(listOf(vacuum, plumber), state.adding)
+        fake.dropNext = 0
+        fake.loseNextReply = true
+        assertTrue(assistant.sync())
+        assertEquals("the assistant did get it", setOf("n1"), fake.added.keys)
+        assertEquals(listOf(vacuum, plumber), state.adding)
+        fake.dropNext = 0
+        assertFalse(assistant.sync())
+        assertEquals(listOf(vacuum, plumber), fake.added.values.toList())
+        assertEquals(1, state.list?.tasks?.count { it.name == "Vacuum" })
+        assertTrue(state.adding.isEmpty() && keptHere.isEmpty())
+    }
+
+    @Test
+    fun `while Asana is down the assistant's list says what waits`() {
+        fake.asanaDown = true
+        assistant.add(vacuum)
+        assistant.sync()
+        assertTrue(state.unsent.isEmpty())
+        assertEquals(listOf(vacuum), state.adding)
+        fake.asanaBack()
+        assistant.sync()
+        assertTrue(state.adding.isEmpty() && state.list!!.tasks.any { it.name == "Vacuum" })
+    }
+
+    @Test
+    fun `it stays in sight when the signal goes right after it was sent`() {
+        fake.afterList = { fake.dropNext = 10 }
+        assistant.add(vacuum)
+        assertTrue(assistant.sync())
+        assertEquals(setOf("n1"), fake.added.keys)
+        assertEquals(listOf(vacuum), state.adding)
+        fake.afterList = {}
+        fake.dropNext = 0
+        assistant.sync()
+        assertTrue(state.adding.isEmpty())
+    }
+
+    @Test
+    fun `an assistant from before this leaves it on the phone, and what comes after still goes`() {
+        fake.canAdd = false
+        assistant.add(vacuum)
+        assistant.add(plumber)
+        assistant.sync()
+        assertEquals(listOf(vacuum, plumber), keptHere)
+        assertEquals("Vacuum, Call the plumber", state.notAdded)
+        assertTrue(state.adding.isEmpty() && state.unsent.isEmpty())
+        assistant.complete("c1", gym)
+        assistant.sync()
+        assertEquals(setOf("c1"), fake.completed.keys)
+        assertNull("the next thing you do clears it", state.notAdded)
+    }
+
+    @Test
+    fun `something that Asana refuses stays on the phone`() {
+        fake.asanaRefuses = true
+        assistant.add(vacuum)
+        assistant.sync()
+        assertEquals(listOf(vacuum), keptHere)
+        assertEquals("Vacuum", state.notAdded)
+    }
+
+    @Test
+    fun `a completion that waits doesn't hide what was added after it`() {
+        fake.dropNext = 100
+        assistant.complete("c1", gym)
+        assistant.add(vacuum)
+        assistant.sync()
+        assertEquals(listOf("c1", "n1"), state.unsent.map { it.id })
+        assertEquals(listOf(study, read) to listOf(vacuum), state.list?.tasks to state.adding)
     }
 
     @Test

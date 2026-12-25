@@ -133,6 +133,24 @@ class ConnectedScreensTest {
     }
 
     @Test
+    @Config(qualifiers = "+h1800dp")
+    fun addingATask() {
+        app.nudge.addChore("Sweep the porch", 10)
+        connect()
+        app.nudge.add("Vacuum", 15)
+        eventually { fake.added.size == 1 && assistant.adding.isEmpty() }
+        fake.dropNext = 1000
+        app.nudge.add("Call the plumber about the leak under the kitchen sink", null)
+        eventually { assistant.link == Link.UNREACHABLE }
+        ActivityScenario.launch(MainActivity::class.java).use { it.save("added-no-signal") }
+        fake.dropNext = 0
+        fake.canAdd = false
+        app.nudge.sync()
+        eventually { assistant.notAdded != null && assistant.link == Link.OK }
+        ActivityScenario.launch(MainActivity::class.java).use { it.save("added-kept-here") }
+    }
+
+    @Test
     fun everyQuestion() {
         connect()
         recorded.distinctBy { it.kind to it.options }.forEachIndexed { number, question ->

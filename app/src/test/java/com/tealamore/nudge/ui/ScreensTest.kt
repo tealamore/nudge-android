@@ -8,6 +8,7 @@ import android.widget.TextView
 import androidx.core.view.children
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
+import com.google.android.material.textfield.TextInputLayout
 import com.tealamore.nudge.NudgeApp
 import com.tealamore.nudge.R
 import com.tealamore.nudge.contract.Kind
@@ -146,6 +147,23 @@ class ScreensTest {
         ActivityScenario.launch(MainActivity::class.java).use { screen ->
             screen.onActivity { assertFalse(it.findViewById<TextView>(R.id.settings).isAllCaps) }
         }
+    }
+
+    @Test
+    fun `without an assistant, what you add is a chore on this phone`() {
+        ActivityScenario.launch(MainActivity::class.java).use { screen ->
+            screen.onActivity {
+                assertEquals("Chore", it.findViewById<TextInputLayout>(R.id.choreField).hint)
+                it.findViewById<TextView>(R.id.choreName).text = "Dishes"
+                it.findViewById<TextView>(R.id.choreMinutes).text = "10"
+                it.findViewById<View>(R.id.addChore).performClick()
+                ShadowLooper.idleMainLooper()
+                val texts = it.window.decorView.texts().map { view -> view.text.toString() }
+                assertTrue("$texts", "Your chores" in texts && "Dishes, 10 min" in texts)
+            }
+        }
+        assertTrue(nudge.openChores().any { it.name == "Dishes" })
+        assertTrue(nudge.assistant.state.value.unsent.isEmpty())
     }
 
     @Test

@@ -222,6 +222,19 @@ def main():
         {"gid": "94", "name": "Pay rent (10)", "due_on": before.isoformat()}]}, key=None)
     it.record("GET /v1/tasks", "GET", "/v1/tasks")
 
+    # Adding a task: Asana takes it, refuses it, and can't be reached.
+    def add(name, minutes):
+        it.record("POST /v1/tasks", "POST", "/v1/tasks", {"id": str(uuid.uuid4()), "name": name, "minutes": minutes})
+
+    add("Vacuum", 15)
+    it.send("PUT", "/_dev/asana", {"status": 403}, key=None)
+    add("Mow the lawn", 45)
+    it.send("PUT", "/_dev/asana", {"status": 503}, key=None)
+    add("Sweep the porch", 10)
+    add("Call the plumber", None)
+    it.record("GET /v1/tasks", "GET", "/v1/tasks")
+    it.send("PUT", "/_dev/asana", {"status": 200}, key=None)
+
     kinds = sorted({*seen, *listed})
     it.replies = [reply for n, reply in enumerate(it.replies) if reply not in it.replies[:n]]
 

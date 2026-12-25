@@ -8,8 +8,10 @@ import com.tealamore.nudge.contract.ContractJson
 import com.tealamore.nudge.contract.Current
 import com.tealamore.nudge.contract.Device
 import com.tealamore.nudge.contract.HouseTimer
+import com.tealamore.nudge.contract.NewTask
 import com.tealamore.nudge.contract.NewTimer
 import com.tealamore.nudge.contract.Option
+import com.tealamore.nudge.contract.Pick
 import com.tealamore.nudge.contract.Question
 import com.tealamore.nudge.contract.QuestionList
 import com.tealamore.nudge.contract.Session
@@ -73,6 +75,17 @@ class FakeAssistant : AutoCloseable {
 
     /** An assistant from before the task list existed. */
     var hasTaskCalls = true
+
+    /** What Asana was asked to add, by the id the phone gave it. */
+    val added = linkedMapOf<String, NewTask>()
+
+    /** What it has, but Asana doesn't yet. */
+    val adding = linkedMapOf<String, NewTask>()
+    var asanaDown = false
+    var asanaRefuses = false
+
+    /** An assistant from before the app could add tasks. */
+    var canAdd = true
 
     /** What the assistant does with an answer, like asking what follows from it. */
     @Volatile
@@ -180,8 +193,9 @@ class FakeAssistant : AutoCloseable {
             }
             path.size == 3 && path[1] == "timers" && hasReminders ->
                 if (timers.remove(path[2]) == null) error(409, "too_late") else MockResponse().setResponseCode(204)
+            request.path == "/v1/tasks" && request.method == "POST" -> if (canAdd) add(request) else error(405, "wrong_method")
             request.path == "/v1/tasks" ->
-                json(ContractJson.encodeToString(TaskList.serializer(), TaskList(day, tasks, others)))
+                json(ContractJson.encodeToString(TaskList.serializer(), TaskList(day, tasks, others, adding.values.toList())))
             request.path == "/v1/device" && request.method == "PUT" -> {
                 devices += ContractJson.decodeFromString(Device.serializer(), request.body.readUtf8())
                 MockResponse().setResponseCode(204)
@@ -224,6 +238,38 @@ class FakeAssistant : AutoCloseable {
         val going = workflows.firstOrNull()
         val load = going ?: Workflow("7", "laundry", "Washing", Instant.parse("2026-12-24T01:40:00Z")).also { workflows += it }
         return json(ContractJson.encodeToString(WorkflowReply.serializer(), WorkflowReply(going == null, load)))
+    }
+
+    private fun add(request: RecordedRequest): MockResponse {
+        val task = ContractJson.decodeFromString(NewTask.serializer(), request.body.readUtf8())
+        if (asanaRefuses) return error(409, "not_added")
+        if (task.id !in added && task.id !in adding) {
+            if (asanaDown) adding[task.id] = task else putInAsana(task)
+        }
+        if (loseNextReply) {
+            loseNextReply = false
+            dropNext = 10
+            return MockResponse().setSocketPolicy(SocketPolicy.DISCONNECT_AFTER_REQUEST)
+        }
+        return json("""{"status": "${if (task.id in added) "added" else "saved"}"}""")
+    }
+
+    /** Asana is back, and the assistant tells it what it kept. */
+    @Synchronized
+    fun asanaBack() {
+        asanaDown = false
+        adding.values.forEach(::putInAsana)
+        adding.clear()
+    }
+
+    private fun putInAsana(new: NewTask) {
+        added[new.id] = new
+        val gid = "${900 + added.size}"
+        val task = Task(
+            gid, new.name, new.minutes, dueOn = day, firstDueOn = day,
+            pick = new.minutes?.let { Pick(new.name, it) }, url = "https://app.asana.com/0/0/$gid"
+        )
+        if (task.pick == null) others = others + task else tasks = tasks + task
     }
 
     private fun complete(request: RecordedRequest): MockResponse {

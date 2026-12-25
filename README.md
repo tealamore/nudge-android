@@ -39,7 +39,7 @@ Everything here is yours to do, because it uses your key, your accounts and your
 7. **Open the file** and allow your browser to install apps when Android asks. Google may offer to scan it first, because it isn't from the Play Store.
 8. **Open Nudge** and allow notifications. If it shows anything in red at the top, tap **Fix** beside it.
 
-It works by itself now: add a chore, tap **I'm starting to play**, and it rings.
+It works by itself now: add a chore, which stays on this phone, tap **I'm starting to play**, and it rings.
 
 Every merge makes a new release, and it installs over the last one. **Pre-release** means that it hasn't been through the nightly test on an emulator yet. The **Run** button in Android Studio signs with another key, so don't use it on your phone. If you did, remove that copy first. Its chores go with it.
 
@@ -66,9 +66,11 @@ Yours to do, with the assistant already running on the PC:
 
 7. **On the phone,** open **Settings** in Nudge, type the address and the key, and tap **Save**. The main screen says when it's connected, or what's still in the way. To avoid typing the key, save it in your password manager and paste it.
 
-If the assistant moves to a server, only the address changes. With no way to reach it, the app saves your answers and sends them in order once it's back. A break it planned for a game still rings, because the phone has an alarm of its own for that.
+If the assistant moves to a server, only the address changes. With no way to reach it, the app saves your answers and what you add, and sends them in order once it's back. A break it planned for a game still rings, because the phone has an alarm of its own for that.
 
 Your chores for the day then come from the assistant. **Complete** marks one as done, with **Undo** for 30 seconds before Asana hears about it. Blocked tasks and ones with no time estimate are on the list too, so you can complete them, but a break never asks for one.
+
+What you add in the app goes to Asana too, due on the day it gets there. Until then it says "not in Asana yet". With no minutes, it's on your list but a break never asks for it. To change or delete it, tap it and do that in Asana. Chores you added before connecting stay under **Only on this phone**, and come back the next day as before. If your assistant can't add something, because it's an older version or Asana refuses, the app says so and keeps it there.
 
 The reminders come through the app too: moving laundry along, deadlines, timers, the morning list and plain messages. Each is a notification of its own, with its own buttons. **Start laundry** and **Set a timer** are on the main screen, and what's running shows there with the time it's due. A task opens in Asana when you tap it.
 

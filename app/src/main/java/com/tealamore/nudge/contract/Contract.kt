@@ -274,14 +274,24 @@ data class ErrorDetail(val code: String, val message: String = "")
 /**
  * What's open and due by [day], the assistant's date. The app never works out "today" itself.
  * [tasks] can be suggested. [others] are only there to be completed, like a blocked task or one
- * with no estimate, so a break never asks for them. An older assistant leaves them out.
+ * with no estimate, so a break never asks for them. [adding] is what you added that Asana doesn't
+ * have yet. An older assistant leaves both out.
  */
 @Serializable
 data class TaskList(
     val day: String,
     @Serializable(with = ReadableList::class) val tasks: List<Task> = emptyList(),
-    @Serializable(with = ReadableList::class) val others: List<Task> = emptyList()
+    @Serializable(with = ReadableList::class) val others: List<Task> = emptyList(),
+    @Serializable(with = ReadableList::class) val adding: List<NewTask> = emptyList()
 )
+
+/** Something you added, for the assistant to put in Asana. The same [id] never adds a second one. */
+@Serializable
+data class NewTask(val id: String, val name: String, val minutes: Int? = null)
+
+/** [status] is `added`, or `saved` when Asana couldn't be reached and the assistant goes on trying. */
+@Serializable
+data class NewTaskReply(val status: String)
 
 /** Completes a whole task, one [subtask], or one block of [blockMinutes]. */
 @Serializable

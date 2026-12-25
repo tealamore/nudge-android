@@ -431,7 +431,7 @@ def asks_what_the_assistant_asks():
         stop()
     tap("I'm hungry")
     open_app()
-    find_starting("Can't reach your assistant right now. 1 answer is saved and goes once it's back.")
+    find_starting("Can't reach your assistant right now. 1 thing you did is saved and goes once it's back.")
     picture("8-answer-saved")
     sh(f"am force-stop {APP}")
 
@@ -508,6 +508,13 @@ def completes_undoes_and_takes_a_push():
         find("blocked, late since Dec 20")
         tap("Complete Call mom")
         wait_until(lambda: "105" in [c["task_gid"] for c, _ in fake.completions.values()], 10, "a task with no estimate is completed too")
+        type_into("New task for today", "Vacuum")
+        type_into("Min", "15")
+        tap("Add")
+        wait_until(lambda: [t["name"] for t in fake.added.values()] == ["Vacuum"], 10, "a new task reaches the assistant")
+        find("Vacuum, 15 min")
+        find("Complete Vacuum")
+        picture("9b-added")
 
         sh("input keyevent KEYCODE_HOME")
         asked = fake_assistant.nudge()
