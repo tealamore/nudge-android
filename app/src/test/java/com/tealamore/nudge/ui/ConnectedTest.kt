@@ -412,6 +412,7 @@ class ConnectedTest {
             }
             eventually { "Call mom" in screen.reads() }
             assertFalse(nothingLeft())
+            ShadowSystemClock.advanceBy(Duration.ofSeconds(1))
             screen.touch("Complete Call mom")
             eventually { fake.completed.size == 1 && nothingLeft() }
         }
