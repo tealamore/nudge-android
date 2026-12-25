@@ -34,7 +34,7 @@ Everything here is yours to do, because it uses your key, your accounts and your
 
 3. **Give it to GitHub,** in a place that only `main` can use. In this repository, open **Settings > Environments** and make one named `signing`, or open it if it's there. Under **Deployment branches and tags**, choose **Selected branches and tags** and add the branch `main`. Then add two **environment secrets**: `SIGNING_KEY`, where you paste, and `SIGNING_PASSWORD` with the password. Don't put them under **Secrets and variables**, because every branch can read what's there.
 4. **Put it away.** Keep `nudge.p12` and its password in your password manager. Without them, a new version can't install over the old one. Then press **Win + V** and choose **Clear all**.
-5. **Build it.** Open **Actions > Build and test**, choose the newest run on `main` and **Re-run all jobs**.
+5. **Build it.** Open **Actions > Build and test**, choose **Run workflow**, and run it on `main`.
 6. **On your phone,** open this repository's **Releases** page and download **nudge.apk** from the newest one.
 7. **Open the file** and allow your browser to install apps when Android asks. Google may offer to scan it first, because it isn't from the Play Store.
 8. **Open Nudge** and allow notifications. If it shows anything in red at the top, tap **Fix** beside it.
@@ -87,7 +87,7 @@ These are yours too, because the project belongs to your Google account:
 1. At [console.firebase.google.com](https://console.firebase.google.com), create a project. You don't need Google Analytics.
 2. Add an Android app to it with the package name `com.tealamore.nudge`.
 3. Download `google-services.json` and open it in Notepad. On GitHub, open this repository's **Settings > Secrets and variables > Actions**, add a secret named `FIREBASE_FILE`, and paste the whole file.
-4. Under **Actions > Build and test**, open the newest run on `main` and choose **Re-run all jobs**. Then install the new version from **Releases**.
+4. Under **Actions > Build and test**, choose **Run workflow**, and run it on `main`. Then install the new version from **Releases**.
 5. The assistant needs a Firebase key of its own to send pushes. "Your phone" in its README says how.
 
 A push only says that there's something new. What it is comes straight from the assistant, so Google never sees it.
