@@ -287,6 +287,21 @@ class GamePlanTest {
     }
 
     @Test
+    fun `I'm working plans no ring, also with no signal`() {
+        fake.session = fake.session!!.copy(kind = "video", ringAt = null, headsUpAt = null, ringQuestionId = null)
+        fake.ask("q1", Kind.HOW_LONG, "60", "120", Opt.WORKING)
+        assistant.sync()
+        pcOff()
+        assistant.answer("q1", Answer("a1", Opt.WORKING, answeredAt = now))
+        assistant.sync()
+        assertEquals("it's saved for later", 1, state.unsent.size)
+        assertTrue(state.questions.isEmpty())
+        assertNull(state.nextRing)
+        at(90)
+        assertNull(ring)
+    }
+
+    @Test
     fun `not this leaves the rest to the assistant`() {
         askTimeUp()
         at(60)

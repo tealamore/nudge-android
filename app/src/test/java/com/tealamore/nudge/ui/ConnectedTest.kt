@@ -697,6 +697,45 @@ class ConnectedTest {
     }
 
     @Test
+    fun `I'm working ends the video, and its screen closes with nothing left to ask`() {
+        fake.session = Session("s1", "video", SessionState.PLAYING, startedAt = Instant.now())
+        fake.ask("video", "how_long", "60", "120", "working")
+        connect()
+        eventually { shown("video") != null && nudge.assistant.state.value.session != null }
+        // What the assistant answers with: no session, and no question.
+        fake.session = null
+        ActivityScenario.launch<QuestionActivity>(QuestionActivity.intent(app, "video")).use { screen ->
+            screen.onActivity { a ->
+                a.window.decorView.texts().first { it.text.toString() == "working" }.performClick()
+                eventually { a.isFinishing }
+            }
+        }
+        eventually { nudge.assistant.state.value.session == null && shown("video") == null }
+        val state = nudge.assistant.state.value
+        assertTrue("$state", state.questions.isEmpty() && state.unsent.isEmpty() && !state.notTaken && state.plan.note == null)
+        ActivityScenario.launch(MainActivity::class.java).use { screen ->
+            eventually { "I'm starting to play" in screen.reads() }
+            assertFalse("${screen.reads()}", screen.reads().any { "video" in it })
+        }
+    }
+
+    @Test
+    fun `a kind of session and a choice this version has never heard of don't get in the way`() {
+        fake.session = Session("s1", "podcast", "buffering", startedAt = Instant.now(), ringAt = Instant.now().plusSeconds(600))
+        fake.ask("long", "how_long", "60", "until_it_ends")
+        connect()
+        eventually { shown("long") != null }
+        ActivityScenario.launch(MainActivity::class.java).use { screen -> eventually { "Question long" in screen.reads() } }
+        assertNull("only a game or a video that's playing rings", nudge.assistant.state.value.nextRing)
+        ActivityScenario.launch<QuestionActivity>(QuestionActivity.intent(app, "long")).use { screen ->
+            screen.tap("until_it_ends")
+            eventually { fake.answers.isNotEmpty() }
+        }
+        eventually { nudge.assistant.state.value.run { questions.isEmpty() && unsent.isEmpty() } && shown("long") == null }
+        assertEquals("until_it_ends", fake.answers.single().second.option)
+    }
+
+    @Test
     fun `answering one question on its screen doesn't open another that's waiting`() {
         fake.ask("wash", "workflow", "dryer", "hang", "snooze")
         fake.ask("bill", "deadline", "completed", "snooze", "dismiss")
