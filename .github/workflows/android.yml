@@ -11,6 +11,9 @@ on:
     paths-ignore: [ "**.md" ]
 
 # Reading the code is all this needs. Every action is pinned to one exact commit.
+#
+# Anyone can see what a run shows, and download what it keeps. A pull request from outside runs
+# only after you approve it, which is a setting on GitHub, and gets no secrets.
 permissions:
   contents: read
 
@@ -74,12 +77,14 @@ jobs:
         if: github.event_name == 'push'
         with:
           name: app-unsigned
+          retention-days: 7
           path: app/build/outputs/apk/release/app-release-unsigned.apk
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
           name: reports
+          retention-days: 7
           path: |
             app/build/reports/
             app/build/screenshots/
@@ -92,6 +97,10 @@ jobs:
     if: github.event_name == 'push'
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    # The key is kept here, and GitHub gives it to nothing but main.
+    environment:
+      name: signing
+      deployment: false
     permissions:
       contents: write
       statuses: read
@@ -131,6 +140,7 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: nudge
+          retention-days: 7
           path: signed/
           overwrite: true
 

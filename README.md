@@ -32,10 +32,10 @@ Everything here is yours to do, because it uses your key, your accounts and your
    [Convert]::ToBase64String([IO.File]::ReadAllBytes("$PWD/nudge.p12")) | Set-Clipboard
    ```
 
-3. **Give it to GitHub.** In this repository, open **Settings > Secrets and variables > Actions**. Add a secret named `SIGNING_KEY` and paste. Add another named `SIGNING_PASSWORD` with the password.
+3. **Give it to GitHub,** in a place that only `main` can use. In this repository, open **Settings > Environments** and make one named `signing`, or open it if it's there. Under **Deployment branches and tags**, choose **Selected branches and tags** and add the branch `main`. Then add two **environment secrets**: `SIGNING_KEY`, where you paste, and `SIGNING_PASSWORD` with the password. Don't put them under **Secrets and variables**, because every branch can read what's there.
 4. **Put it away.** Keep `nudge.p12` and its password in your password manager. Without them, a new version can't install over the old one. Then press **Win + V** and choose **Clear all**.
 5. **Build it.** Open **Actions > Build and test**, choose the newest run on `main` and **Re-run all jobs**.
-6. **On your phone,** open this repository's **Releases** page, signed in to GitHub, and download **nudge.apk** from the newest one.
+6. **On your phone,** open this repository's **Releases** page and download **nudge.apk** from the newest one.
 7. **Open the file** and allow your browser to install apps when Android asks. Google may offer to scan it first, because it isn't from the Play Store.
 8. **Open Nudge** and allow notifications. If it shows anything in red at the top, tap **Fix** beside it.
 
@@ -43,7 +43,7 @@ It works by itself now: add a chore, tap **I'm starting to play**, and it rings.
 
 Every merge makes a new release, and it installs over the last one. **Pre-release** means that it hasn't been through the nightly test on an emulator yet. The **Run** button in Android Studio signs with another key, so don't use it on your phone. If you did, remove that copy first. Its chores go with it.
 
-Anyone who can push a branch to this repository could add a workflow that reads the key. Today that's only you and Claude, so think of this before you give someone else access.
+Whatever is merged into `main` is signed with your key and installed like your own code. So before you merge something from a person you don't know, read all of it, and think of this too before you let someone else push here.
 
 While the phone is locked, nothing names a chore unless you allow it in the app's settings. If your phone shows notifications in full on its lock screen, the app's say only "Time for a break" or "Time for a check-in", also while you use the phone. Hide sensitive notifications in the phone's own lock screen settings, and they show the whole question once it's unlocked.
 
