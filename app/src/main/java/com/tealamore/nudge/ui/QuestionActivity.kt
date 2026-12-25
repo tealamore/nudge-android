@@ -27,6 +27,7 @@ import com.tealamore.nudge.contract.Option
 import com.tealamore.nudge.contract.Question
 import com.tealamore.nudge.contract.Task
 import com.tealamore.nudge.contract.label
+import com.tealamore.nudge.contract.lateSince
 import com.tealamore.nudge.databinding.ActivityQuestionBinding
 import com.tealamore.nudge.databinding.ItemChoreBinding
 import com.tealamore.nudge.phone.Notifications
@@ -220,9 +221,11 @@ class QuestionActivity : SteadyActivity() {
             }
             binding.typed.setOnEditorActionListener { _, _, _ -> answerTyped(question, option); true }
         } else if (question.kind == Kind.BRIEF) {
+            val today = nudge.assistant.state.value.list?.day
             question.tasks.forEach { task ->
                 val row = ItemChoreBinding.inflate(layoutInflater, binding.tasks, true)
-                row.name.text = label(task)
+                val late = today?.let(task::lateSince)?.let { getString(R.string.late_since, shortDate(it)) }
+                row.name.text = listOfNotNull(label(task), late).joinToString(", ")
                 row.remove.isVisible = false
             }
         } else if (question.kind == Kind.MORNING) {
@@ -235,13 +238,17 @@ class QuestionActivity : SteadyActivity() {
         }
     }
 
-    /** What else is due today, when it asks which tasks to move to tomorrow. The assistant leaves late ones where they are. */
+    /**
+     * What else is due today, when it asks which tasks to move to tomorrow. The assistant leaves late
+     * ones where they are, and one with no estimate doesn't add to the day's hours.
+     */
     private fun othersToday(question: Question): List<Task> {
         if (example() != null || question.options.none { it.id == Opt.MOVE }) return emptyList()
         val asked = question.tasks.map { it.gid }
         val list = nudge.assistant.state.value.list ?: return emptyList()
         // A task is on the list once for each part, and moving it moves them all.
-        return list.tasks.distinctBy { it.gid }.filter { it.gid !in asked && it.dueOn == list.day }.map { it.copy(pick = null) }
+        return (list.tasks + list.others.filter { it.minutes != null }).distinctBy { it.gid }
+            .filter { it.gid !in asked && it.dueOn == list.day }.map { it.copy(pick = null) }
     }
 
     private fun addCheckBox(task: Task, checked: Boolean) {

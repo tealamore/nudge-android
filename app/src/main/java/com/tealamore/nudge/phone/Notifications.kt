@@ -81,7 +81,7 @@ class Notifications(
             PlanNote.HEADS_UP -> state.session?.headsUpMinutes?.let {
                 context.resources.getQuantityString(R.plurals.minutes_left, it, it)
             } ?: return
-            PlanNote.GAME_CLOSED -> context.getString(R.string.game_closed)
+            PlanNote.GAME_CLOSED -> context.getString(if (state.session?.isVideo == true) R.string.video_stopped else R.string.game_closed)
             PlanNote.NO_ANSWER -> context.getString(R.string.nobody_answered)
         }
         post(

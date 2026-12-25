@@ -143,6 +143,7 @@ class RepliesTest {
         tasks = listOf(
             Task("103", "Gym", 60, dueOn = "2026-12-23", firstDueOn = "2026-12-21", pick = Pick("Gym", 60), url = "https://app.asana.com/0/0/103")
         )
+        others = listOf(Task("105", "Call mom", dueOn = "2026-12-23", firstDueOn = "2026-12-23", url = "https://app.asana.com/0/0/105"))
         workflows += Workflow("7", "laundry", "Washing", Instant.parse("2026-12-24T01:40:00Z"))
         val gym = tasks.last()
         val done = """{"id": "c1", "task_gid": "${gym.gid}", "completed_at": "2026-12-24T01:00:00Z"}"""

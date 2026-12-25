@@ -25,11 +25,11 @@ def now(plus=0):
     return (datetime.now(timezone.utc) + timedelta(seconds=plus)).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
-def task(gid, name, minutes, first_due="2026-12-23", pick=None):
+def task(gid, name, minutes, first_due="2026-12-23", pick=None, blocked=False):
     return {
         "gid": gid, "name": name, "minutes": minutes, "minutes_done": 0, "due_on": "2026-12-23",
         "first_due_on": first_due, "url": f"https://app.asana.com/0/0/{gid}", "self_running": name == "Laundry", "subtasks": [],
-        "pick": pick or {"label": name, "minutes": minutes, "subtask": None, "block_minutes": None},
+        "pick": pick or {"label": name, "minutes": minutes, "subtask": None, "block_minutes": None}, "blocked": blocked,
     }
 
 
@@ -79,6 +79,11 @@ class FakeAssistant:
             task("102", "Research", 120, pick={
                 "label": "study", "minutes": 30, "subtask": "study (30x2)", "block_minutes": None}),
             task("103", "Gym", 60, first_due="2026-12-21"),
+        ]
+        # Only there to be completed: one with no estimate, and a blocked one.
+        self.others = [
+            {**task("105", "Call mom", None), "pick": None},
+            {**task("106", "Hang the shelf", 45, first_due="2026-12-20", blocked=True), "pick": None},
         ]
         self.session = None
         self.ask(nudge())
@@ -137,7 +142,8 @@ class FakeAssistant:
         if (method, path) == ("GET", "/v1/tasks"):
             done = {(c["task_gid"], c["subtask"]) for c, _ in self.completions.values()}
             open_tasks = [t for t in self.tasks if (t["gid"], t["pick"]["subtask"]) not in done]
-            return 200, {"day": "2026-12-23", "tasks": open_tasks}
+            others = [t for t in self.others if (t["gid"], None) not in done]
+            return 200, {"day": "2026-12-23", "tasks": open_tasks, "others": others}
         if (method, path) == ("PUT", "/v1/device"):
             self.devices.append(body["push_token"])
             return 204, None

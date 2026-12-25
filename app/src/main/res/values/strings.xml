@@ -16,7 +16,9 @@
     <string name="on_a_break">On a break</string>
     <string name="on_a_break_for">On a break: %1$s</string>
     <string name="playing">You\'re playing</string>
+    <string name="watching">You\'re watching a video</string>
     <string name="game_closed">Game closed</string>
+    <string name="video_stopped">Video stopped</string>
     <string name="nobody_answered">Nobody answered, so it stopped ringing.</string>
     <plurals name="minutes_left">
         <item quantity="one">%d minute left, find a place to save.</item>
@@ -88,6 +90,8 @@
     <string name="not_taken">Your assistant couldn\'t use your last answer. If it still asks, try again.</string>
     <string name="too_late">Too late to undo. %1$s is already completed in Asana.</string>
     <string name="late_since">late since %1$s</string>
+    <string name="blocked">blocked</string>
+    <string name="with_parts">with %1$s still open</string>
 
     <string name="running_now">Running now</string>
     <string name="running_until">%1$s, until %2$s</string>

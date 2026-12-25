@@ -166,7 +166,7 @@ class Assistant(
         }
         state.copy(
             unsent = state.unsent + completion,
-            list = state.list?.let { it.copy(tasks = it.tasks - task) },
+            list = state.list?.let { it.copy(tasks = it.tasks - task, others = it.others - task) },
             undo = Undo(id, task.label),
             tooLate = null,
             notCompleted = null,
