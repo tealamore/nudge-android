@@ -726,6 +726,7 @@ class ConnectedTest {
         connect()
         eventually { shown("long") != null }
         ActivityScenario.launch(MainActivity::class.java).use { screen -> eventually { "Question long" in screen.reads() } }
+        assertNull("only a game or a video that's playing rings", nudge.assistant.state.value.nextRing)
         ActivityScenario.launch<QuestionActivity>(QuestionActivity.intent(app, "long")).use { screen ->
             screen.tap("until_it_ends")
             eventually { fake.answers.isNotEmpty() }
