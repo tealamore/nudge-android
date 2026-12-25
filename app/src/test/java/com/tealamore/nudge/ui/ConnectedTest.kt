@@ -367,6 +367,57 @@ class ConnectedTest {
         }
     }
 
+    @Test
+    fun `a blocked task and one with no estimate can be completed, and a break never asks for them`() {
+        val rent = Task("3", "Pay rent", 10, dueOn = "2026-12-22", firstDueOn = "2026-12-20", blocked = true)
+        val call = Task("4", "Call mom", dueOn = "2026-12-23", firstDueOn = "2026-12-23")
+        val essay = Task("5", "Essay", 90, dueOn = "2026-12-22", firstDueOn = "2026-12-22", subtasks = listOf("outline (30)", "draft (60)"))
+        fake.tasks = listOf(study)
+        fake.others = listOf(rent, call, essay)
+        fake.undoUntil = Instant.now().plusSeconds(30).toString()
+        connect()
+        ActivityScenario.launch(MainActivity::class.java).use { screen ->
+            eventually { "Pay rent, 10 min" in screen.reads() }
+            val seen = screen.reads()
+            assertTrue(
+                "$seen",
+                seen.containsAll(
+                    listOf("blocked, late since Dec 20", "Call mom", "Essay, 90 min", "late since Dec 22, with outline (30), draft (60) still open")
+                )
+            )
+            assertEquals(listOf("study"), nudge.openChores().map { it.name })
+            listOf("Pay rent" to rent, "Call mom" to call).forEach { (name, task) ->
+                ShadowSystemClock.advanceBy(Duration.ofSeconds(1))
+                screen.touch("Complete $name")
+                eventually { fake.completed.size == 1 && "Completed: $name" in screen.reads() }
+                val sent = fake.completed.values.single()
+                assertEquals(listOf(task.gid, null, null), listOf(sent.taskGid, sent.subtask, sent.blockMinutes))
+                assertFalse("${screen.reads()}", screen.reads().any { it.startsWith(name) })
+                ShadowSystemClock.advanceBy(Duration.ofSeconds(1))
+                screen.touch("Undo")
+                eventually { fake.completed.isEmpty() && screen.reads().any { it.startsWith(name) } }
+            }
+        }
+    }
+
+    @Test
+    fun `nothing is left on the list only when neither part has anything`() {
+        fake.others = listOf(Task("4", "Call mom", dueOn = "2026-12-23"))
+        connect()
+        ActivityScenario.launch(MainActivity::class.java).use { screen ->
+            fun nothingLeft(): Boolean {
+                var shown = false
+                screen.onActivity { shown = it.findViewById<View>(R.id.noTasks).isShown }
+                return shown
+            }
+            eventually { "Call mom" in screen.reads() }
+            assertFalse(nothingLeft())
+            ShadowSystemClock.advanceBy(Duration.ofSeconds(1))
+            screen.touch("Complete Call mom")
+            eventually { fake.completed.size == 1 && nothingLeft() }
+        }
+    }
+
     // ---- Taps while the list changes ----
 
     /** A finger comes down now, and the button under it gets the tap. */
@@ -627,6 +678,25 @@ class ConnectedTest {
     }
 
     @Test
+    fun `a video asks the same way, with I'm working on the notification and the screen`() {
+        fake.session = Session("s1", "video", SessionState.PLAYING, startedAt = Instant.now())
+        fake.ask("video", "how_long", "60", "120", "working")
+        connect()
+        eventually { shown("video") != null }
+        assertEquals(listOf("60", "120", "working"), shown("video")!!.actions.map { it.title })
+        ActivityScenario.launch(MainActivity::class.java).use { screen ->
+            eventually { "You're watching a video" in screen.reads() }
+        }
+        ActivityScenario.launch<QuestionActivity>(QuestionActivity.intent(app, "video")).use { screen ->
+            assertTrue("${screen.reads()}", screen.reads().containsAll(listOf("60", "120", "working")))
+            screen.tap("working")
+            eventually { fake.answers.isNotEmpty() }
+        }
+        assertEquals("working", fake.answers.single().second.option)
+        assertNull(nudge.assistant.state.value.nextRing)
+    }
+
+    @Test
     fun `answering one question on its screen doesn't open another that's waiting`() {
         fake.ask("wash", "workflow", "dryer", "hang", "snooze")
         fake.ask("bill", "deadline", "completed", "snooze", "dismiss")
@@ -649,6 +719,7 @@ class ConnectedTest {
         // The assistant only moves what's due today.
         val late = Task("3", "Vacuum", 20, dueOn = "2026-12-22")
         fake.tasks = listOf(gym, late, study, read)
+        fake.others = listOf(Task("4", "Call mom", dueOn = "2026-12-23"), Task("5", "Paint", 30, dueOn = "2026-12-23", blocked = true))
         fake.ask("full", "morning", "move", "keep")
         // Moved to a later day in Asana since it asked, which doesn't make that day today.
         fake.questions["full"] = fake.questions.getValue("full").copy(tasks = listOf(gym.copy(dueOn = "2026-12-30")))
@@ -656,8 +727,8 @@ class ConnectedTest {
         eventually { nudge.assistant.state.value.list != null && shown("full") != null }
         ActivityScenario.launch<QuestionActivity>(QuestionActivity.intent(app, "full")).use { screen ->
             val seen = screen.reads()
-            assertEquals("$seen", listOf("Gym, 60 min", "Or pick others", "Research, 120 min"), seen.drop(1).take(3))
-            assertFalse("$seen", seen.any { "Vacuum" in it })
+            assertEquals("$seen", listOf("Gym, 60 min", "Or pick others", "Research, 120 min", "Paint, 30 min"), seen.drop(1).take(4))
+            assertFalse("$seen", seen.any { "Vacuum" in it || "Call mom" in it })
             screen.tap("Gym, 60 min")
             screen.tap("Research, 120 min")
             screen.tap("move")
@@ -673,9 +744,9 @@ class ConnectedTest {
         fake.ask("bill", "deadline", "completed")
         fake.questions["bill"] = fake.questions.getValue("bill").copy(tasks = listOf(gym.copy(url = "https://app.asana.com/0/1/1")))
         connect()
-        eventually { shown("day") != null }
+        eventually { shown("day") != null && nudge.assistant.state.value.list != null }
         ActivityScenario.launch<QuestionActivity>(QuestionActivity.intent(app, "day")).use { screen ->
-            assertTrue(screen.reads().containsAll(listOf("Gym, 60 min", "Research: study, 30 min", "ok")))
+            assertTrue(screen.reads().containsAll(listOf("Gym, 60 min, late since Dec 21", "Research: study, 30 min", "ok")))
             assertFalse("Open in Asana" in screen.reads())
         }
         ActivityScenario.launch<QuestionActivity>(QuestionActivity.intent(app, "bill")).use { screen ->

@@ -505,6 +505,9 @@ def completes_undoes_and_takes_a_push():
         wait_until(lambda: len(fake.completions) == 1, 10, "the completion reaches the assistant")
         body, _ = next(iter(fake.completions.values()))
         assert (body["task_gid"], body["subtask"]) == ("103", None), body
+        find("blocked, late since Dec 20")
+        tap("Complete Call mom")
+        wait_until(lambda: "105" in [c["task_gid"] for c, _ in fake.completions.values()], 10, "a task with no estimate is completed too")
 
         sh("input keyevent KEYCODE_HOME")
         asked = fake_assistant.nudge()

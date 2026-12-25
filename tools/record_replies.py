@@ -20,7 +20,7 @@ import sys
 import urllib.error
 import urllib.request
 import uuid
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "app", "src", "test", "resources", "assistant_replies.json")
 KINDS = ["how_long", "pick_chore", "time_up", "nudge", "blocked_by", "after_blocker", "tiny_task", "in_progress",
@@ -212,6 +212,13 @@ def main():
     it.replies.append({"call": "GET /v1/questions?status=open", "status": 200, "reply": {"questions": list(seen.values())}})
     it.replies.append({"call": "GET /v1/questions?status=recent", "status": 200, "reply": {"questions": list(listed.values())}})
     it.record("GET /v1/status", "GET", "/v1/status")
+    # A blocked task, one with no estimate and a late one.
+    today = date.fromisoformat(it.send("GET", "/v1/tasks")[1]["day"])
+    before = today - timedelta(days=1)
+    it.send("PUT", "/_dev/asana", {"tasks": [
+        {"gid": "92", "name": "Hang the shelf (45)", "notes": "Blocked: yes", "due_on": before.isoformat()},
+        {"gid": "93", "name": "Call mom", "due_on": today.isoformat()},
+        {"gid": "94", "name": "Pay rent (10)", "due_on": before.isoformat()}]}, key=None)
     it.record("GET /v1/tasks", "GET", "/v1/tasks")
 
     kinds = sorted({*seen, *listed})

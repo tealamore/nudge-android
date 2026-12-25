@@ -57,7 +57,7 @@ Yours to do, with the assistant already running on the PC:
 2. **Name the PC.** In Tailscale's admin page, open **Machines** and give the PC a plain name like `home`. The next step puts that name on a public list.
 3. **Turn on https.** Open **DNS** there and choose **Enable HTTPS**.
 4. **Share the port.** On the PC, run `tailscale serve --bg 8420`. It prints an address that starts with `https://`.
-5. **Let the assistant answer to it.** In the assistant's `.env`, set `API_HOSTS` to that address without `https://` or a slash, like `home.example.ts.net`. In its folder, run `docker compose up -d`.
+5. **Let the assistant answer to it.** In the assistant's `.env`, set `API_HOSTS` to that address without `https://` or a slash, like `home.example.ts.net`. In its folder, run `docker compose up -d`, or `python -m updater restart` if its updater is installed.
 6. **Make the app's key.** In the same folder, run this. It shows the key once.
 
    ```powershell
@@ -68,7 +68,7 @@ Yours to do, with the assistant already running on the PC:
 
 If the assistant moves to a server, only the address changes. With no way to reach it, the app saves your answers and sends them in order once it's back. A break it planned for a game still rings, because the phone has an alarm of its own for that.
 
-Your chores for the day then come from the assistant. **Complete** marks one as done, with **Undo** for 30 seconds before Asana hears about it.
+Your chores for the day then come from the assistant. **Complete** marks one as done, with **Undo** for 30 seconds before Asana hears about it. Blocked tasks and ones with no time estimate are on the list too, so you can complete them, but a break never asks for one.
 
 The reminders come through the app too: moving laundry along, deadlines, timers, the morning list and plain messages. Each is a notification of its own, with its own buttons. **Start laundry** and **Set a timer** are on the main screen, and what's running shows there with the time it's due. A task opens in Asana when you tap it.
 

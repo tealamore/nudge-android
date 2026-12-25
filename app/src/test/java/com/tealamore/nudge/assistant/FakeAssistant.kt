@@ -42,6 +42,7 @@ class FakeAssistant : AutoCloseable {
     val answers = mutableListOf<Pair<String, Answer>>()
 
     var tasks = listOf<Task>()
+    var others = listOf<Task>()
     var day = "2026-12-23"
     val devices = mutableListOf<Device>()
 
@@ -110,6 +111,7 @@ class FakeAssistant : AutoCloseable {
 
     /** What each completion took off the list, for its undo. */
     private val takenOff = mutableMapOf<String, List<Task>>()
+    private val takenOffOthers = mutableMapOf<String, List<Task>>()
 
     init {
         server.dispatcher = object : Dispatcher() {
@@ -179,7 +181,7 @@ class FakeAssistant : AutoCloseable {
             path.size == 3 && path[1] == "timers" && hasReminders ->
                 if (timers.remove(path[2]) == null) error(409, "too_late") else MockResponse().setResponseCode(204)
             request.path == "/v1/tasks" ->
-                json(ContractJson.encodeToString(TaskList.serializer(), TaskList(day, tasks)))
+                json(ContractJson.encodeToString(TaskList.serializer(), TaskList(day, tasks, others)))
             request.path == "/v1/device" && request.method == "PUT" -> {
                 devices += ContractJson.decodeFromString(Device.serializer(), request.body.readUtf8())
                 MockResponse().setResponseCode(204)
@@ -191,6 +193,7 @@ class FakeAssistant : AutoCloseable {
                 else -> {
                     completed.remove(path[2])
                     tasks = tasks + takenOff.remove(path[2]).orEmpty()
+                    others = others + takenOffOthers.remove(path[2]).orEmpty()
                     json("""{"status": "undone"}""")
                 }
             }
@@ -226,7 +229,7 @@ class FakeAssistant : AutoCloseable {
     private fun complete(request: RecordedRequest): MockResponse {
         val completion = ContractJson.decodeFromString(Completion.serializer(), request.body.readUtf8())
         val again = completion.id in completed
-        if (!again && tasks.none { it.gid == completion.taskGid }) {
+        if (!again && (tasks + others).none { it.gid == completion.taskGid }) {
             return json("""{"status": "already_completed", "undo_until": null}""")
         }
         if (!again && completion.subtask != null && tasks.none { it.gid == completion.taskGid && it.pick?.subtask == completion.subtask }) {
@@ -237,6 +240,11 @@ class FakeAssistant : AutoCloseable {
             val (off, left) = tasks.partition { it.gid == completion.taskGid && it.pick?.subtask == completion.subtask }
             tasks = left
             takenOff[completion.id] = off
+            if (completion.subtask == null) {
+                val (done, open) = others.partition { it.gid == completion.taskGid }
+                others = open
+                takenOffOthers[completion.id] = done
+            }
         }
         if (loseNextReply) {
             loseNextReply = false

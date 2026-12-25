@@ -174,12 +174,16 @@ data class Task(
     val selfRunning: Boolean = false,
     val subtasks: List<String> = emptyList(),
     val pick: Pick? = null,
+    val blocked: Boolean = false,
     /** The task's page in Asana. */
     val url: String? = null
 )
 
 /** What's being offered: "study" for one subtask of Research, or the task's own name. */
 val Task.label get() = pick?.label ?: name
+
+/** The day it was first due, if that's before [today], or null when it isn't late. */
+fun Task.lateSince(today: String): String? = listOfNotNull(firstDueOn, dueOn).minOrNull()?.takeIf { it < today }
 
 /** Something the start of the day did to a task: finished it, or bumped it to today. */
 @Serializable
@@ -236,6 +240,8 @@ data class Session(
     val chore: SessionChore? = null,
     val snoozesLeft: Int = 0
 ) {
+    val isVideo get() = kind == "video"
+
     /** How long before the ring the heads-up comes. */
     val headsUpMinutes: Int?
         get() = if (headsUpAt == null || ringAt == null) null else Duration.between(headsUpAt, ringAt).toMinutes().toInt()
@@ -265,9 +271,17 @@ data class ErrorReply(val error: ErrorDetail)
 @Serializable
 data class ErrorDetail(val code: String, val message: String = "")
 
-/** The tasks due on [day], the assistant's date. The app never works out "today" itself. */
+/**
+ * What's open and due by [day], the assistant's date. The app never works out "today" itself.
+ * [tasks] can be suggested. [others] are only there to be completed, like a blocked task or one
+ * with no estimate, so a break never asks for them. An older assistant leaves them out.
+ */
 @Serializable
-data class TaskList(val day: String, @Serializable(with = ReadableList::class) val tasks: List<Task> = emptyList())
+data class TaskList(
+    val day: String,
+    @Serializable(with = ReadableList::class) val tasks: List<Task> = emptyList(),
+    @Serializable(with = ReadableList::class) val others: List<Task> = emptyList()
+)
 
 /** Completes a whole task, one [subtask], or one block of [blockMinutes]. */
 @Serializable

@@ -29,6 +29,7 @@ import com.tealamore.nudge.contract.NewTimer
 import com.tealamore.nudge.contract.SessionState
 import com.tealamore.nudge.contract.Task
 import com.tealamore.nudge.contract.label
+import com.tealamore.nudge.contract.lateSince
 import com.tealamore.nudge.databinding.ActivityMainBinding
 import com.tealamore.nudge.databinding.DialogTimerBinding
 import com.tealamore.nudge.databinding.ItemChoreBinding
@@ -46,11 +47,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import java.time.Duration
 import java.time.Instant
-import java.time.LocalDate
-import java.time.format.DateTimeFormatter
-import java.time.format.DateTimeParseException
 import java.util.Date
-import java.util.Locale
 import java.util.UUID
 
 /** What's planned, the chores, and the one button that starts or stops it all. */
@@ -204,8 +201,8 @@ class MainActivity : SteadyActivity() {
         return when {
             session.state == SessionState.PAUSED ->
                 if (chore == null) getString(R.string.on_a_break) else getString(R.string.on_a_break_for, chore)
-            session.state == SessionState.CLOSED -> getString(R.string.game_closed)
-            ringAt == null -> getString(R.string.playing)
+            session.state == SessionState.CLOSED -> getString(if (session.isVideo) R.string.video_stopped else R.string.game_closed)
+            ringAt == null -> getString(if (session.isVideo) R.string.watching else R.string.playing)
             chore == null -> getString(R.string.next_break, clock(ringAt))
             else -> getString(R.string.next_break_for, clock(ringAt), chore)
         }
@@ -214,9 +211,9 @@ class MainActivity : SteadyActivity() {
     private fun showTasks(assistant: AssistantState) {
         val list = assistant.list
         binding.todayTitle.isVisible = list != null
-        binding.noTasks.isVisible = list != null && list.tasks.isEmpty()
-        fill(binding.tasks, list?.tasks) {
-            list?.tasks?.forEach(::addTask)
+        binding.noTasks.isVisible = list != null && list.tasks.isEmpty() && list.others.isEmpty()
+        fill(binding.tasks, list) {
+            list?.run { tasks + others }?.forEach { addTask(it, list.day) }
         }
         val undo = assistant.undo
         binding.undoBar.isVisible =
@@ -235,13 +232,16 @@ class MainActivity : SteadyActivity() {
         ).joinToString("\n")
     }
 
-    private fun addTask(task: Task) {
+    private fun addTask(task: Task, today: String) {
         val row = ItemTaskBinding.inflate(layoutInflater, binding.tasks, true)
         val minutes = task.pick?.minutes ?: task.minutes
         row.name.text = minutes?.let { getString(R.string.chore_with_minutes, task.label, it) } ?: task.label
         val details = listOfNotNull(
             task.name.takeIf { it != task.label },
-            task.firstDueOn?.takeIf { it != task.dueOn }?.let { getString(R.string.late_since, shortDate(it)) }
+            getString(R.string.blocked).takeIf { task.blocked },
+            task.lateSince(today)?.let { getString(R.string.late_since, shortDate(it)) },
+            // Without a pick, Complete is for the whole task, so it says what goes with it.
+            task.subtasks.takeIf { task.pick == null && it.isNotEmpty() }?.let { getString(R.string.with_parts, it.joinToString(", ")) }
         )
         row.details.isVisible = details.isNotEmpty()
         row.details.text = details.joinToString(", ")
@@ -348,13 +348,6 @@ class MainActivity : SteadyActivity() {
     private data class Shown(val what: Any?)
 
     private fun toast(text: String) = Toast.makeText(this, text, Toast.LENGTH_LONG).show()
-
-    /** "Dec 21". A date the app can't read is shown as it came. */
-    private fun shortDate(date: String): String = try {
-        LocalDate.parse(date).format(DateTimeFormatter.ofPattern(DateFormat.getBestDateTimePattern(Locale.getDefault(), "MMMd")))
-    } catch (e: DateTimeParseException) {
-        date
-    }
 
     private fun showAsking(assistant: AssistantState) {
         fill(binding.asking, assistant.questions) {

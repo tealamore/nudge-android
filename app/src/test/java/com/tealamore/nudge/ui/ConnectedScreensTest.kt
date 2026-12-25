@@ -78,8 +78,12 @@ class ConnectedScreensTest {
                 "102", "Research", 120, dueOn = today, firstDueOn = LocalDate.now().minusDays(2).toString(),
                 pick = Pick("study", 30, "study (30x2)"), url = "https://app.asana.com/0/0/102"
             ),
-            Task("103", "Vacuum the litter room and take the bags out to the bin", 20, dueOn = today, firstDueOn = today),
+            Task("103", "Vacuum the litter room and take the bags out to the bin", 20, dueOn = LocalDate.now().minusDays(1).toString()),
             Task("104", "Gym", 60, dueOn = today, firstDueOn = today)
+        )
+        fake.others = listOf(
+            Task("105", "Call mom", dueOn = today, firstDueOn = today),
+            Task("106", "Hang the shelf", 45, dueOn = LocalDate.now().minusDays(1).toString(), blocked = true)
         )
     }
 

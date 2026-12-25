@@ -50,6 +50,32 @@ class ContractTest {
     }
 
     @Test
+    fun `an entry that can't be read doesn't hide the other tasks, and an older assistant sends none`() {
+        val list = ContractJson.decodeFromString<TaskList>(
+            """
+            {"day": "2026-12-23", "tasks": [], "others": [
+              {"gid": "1", "name": "Call mom", "minutes": null, "due_on": "2026-12-23", "blocked": false, "pick": null},
+              {"gid": "2", "minutes": "soon"},
+              {"gid": "3", "name": "Pay rent", "minutes": 10, "due_on": "2026-12-22", "blocked": true, "pick": null}
+            ]}
+            """
+        )
+        assertEquals(listOf("Call mom" to false, "Pay rent" to true), list.others.map { it.label to it.blocked })
+        assertTrue(ContractJson.decodeFromString<TaskList>("""{"day": "2026-12-23", "tasks": []}""").others.isEmpty())
+    }
+
+    @Test
+    fun `a task is late from the day it was first due, however the dates came`() {
+        val today = "2026-12-23"
+        assertEquals("2026-12-21", Task("1", "Gym", dueOn = today, firstDueOn = "2026-12-21").lateSince(today))
+        assertEquals("2026-12-20", Task("1", "Gym", dueOn = "2026-12-22", firstDueOn = "2026-12-20").lateSince(today))
+        assertEquals("2026-12-22", Task("1", "Gym", dueOn = "2026-12-22").lateSince(today))
+        assertNull(Task("1", "Gym", dueOn = today, firstDueOn = today).lateSince(today))
+        assertNull(Task("1", "Gym", dueOn = today, firstDueOn = "2026-12-30").lateSince(today))
+        assertNull(Task("1", "Gym").lateSince(today))
+    }
+
+    @Test
     fun `writes an answer with the contract's names, nulls and whole seconds`() {
         val json = ContractJson.encodeToString(
             Answer("a1", Opt.OTHER, text = "Vacuum the litter room", answeredAt = Instant.parse("2026-12-24T01:11:00.987Z"))
