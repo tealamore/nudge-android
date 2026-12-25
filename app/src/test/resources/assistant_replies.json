@@ -1,5 +1,5 @@
 {
- "recorded_from": "active-home-assistant b7dfb0782838b32c69025ebc95a5815624aec37e67c51ce2f43065ac4dccbf2e",
+ "recorded_from": "active-home-assistant 2691c5ad909a3e286b9f0c77db71a69d83342bd9c02200637ae627e5e5fb85e7",
  "replies": [
   {
    "call": "PUT /v1/device",
@@ -37,7 +37,7 @@
     "nudge_engine": "shadow",
     "asana": {
      "on": true,
-     "last_sync": "2026-12-25T17:00:18Z",
+     "last_sync": "2026-12-25T17:00:12Z",
      "failures": 0
     },
     "weather_updated_at": null,
@@ -53,7 +53,7 @@
       "part": "app",
       "device": "main",
       "version": 42,
-      "seen_at": "2026-12-25T17:00:18Z"
+      "seen_at": "2026-12-25T17:00:12Z"
      }
     ]
    }
@@ -73,7 +73,7 @@
     "nudge_engine": "shadow",
     "asana": {
      "on": true,
-     "last_sync": "2026-12-25T17:00:18Z",
+     "last_sync": "2026-12-25T17:00:12Z",
      "failures": 0
     },
     "weather_updated_at": null,
@@ -89,7 +89,7 @@
       "part": "app",
       "device": "main",
       "version": 42,
-      "seen_at": "2026-12-25T17:00:18Z"
+      "seen_at": "2026-12-25T17:00:12Z"
      }
     ]
    }
@@ -109,7 +109,7 @@
     "nudge_engine": "rules",
     "asana": {
      "on": true,
-     "last_sync": "2026-12-25T17:00:18Z",
+     "last_sync": "2026-12-25T17:00:12Z",
      "failures": 0
     },
     "weather_updated_at": null,
@@ -125,7 +125,7 @@
       "part": "app",
       "device": "main",
       "version": 42,
-      "seen_at": "2026-12-25T17:00:18Z"
+      "seen_at": "2026-12-25T17:00:12Z"
      }
     ]
    }
@@ -145,7 +145,7 @@
     "nudge_engine": "rules",
     "asana": {
      "on": true,
-     "last_sync": "2026-12-25T17:00:18Z",
+     "last_sync": "2026-12-25T17:00:12Z",
      "failures": 0
     },
     "weather_updated_at": null,
@@ -161,7 +161,7 @@
       "part": "app",
       "device": "main",
       "version": 42,
-      "seen_at": "2026-12-25T17:00:18Z"
+      "seen_at": "2026-12-25T17:00:12Z"
      }
     ]
    }
@@ -170,14 +170,14 @@
    "call": "PUT /v1/rest",
    "status": 200,
    "reply": {
-    "rest_until": "2026-12-25T18:00:18Z"
+    "rest_until": "2026-12-25T18:00:12Z"
    }
   },
   {
    "call": "GET /v1/status",
    "status": 200,
    "reply": {
-    "rest_until": "2026-12-25T18:00:18Z",
+    "rest_until": "2026-12-25T18:00:12Z",
     "quiet_hours": {
      "start": "23:00",
      "end": "08:00"
@@ -188,7 +188,7 @@
     "nudge_engine": "rules",
     "asana": {
      "on": true,
-     "last_sync": "2026-12-25T17:00:18Z",
+     "last_sync": "2026-12-25T17:00:12Z",
      "failures": 0
     },
     "weather_updated_at": null,
@@ -204,7 +204,7 @@
       "part": "app",
       "device": "main",
       "version": 42,
-      "seen_at": "2026-12-25T17:00:18Z"
+      "seen_at": "2026-12-25T17:00:12Z"
      }
     ]
    }
@@ -221,7 +221,7 @@
    "status": 200,
    "reply": {
     "status": "ok",
-    "last_sync": "2026-12-25T17:00:18Z"
+    "last_sync": "2026-12-25T17:00:12Z"
    }
   },
   {
@@ -235,8 +235,8 @@
       "name": "Dishes",
       "minutes": 15,
       "minutes_done": 0,
-      "due_on": "2026-12-24",
-      "first_due_on": "2026-12-24",
+      "due_on": "2026-12-25",
+      "first_due_on": "2026-12-25",
       "url": "https://app.asana.com/0/0/4",
       "blocked": false,
       "self_running": true,
@@ -253,8 +253,8 @@
       "name": "Laundry",
       "minutes": 60,
       "minutes_done": 0,
-      "due_on": "2026-12-24",
-      "first_due_on": "2026-12-24",
+      "due_on": "2026-12-25",
+      "first_due_on": "2026-12-25",
       "url": "https://app.asana.com/0/0/2",
       "blocked": false,
       "self_running": true,
@@ -271,8 +271,8 @@
       "name": "Write",
       "minutes": 90,
       "minutes_done": 0,
-      "due_on": "2026-12-24",
-      "first_due_on": "2026-12-24",
+      "due_on": "2026-12-25",
+      "first_due_on": "2026-12-25",
       "url": "https://app.asana.com/0/0/5",
       "blocked": false,
       "self_running": false,
@@ -289,8 +289,8 @@
       "name": "Research",
       "minutes": 120,
       "minutes_done": 0,
-      "due_on": "2026-12-24",
-      "first_due_on": "2026-12-24",
+      "due_on": "2026-12-25",
+      "first_due_on": "2026-12-25",
       "url": "https://app.asana.com/0/0/1",
       "blocked": false,
       "self_running": false,
@@ -310,8 +310,8 @@
       "name": "Research",
       "minutes": 120,
       "minutes_done": 0,
-      "due_on": "2026-12-24",
-      "first_due_on": "2026-12-24",
+      "due_on": "2026-12-25",
+      "first_due_on": "2026-12-25",
       "url": "https://app.asana.com/0/0/1",
       "blocked": false,
       "self_running": false,
@@ -331,8 +331,8 @@
       "name": "Gym",
       "minutes": 60,
       "minutes_done": 0,
-      "due_on": "2026-12-24",
-      "first_due_on": "2026-12-24",
+      "due_on": "2026-12-25",
+      "first_due_on": "2026-12-25",
       "url": "https://app.asana.com/0/0/3",
       "blocked": false,
       "self_running": false,
@@ -362,12 +362,12 @@
    "reply": {
     "session": null,
     "question": {
-     "id": "d13fb6a5-3b6a-43f4-a908-e078fa6ca777",
+     "id": "2c8148e3-572a-45a9-af66-f45555ab259c",
      "kind": "brief",
      "status": "open",
      "session_id": null,
      "alert": "normal",
-     "text": "Good morning. 5 tasks today, 5 of them late.",
+     "text": "Good morning. 5 tasks today.",
      "options": [
       {
        "id": "ok",
@@ -380,8 +380,8 @@
        "name": "Dishes",
        "minutes": 15,
        "minutes_done": 0,
-       "due_on": "2026-12-24",
-       "first_due_on": "2026-12-24",
+       "due_on": "2026-12-25",
+       "first_due_on": "2026-12-25",
        "url": "https://app.asana.com/0/0/4",
        "blocked": false,
        "self_running": true,
@@ -398,8 +398,8 @@
        "name": "Gym",
        "minutes": 60,
        "minutes_done": 0,
-       "due_on": "2026-12-24",
-       "first_due_on": "2026-12-24",
+       "due_on": "2026-12-25",
+       "first_due_on": "2026-12-25",
        "url": "https://app.asana.com/0/0/3",
        "blocked": false,
        "self_running": false,
@@ -416,8 +416,8 @@
        "name": "Laundry",
        "minutes": 60,
        "minutes_done": 0,
-       "due_on": "2026-12-24",
-       "first_due_on": "2026-12-24",
+       "due_on": "2026-12-25",
+       "first_due_on": "2026-12-25",
        "url": "https://app.asana.com/0/0/2",
        "blocked": false,
        "self_running": true,
@@ -434,8 +434,8 @@
        "name": "Research",
        "minutes": 120,
        "minutes_done": 0,
-       "due_on": "2026-12-24",
-       "first_due_on": "2026-12-24",
+       "due_on": "2026-12-25",
+       "first_due_on": "2026-12-25",
        "url": "https://app.asana.com/0/0/1",
        "blocked": false,
        "self_running": false,
@@ -455,8 +455,8 @@
        "name": "Write",
        "minutes": 90,
        "minutes_done": 0,
-       "due_on": "2026-12-24",
-       "first_due_on": "2026-12-24",
+       "due_on": "2026-12-25",
+       "first_due_on": "2026-12-25",
        "url": "https://app.asana.com/0/0/5",
        "blocked": false,
        "self_running": false,
@@ -472,8 +472,8 @@
      "changes": [],
      "allow_text": false,
      "reasons": [],
-     "created_at": "2026-12-25T17:00:18Z",
-     "expires_at": "2026-12-26T09:00:18Z"
+     "created_at": "2026-12-25T17:00:12Z",
+     "expires_at": "2026-12-26T09:00:12Z"
     }
    }
   },
@@ -482,7 +482,7 @@
    "status": 200,
    "reply": {
     "question": {
-     "id": "397d1d5e-b260-4a2b-af0d-a41e7e2c704b",
+     "id": "ce546785-c893-4c51-b23c-37845744a246",
      "kind": "nudge",
      "status": "open",
      "session_id": null,
@@ -512,8 +512,8 @@
        "name": "Dishes",
        "minutes": 15,
        "minutes_done": 0,
-       "due_on": "2026-12-24",
-       "first_due_on": "2026-12-24",
+       "due_on": "2026-12-25",
+       "first_due_on": "2026-12-25",
        "url": "https://app.asana.com/0/0/4",
        "blocked": false,
        "self_running": true,
@@ -529,8 +529,8 @@
      "changes": [],
      "allow_text": false,
      "reasons": [],
-     "created_at": "2026-12-25T17:00:18Z",
-     "expires_at": "2026-12-25T18:00:18Z"
+     "created_at": "2026-12-25T17:00:12Z",
+     "expires_at": "2026-12-25T18:00:12Z"
     }
    }
   },
@@ -538,7 +538,7 @@
    "call": "GET /v1/questions/{id}",
    "status": 200,
    "reply": {
-    "id": "397d1d5e-b260-4a2b-af0d-a41e7e2c704b",
+    "id": "ce546785-c893-4c51-b23c-37845744a246",
     "kind": "nudge",
     "status": "open",
     "session_id": null,
@@ -568,8 +568,8 @@
       "name": "Dishes",
       "minutes": 15,
       "minutes_done": 0,
-      "due_on": "2026-12-24",
-      "first_due_on": "2026-12-24",
+      "due_on": "2026-12-25",
+      "first_due_on": "2026-12-25",
       "url": "https://app.asana.com/0/0/4",
       "blocked": false,
       "self_running": true,
@@ -585,8 +585,8 @@
     "changes": [],
     "allow_text": false,
     "reasons": [],
-    "created_at": "2026-12-25T17:00:18Z",
-    "expires_at": "2026-12-25T18:00:18Z"
+    "created_at": "2026-12-25T17:00:12Z",
+    "expires_at": "2026-12-25T18:00:12Z"
    }
   },
   {
@@ -596,7 +596,7 @@
     "status": "accepted",
     "session": null,
     "question": {
-     "id": "e9fb44b7-d6fd-4dbb-8328-fb220ecd4941",
+     "id": "921ab26a-3c4f-44bd-b5cb-57446dc75c1b",
      "kind": "blocked_by",
      "status": "open",
      "session_id": null,
@@ -634,8 +634,8 @@
        "name": "Laundry",
        "minutes": 60,
        "minutes_done": 0,
-       "due_on": "2026-12-24",
-       "first_due_on": "2026-12-24",
+       "due_on": "2026-12-25",
+       "first_due_on": "2026-12-25",
        "url": "https://app.asana.com/0/0/2",
        "blocked": false,
        "self_running": true,
@@ -652,8 +652,8 @@
        "name": "Write",
        "minutes": 90,
        "minutes_done": 0,
-       "due_on": "2026-12-24",
-       "first_due_on": "2026-12-24",
+       "due_on": "2026-12-25",
+       "first_due_on": "2026-12-25",
        "url": "https://app.asana.com/0/0/5",
        "blocked": false,
        "self_running": false,
@@ -670,8 +670,8 @@
        "name": "Research",
        "minutes": 120,
        "minutes_done": 0,
-       "due_on": "2026-12-24",
-       "first_due_on": "2026-12-24",
+       "due_on": "2026-12-25",
+       "first_due_on": "2026-12-25",
        "url": "https://app.asana.com/0/0/1",
        "blocked": false,
        "self_running": false,
@@ -691,8 +691,8 @@
        "name": "Research",
        "minutes": 120,
        "minutes_done": 0,
-       "due_on": "2026-12-24",
-       "first_due_on": "2026-12-24",
+       "due_on": "2026-12-25",
+       "first_due_on": "2026-12-25",
        "url": "https://app.asana.com/0/0/1",
        "blocked": false,
        "self_running": false,
@@ -712,8 +712,8 @@
        "name": "Gym",
        "minutes": 60,
        "minutes_done": 0,
-       "due_on": "2026-12-24",
-       "first_due_on": "2026-12-24",
+       "due_on": "2026-12-25",
+       "first_due_on": "2026-12-25",
        "url": "https://app.asana.com/0/0/3",
        "blocked": false,
        "self_running": false,
@@ -729,8 +729,8 @@
      "changes": [],
      "allow_text": true,
      "reasons": [],
-     "created_at": "2026-12-25T17:00:18Z",
-     "expires_at": "2026-12-25T17:01:18Z"
+     "created_at": "2026-12-25T17:00:12Z",
+     "expires_at": "2026-12-25T17:01:12Z"
     }
    }
   },
@@ -781,7 +781,7 @@
      "id": "1",
      "kind": "laundry",
      "text": "Washing",
-     "due_at": "2026-12-25T17:45:18Z",
+     "due_at": "2026-12-25T17:45:12Z",
      "question_id": null
     }
    }
@@ -795,7 +795,7 @@
      "id": "1",
      "kind": "laundry",
      "text": "Washing",
-     "due_at": "2026-12-25T17:45:18Z",
+     "due_at": "2026-12-25T17:45:12Z",
      "question_id": null
     }
    }
@@ -805,9 +805,9 @@
    "status": 200,
    "reply": {
     "timer": {
-     "id": "c46dd775-32e0-4cbe-9338-e8bcc293ae5d",
+     "id": "0b17aa87-5832-4808-8850-d850986397b6",
      "label": "Water",
-     "due_at": "2026-12-25T17:20:18Z"
+     "due_at": "2026-12-25T17:20:12Z"
     }
    }
   },
@@ -816,9 +816,9 @@
    "status": 200,
    "reply": {
     "timer": {
-     "id": "262c63ad-0677-423d-9e61-58911c317deb",
+     "id": "04cd0d13-69cb-4350-b213-5be2743c99ef",
      "label": "Water",
-     "due_at": "2026-12-25T17:20:18Z"
+     "due_at": "2026-12-25T17:20:12Z"
     }
    }
   },
@@ -831,20 +831,20 @@
       "id": "1",
       "kind": "laundry",
       "text": "Washing",
-      "due_at": "2026-12-25T17:45:18Z",
+      "due_at": "2026-12-25T17:45:12Z",
       "question_id": null
      }
     ],
     "timers": [
      {
-      "id": "c46dd775-32e0-4cbe-9338-e8bcc293ae5d",
+      "id": "0b17aa87-5832-4808-8850-d850986397b6",
       "label": "Water",
-      "due_at": "2026-12-25T17:20:18Z"
+      "due_at": "2026-12-25T17:20:12Z"
      },
      {
-      "id": "262c63ad-0677-423d-9e61-58911c317deb",
+      "id": "04cd0d13-69cb-4350-b213-5be2743c99ef",
       "label": "Water",
-      "due_at": "2026-12-25T17:20:18Z"
+      "due_at": "2026-12-25T17:20:12Z"
      }
     ]
    }
@@ -869,7 +869,7 @@
    "status": 200,
    "reply": {
     "status": "completed",
-    "undo_until": "2026-12-25T17:21:18Z"
+    "undo_until": "2026-12-25T17:21:12Z"
    }
   },
   {
@@ -903,24 +903,54 @@
    "reply": {
     "session": null,
     "question": {
-     "id": "08516ab9-8f34-4c6b-b765-6984d404a6fe",
-     "kind": "timer",
+     "id": "04ed3745-f786-47d9-b2b4-d10bd7b7eef0",
+     "kind": "deadline",
      "status": "open",
      "session_id": null,
      "alert": "normal",
-     "text": "Timer: Water",
+     "text": "Due today: Research",
      "options": [
       {
-       "id": "ok",
-       "label": "OK"
+       "id": "completed",
+       "label": "Completed"
+      },
+      {
+       "id": "snooze",
+       "label": "Snooze 1 hour"
+      },
+      {
+       "id": "dismiss",
+       "label": "Dismiss"
       }
      ],
-     "tasks": [],
+     "tasks": [
+      {
+       "gid": "1",
+       "name": "Research",
+       "minutes": 120,
+       "minutes_done": 0,
+       "due_on": "2026-12-25",
+       "first_due_on": "2026-12-25",
+       "url": "https://app.asana.com/0/0/1",
+       "blocked": false,
+       "self_running": false,
+       "subtasks": [
+        "study (30x2)",
+        "read (30)"
+       ],
+       "pick": {
+        "label": "Research",
+        "minutes": 120,
+        "subtask": null,
+        "block_minutes": null
+       }
+      }
+     ],
      "changes": [],
      "allow_text": false,
      "reasons": [],
-     "created_at": "2026-12-25T17:20:48Z",
-     "expires_at": null
+     "created_at": "2026-12-25T17:20:42Z",
+     "expires_at": "2026-12-26T17:20:42Z"
     }
    }
   },
@@ -929,9 +959,9 @@
    "status": 200,
    "reply": {
     "session": {
-     "id": "b458173b-6bc1-49a4-a7b4-34875b211654",
+     "id": "c2d76245-25c0-44cb-815b-72a1876a52c0",
      "kind": "game",
-     "started_at": "2026-12-25T17:22:48Z",
+     "started_at": "2026-12-25T17:22:42Z",
      "state": "playing",
      "heads_up_at": null,
      "ring_at": null,
@@ -940,10 +970,10 @@
      "snoozes_left": 0
     },
     "question": {
-     "id": "b652c9d2-d4b7-4631-bb9f-cec7d669f089",
+     "id": "6cc13613-0fa5-4284-83be-ede09fc59d49",
      "kind": "how_long",
      "status": "open",
-     "session_id": "b458173b-6bc1-49a4-a7b4-34875b211654",
+     "session_id": "c2d76245-25c0-44cb-815b-72a1876a52c0",
      "alert": "normal",
      "text": "Playing A game. How long?",
      "options": [
@@ -964,8 +994,8 @@
      "changes": [],
      "allow_text": false,
      "reasons": [],
-     "created_at": "2026-12-25T17:30:18Z",
-     "expires_at": "2026-12-25T17:35:18Z"
+     "created_at": "2026-12-25T17:30:12Z",
+     "expires_at": "2026-12-25T17:35:12Z"
     }
    }
   },
@@ -975,13 +1005,13 @@
    "reply": {
     "status": "accepted",
     "session": {
-     "id": "b458173b-6bc1-49a4-a7b4-34875b211654",
+     "id": "c2d76245-25c0-44cb-815b-72a1876a52c0",
      "kind": "game",
-     "started_at": "2026-12-25T17:22:48Z",
+     "started_at": "2026-12-25T17:22:42Z",
      "state": "playing",
-     "heads_up_at": "2026-12-25T18:20:18Z",
-     "ring_at": "2026-12-25T18:30:18Z",
-     "ring_question_id": "c71715e5-98b8-43a4-9567-aaf9b9aa680d",
+     "heads_up_at": "2026-12-25T18:20:12Z",
+     "ring_at": "2026-12-25T18:30:12Z",
+     "ring_question_id": "1138df25-95d3-4273-902a-aea4db9c60d4",
      "chore": {
       "gid": "4",
       "name": "Dishes"
@@ -989,10 +1019,10 @@
      "snoozes_left": 2
     },
     "question": {
-     "id": "095ba097-3fe3-4c91-809a-eab17c20b490",
+     "id": "f1de84e3-18d8-4a77-90b6-dde41760ea87",
      "kind": "pick_chore",
      "status": "open",
-     "session_id": "b458173b-6bc1-49a4-a7b4-34875b211654",
+     "session_id": "c2d76245-25c0-44cb-815b-72a1876a52c0",
      "alert": "normal",
      "text": "Which chore when it's time?",
      "options": [
@@ -1007,8 +1037,8 @@
        "name": "Dishes",
        "minutes": 15,
        "minutes_done": 0,
-       "due_on": "2026-12-24",
-       "first_due_on": "2026-12-24",
+       "due_on": "2026-12-25",
+       "first_due_on": "2026-12-25",
        "url": "https://app.asana.com/0/0/4",
        "blocked": false,
        "self_running": true,
@@ -1025,8 +1055,8 @@
        "name": "Write",
        "minutes": 90,
        "minutes_done": 0,
-       "due_on": "2026-12-24",
-       "first_due_on": "2026-12-24",
+       "due_on": "2026-12-25",
+       "first_due_on": "2026-12-25",
        "url": "https://app.asana.com/0/0/5",
        "blocked": false,
        "self_running": false,
@@ -1043,8 +1073,8 @@
        "name": "Research",
        "minutes": 120,
        "minutes_done": 0,
-       "due_on": "2026-12-24",
-       "first_due_on": "2026-12-24",
+       "due_on": "2026-12-25",
+       "first_due_on": "2026-12-25",
        "url": "https://app.asana.com/0/0/1",
        "blocked": false,
        "self_running": false,
@@ -1064,8 +1094,8 @@
        "name": "Research",
        "minutes": 120,
        "minutes_done": 0,
-       "due_on": "2026-12-24",
-       "first_due_on": "2026-12-24",
+       "due_on": "2026-12-25",
+       "first_due_on": "2026-12-25",
        "url": "https://app.asana.com/0/0/1",
        "blocked": false,
        "self_running": false,
@@ -1084,8 +1114,8 @@
      "changes": [],
      "allow_text": true,
      "reasons": [],
-     "created_at": "2026-12-25T17:30:18Z",
-     "expires_at": "2026-12-25T17:35:18Z"
+     "created_at": "2026-12-25T17:30:12Z",
+     "expires_at": "2026-12-25T17:35:12Z"
     }
    }
   },
@@ -1094,13 +1124,13 @@
    "status": 200,
    "reply": {
     "session": {
-     "id": "b458173b-6bc1-49a4-a7b4-34875b211654",
+     "id": "c2d76245-25c0-44cb-815b-72a1876a52c0",
      "kind": "game",
-     "started_at": "2026-12-25T17:22:48Z",
+     "started_at": "2026-12-25T17:22:42Z",
      "state": "playing",
-     "heads_up_at": "2026-12-25T18:20:18Z",
-     "ring_at": "2026-12-25T18:30:18Z",
-     "ring_question_id": "c71715e5-98b8-43a4-9567-aaf9b9aa680d",
+     "heads_up_at": "2026-12-25T18:20:12Z",
+     "ring_at": "2026-12-25T18:30:12Z",
+     "ring_question_id": "1138df25-95d3-4273-902a-aea4db9c60d4",
      "chore": {
       "gid": "4",
       "name": "Dishes"
@@ -1108,10 +1138,10 @@
      "snoozes_left": 2
     },
     "question": {
-     "id": "095ba097-3fe3-4c91-809a-eab17c20b490",
+     "id": "f1de84e3-18d8-4a77-90b6-dde41760ea87",
      "kind": "pick_chore",
      "status": "open",
-     "session_id": "b458173b-6bc1-49a4-a7b4-34875b211654",
+     "session_id": "c2d76245-25c0-44cb-815b-72a1876a52c0",
      "alert": "normal",
      "text": "Which chore when it's time?",
      "options": [
@@ -1126,8 +1156,8 @@
        "name": "Dishes",
        "minutes": 15,
        "minutes_done": 0,
-       "due_on": "2026-12-24",
-       "first_due_on": "2026-12-24",
+       "due_on": "2026-12-25",
+       "first_due_on": "2026-12-25",
        "url": "https://app.asana.com/0/0/4",
        "blocked": false,
        "self_running": true,
@@ -1144,8 +1174,8 @@
        "name": "Write",
        "minutes": 90,
        "minutes_done": 0,
-       "due_on": "2026-12-24",
-       "first_due_on": "2026-12-24",
+       "due_on": "2026-12-25",
+       "first_due_on": "2026-12-25",
        "url": "https://app.asana.com/0/0/5",
        "blocked": false,
        "self_running": false,
@@ -1162,8 +1192,8 @@
        "name": "Research",
        "minutes": 120,
        "minutes_done": 0,
-       "due_on": "2026-12-24",
-       "first_due_on": "2026-12-24",
+       "due_on": "2026-12-25",
+       "first_due_on": "2026-12-25",
        "url": "https://app.asana.com/0/0/1",
        "blocked": false,
        "self_running": false,
@@ -1183,8 +1213,8 @@
        "name": "Research",
        "minutes": 120,
        "minutes_done": 0,
-       "due_on": "2026-12-24",
-       "first_due_on": "2026-12-24",
+       "due_on": "2026-12-25",
+       "first_due_on": "2026-12-25",
        "url": "https://app.asana.com/0/0/1",
        "blocked": false,
        "self_running": false,
@@ -1203,8 +1233,8 @@
      "changes": [],
      "allow_text": true,
      "reasons": [],
-     "created_at": "2026-12-25T17:30:18Z",
-     "expires_at": "2026-12-25T17:35:18Z"
+     "created_at": "2026-12-25T17:30:12Z",
+     "expires_at": "2026-12-25T17:35:12Z"
     }
    }
   },
@@ -1214,13 +1244,13 @@
    "reply": {
     "status": "accepted",
     "session": {
-     "id": "b458173b-6bc1-49a4-a7b4-34875b211654",
+     "id": "c2d76245-25c0-44cb-815b-72a1876a52c0",
      "kind": "game",
-     "started_at": "2026-12-25T17:22:48Z",
+     "started_at": "2026-12-25T17:22:42Z",
      "state": "playing",
-     "heads_up_at": "2026-12-25T18:20:18Z",
-     "ring_at": "2026-12-25T18:30:18Z",
-     "ring_question_id": "d55096ca-6133-47ed-8862-cc787435212c",
+     "heads_up_at": "2026-12-25T18:20:12Z",
+     "ring_at": "2026-12-25T18:30:12Z",
+     "ring_question_id": "a4099609-d57a-4e41-b13c-bbc22625ebda",
      "chore": {
       "gid": "4",
       "name": "Dishes"
@@ -1235,13 +1265,13 @@
    "status": 200,
    "reply": {
     "session": {
-     "id": "b458173b-6bc1-49a4-a7b4-34875b211654",
+     "id": "c2d76245-25c0-44cb-815b-72a1876a52c0",
      "kind": "game",
-     "started_at": "2026-12-25T17:22:48Z",
+     "started_at": "2026-12-25T17:22:42Z",
      "state": "playing",
-     "heads_up_at": "2026-12-25T18:20:18Z",
-     "ring_at": "2026-12-25T18:30:18Z",
-     "ring_question_id": "d55096ca-6133-47ed-8862-cc787435212c",
+     "heads_up_at": "2026-12-25T18:20:12Z",
+     "ring_at": "2026-12-25T18:30:12Z",
+     "ring_question_id": "a4099609-d57a-4e41-b13c-bbc22625ebda",
      "chore": {
       "gid": "4",
       "name": "Dishes"
@@ -1249,24 +1279,54 @@
      "snoozes_left": 2
     },
     "question": {
-     "id": "08516ab9-8f34-4c6b-b765-6984d404a6fe",
-     "kind": "timer",
+     "id": "04ed3745-f786-47d9-b2b4-d10bd7b7eef0",
+     "kind": "deadline",
      "status": "open",
      "session_id": null,
      "alert": "normal",
-     "text": "Timer: Water",
+     "text": "Due today: Research",
      "options": [
       {
-       "id": "ok",
-       "label": "OK"
+       "id": "completed",
+       "label": "Completed"
+      },
+      {
+       "id": "snooze",
+       "label": "Snooze 1 hour"
+      },
+      {
+       "id": "dismiss",
+       "label": "Dismiss"
       }
      ],
-     "tasks": [],
+     "tasks": [
+      {
+       "gid": "1",
+       "name": "Research",
+       "minutes": 120,
+       "minutes_done": 0,
+       "due_on": "2026-12-25",
+       "first_due_on": "2026-12-25",
+       "url": "https://app.asana.com/0/0/1",
+       "blocked": false,
+       "self_running": false,
+       "subtasks": [
+        "study (30x2)",
+        "read (30)"
+       ],
+       "pick": {
+        "label": "Research",
+        "minutes": 120,
+        "subtask": null,
+        "block_minutes": null
+       }
+      }
+     ],
      "changes": [],
      "allow_text": false,
      "reasons": [],
-     "created_at": "2026-12-25T17:20:48Z",
-     "expires_at": null
+     "created_at": "2026-12-25T17:20:42Z",
+     "expires_at": "2026-12-26T17:20:42Z"
     }
    }
   },
@@ -1275,13 +1335,13 @@
    "status": 200,
    "reply": {
     "session": {
-     "id": "b458173b-6bc1-49a4-a7b4-34875b211654",
+     "id": "c2d76245-25c0-44cb-815b-72a1876a52c0",
      "kind": "game",
-     "started_at": "2026-12-25T17:22:48Z",
+     "started_at": "2026-12-25T17:22:42Z",
      "state": "playing",
-     "heads_up_at": "2026-12-25T18:20:18Z",
-     "ring_at": "2026-12-25T18:30:18Z",
-     "ring_question_id": "d55096ca-6133-47ed-8862-cc787435212c",
+     "heads_up_at": "2026-12-25T18:20:12Z",
+     "ring_at": "2026-12-25T18:30:12Z",
+     "ring_question_id": "a4099609-d57a-4e41-b13c-bbc22625ebda",
      "chore": {
       "gid": "4",
       "name": "Dishes"
@@ -1289,7 +1349,7 @@
      "snoozes_left": 2
     },
     "question": {
-     "id": "bb0a9042-e050-4a4a-a572-032dddb8f662",
+     "id": "bdc4dd7a-522b-4b37-8cd0-461b1669208f",
      "kind": "workflow",
      "status": "open",
      "session_id": null,
@@ -1313,7 +1373,7 @@
      "changes": [],
      "allow_text": false,
      "reasons": [],
-     "created_at": "2026-12-25T17:45:18Z",
+     "created_at": "2026-12-25T17:45:12Z",
      "expires_at": null
     }
    }
@@ -1323,13 +1383,13 @@
    "status": 200,
    "reply": {
     "session": {
-     "id": "b458173b-6bc1-49a4-a7b4-34875b211654",
+     "id": "c2d76245-25c0-44cb-815b-72a1876a52c0",
      "kind": "game",
-     "started_at": "2026-12-25T17:22:48Z",
+     "started_at": "2026-12-25T17:22:42Z",
      "state": "playing",
-     "heads_up_at": "2026-12-25T18:20:18Z",
-     "ring_at": "2026-12-25T18:30:18Z",
-     "ring_question_id": "d55096ca-6133-47ed-8862-cc787435212c",
+     "heads_up_at": "2026-12-25T18:20:12Z",
+     "ring_at": "2026-12-25T18:30:12Z",
+     "ring_question_id": "a4099609-d57a-4e41-b13c-bbc22625ebda",
      "chore": {
       "gid": "4",
       "name": "Dishes"
@@ -1337,7 +1397,74 @@
      "snoozes_left": 2
     },
     "question": {
-     "id": "51d7f343-3b36-45e6-ab48-adb150c29fed",
+     "id": "79e5fa5b-bf10-4273-8511-c080c94987ca",
+     "kind": "deadline",
+     "status": "open",
+     "session_id": null,
+     "alert": "normal",
+     "text": "Due today: Laundry",
+     "options": [
+      {
+       "id": "completed",
+       "label": "Completed"
+      },
+      {
+       "id": "snooze",
+       "label": "Snooze 1 hour"
+      },
+      {
+       "id": "dismiss",
+       "label": "Dismiss"
+      }
+     ],
+     "tasks": [
+      {
+       "gid": "2",
+       "name": "Laundry",
+       "minutes": 60,
+       "minutes_done": 0,
+       "due_on": "2026-12-25",
+       "first_due_on": "2026-12-25",
+       "url": "https://app.asana.com/0/0/2",
+       "blocked": false,
+       "self_running": true,
+       "subtasks": [],
+       "pick": {
+        "label": "Laundry",
+        "minutes": 60,
+        "subtask": null,
+        "block_minutes": null
+       }
+      }
+     ],
+     "changes": [],
+     "allow_text": false,
+     "reasons": [],
+     "created_at": "2026-12-25T18:06:13Z",
+     "expires_at": "2026-12-26T18:06:13Z"
+    }
+   }
+  },
+  {
+   "call": "GET /v1/current",
+   "status": 200,
+   "reply": {
+    "session": {
+     "id": "c2d76245-25c0-44cb-815b-72a1876a52c0",
+     "kind": "game",
+     "started_at": "2026-12-25T17:22:42Z",
+     "state": "playing",
+     "heads_up_at": "2026-12-25T18:20:12Z",
+     "ring_at": "2026-12-25T18:30:12Z",
+     "ring_question_id": "a4099609-d57a-4e41-b13c-bbc22625ebda",
+     "chore": {
+      "gid": "4",
+      "name": "Dishes"
+     },
+     "snoozes_left": 2
+    },
+    "question": {
+     "id": "4f68c856-bb78-4827-a121-4dac97e8ac2d",
      "kind": "workflow",
      "status": "open",
      "session_id": null,
@@ -1361,7 +1488,7 @@
      "changes": [],
      "allow_text": false,
      "reasons": [],
-     "created_at": "2026-12-25T18:15:19Z",
+     "created_at": "2026-12-25T18:15:13Z",
      "expires_at": null
     }
    }
@@ -1371,13 +1498,13 @@
    "status": 200,
    "reply": {
     "session": {
-     "id": "b458173b-6bc1-49a4-a7b4-34875b211654",
+     "id": "c2d76245-25c0-44cb-815b-72a1876a52c0",
      "kind": "game",
-     "started_at": "2026-12-25T17:22:48Z",
+     "started_at": "2026-12-25T17:22:42Z",
      "state": "playing",
-     "heads_up_at": "2026-12-25T18:20:18Z",
-     "ring_at": "2026-12-25T18:30:18Z",
-     "ring_question_id": "d55096ca-6133-47ed-8862-cc787435212c",
+     "heads_up_at": "2026-12-25T18:20:12Z",
+     "ring_at": "2026-12-25T18:30:12Z",
+     "ring_question_id": "a4099609-d57a-4e41-b13c-bbc22625ebda",
      "chore": {
       "gid": "4",
       "name": "Dishes"
@@ -1385,10 +1512,10 @@
      "snoozes_left": 2
     },
     "question": {
-     "id": "d55096ca-6133-47ed-8862-cc787435212c",
+     "id": "a4099609-d57a-4e41-b13c-bbc22625ebda",
      "kind": "time_up",
      "status": "open",
-     "session_id": "b458173b-6bc1-49a4-a7b4-34875b211654",
+     "session_id": "c2d76245-25c0-44cb-815b-72a1876a52c0",
      "alert": "ring",
      "text": "Pause for Dishes, then come back.",
      "options": [
@@ -1411,8 +1538,8 @@
        "name": "Dishes",
        "minutes": 15,
        "minutes_done": 0,
-       "due_on": "2026-12-24",
-       "first_due_on": "2026-12-24",
+       "due_on": "2026-12-25",
+       "first_due_on": "2026-12-25",
        "url": "https://app.asana.com/0/0/4",
        "blocked": false,
        "self_running": true,
@@ -1428,8 +1555,8 @@
      "changes": [],
      "allow_text": false,
      "reasons": [],
-     "created_at": "2026-12-25T17:30:18Z",
-     "expires_at": "2026-12-25T18:35:18Z"
+     "created_at": "2026-12-25T17:30:12Z",
+     "expires_at": "2026-12-25T18:35:12Z"
     }
    }
   },
@@ -1439,13 +1566,13 @@
    "reply": {
     "status": "accepted",
     "session": {
-     "id": "b458173b-6bc1-49a4-a7b4-34875b211654",
+     "id": "c2d76245-25c0-44cb-815b-72a1876a52c0",
      "kind": "game",
-     "started_at": "2026-12-25T17:22:48Z",
+     "started_at": "2026-12-25T17:22:42Z",
      "state": "playing",
-     "heads_up_at": "2026-12-25T18:20:18Z",
-     "ring_at": "2026-12-25T18:30:18Z",
-     "ring_question_id": "d55096ca-6133-47ed-8862-cc787435212c",
+     "heads_up_at": "2026-12-25T18:20:12Z",
+     "ring_at": "2026-12-25T18:30:12Z",
+     "ring_question_id": "a4099609-d57a-4e41-b13c-bbc22625ebda",
      "chore": {
       "gid": "4",
       "name": "Dishes"
@@ -1453,10 +1580,10 @@
      "snoozes_left": 2
     },
     "question": {
-     "id": "f4c02cad-5bbc-454a-ae2a-35358c66763e",
+     "id": "bf07338e-d90d-4565-8939-492864cb7e7e",
      "kind": "blocked_by",
      "status": "open",
-     "session_id": "b458173b-6bc1-49a4-a7b4-34875b211654",
+     "session_id": "c2d76245-25c0-44cb-815b-72a1876a52c0",
      "alert": "normal",
      "text": "What's blocking you?",
      "options": [
@@ -1491,8 +1618,8 @@
        "name": "Write",
        "minutes": 90,
        "minutes_done": 0,
-       "due_on": "2026-12-24",
-       "first_due_on": "2026-12-24",
+       "due_on": "2026-12-25",
+       "first_due_on": "2026-12-25",
        "url": "https://app.asana.com/0/0/5",
        "blocked": false,
        "self_running": false,
@@ -1509,8 +1636,8 @@
        "name": "Research",
        "minutes": 120,
        "minutes_done": 0,
-       "due_on": "2026-12-24",
-       "first_due_on": "2026-12-24",
+       "due_on": "2026-12-25",
+       "first_due_on": "2026-12-25",
        "url": "https://app.asana.com/0/0/1",
        "blocked": false,
        "self_running": false,
@@ -1530,8 +1657,8 @@
        "name": "Research",
        "minutes": 120,
        "minutes_done": 0,
-       "due_on": "2026-12-24",
-       "first_due_on": "2026-12-24",
+       "due_on": "2026-12-25",
+       "first_due_on": "2026-12-25",
        "url": "https://app.asana.com/0/0/1",
        "blocked": false,
        "self_running": false,
@@ -1550,8 +1677,8 @@
      "changes": [],
      "allow_text": true,
      "reasons": [],
-     "created_at": "2026-12-25T18:30:19Z",
-     "expires_at": "2026-12-25T18:31:19Z"
+     "created_at": "2026-12-25T18:30:13Z",
+     "expires_at": "2026-12-25T18:31:13Z"
     }
    }
   },
@@ -1560,13 +1687,13 @@
    "status": 200,
    "reply": {
     "session": {
-     "id": "b458173b-6bc1-49a4-a7b4-34875b211654",
+     "id": "c2d76245-25c0-44cb-815b-72a1876a52c0",
      "kind": "game",
-     "started_at": "2026-12-25T17:22:48Z",
+     "started_at": "2026-12-25T17:22:42Z",
      "state": "playing",
-     "heads_up_at": "2026-12-25T18:20:18Z",
-     "ring_at": "2026-12-25T18:30:18Z",
-     "ring_question_id": "d55096ca-6133-47ed-8862-cc787435212c",
+     "heads_up_at": "2026-12-25T18:20:12Z",
+     "ring_at": "2026-12-25T18:30:12Z",
+     "ring_question_id": "a4099609-d57a-4e41-b13c-bbc22625ebda",
      "chore": {
       "gid": "4",
       "name": "Dishes"
@@ -1574,10 +1701,10 @@
      "snoozes_left": 2
     },
     "question": {
-     "id": "f4c02cad-5bbc-454a-ae2a-35358c66763e",
+     "id": "bf07338e-d90d-4565-8939-492864cb7e7e",
      "kind": "blocked_by",
      "status": "open",
-     "session_id": "b458173b-6bc1-49a4-a7b4-34875b211654",
+     "session_id": "c2d76245-25c0-44cb-815b-72a1876a52c0",
      "alert": "normal",
      "text": "What's blocking you?",
      "options": [
@@ -1612,8 +1739,8 @@
        "name": "Write",
        "minutes": 90,
        "minutes_done": 0,
-       "due_on": "2026-12-24",
-       "first_due_on": "2026-12-24",
+       "due_on": "2026-12-25",
+       "first_due_on": "2026-12-25",
        "url": "https://app.asana.com/0/0/5",
        "blocked": false,
        "self_running": false,
@@ -1630,8 +1757,8 @@
        "name": "Research",
        "minutes": 120,
        "minutes_done": 0,
-       "due_on": "2026-12-24",
-       "first_due_on": "2026-12-24",
+       "due_on": "2026-12-25",
+       "first_due_on": "2026-12-25",
        "url": "https://app.asana.com/0/0/1",
        "blocked": false,
        "self_running": false,
@@ -1651,8 +1778,8 @@
        "name": "Research",
        "minutes": 120,
        "minutes_done": 0,
-       "due_on": "2026-12-24",
-       "first_due_on": "2026-12-24",
+       "due_on": "2026-12-25",
+       "first_due_on": "2026-12-25",
        "url": "https://app.asana.com/0/0/1",
        "blocked": false,
        "self_running": false,
@@ -1671,8 +1798,8 @@
      "changes": [],
      "allow_text": true,
      "reasons": [],
-     "created_at": "2026-12-25T18:30:19Z",
-     "expires_at": "2026-12-25T18:31:19Z"
+     "created_at": "2026-12-25T18:30:13Z",
+     "expires_at": "2026-12-25T18:31:13Z"
     }
    }
   },
@@ -1682,9 +1809,9 @@
    "reply": {
     "status": "accepted",
     "session": {
-     "id": "b458173b-6bc1-49a4-a7b4-34875b211654",
+     "id": "c2d76245-25c0-44cb-815b-72a1876a52c0",
      "kind": "game",
-     "started_at": "2026-12-25T17:22:48Z",
+     "started_at": "2026-12-25T17:22:42Z",
      "state": "paused",
      "heads_up_at": null,
      "ring_at": null,
@@ -1696,10 +1823,10 @@
      "snoozes_left": 0
     },
     "question": {
-     "id": "2fce55d9-f8ef-4ff1-8929-5b66ccd95be3",
+     "id": "194e595e-58ed-4ca4-a304-fb9bb227aa2e",
      "kind": "in_progress",
      "status": "open",
-     "session_id": "b458173b-6bc1-49a4-a7b4-34875b211654",
+     "session_id": "c2d76245-25c0-44cb-815b-72a1876a52c0",
      "alert": "silent",
      "text": "Shower first.",
      "options": [
@@ -1712,8 +1839,8 @@
      "changes": [],
      "allow_text": false,
      "reasons": [],
-     "created_at": "2026-12-25T18:30:19Z",
-     "expires_at": "2026-12-25T19:30:19Z"
+     "created_at": "2026-12-25T18:30:13Z",
+     "expires_at": "2026-12-25T19:30:13Z"
     }
    }
   },
@@ -1722,9 +1849,9 @@
    "status": 200,
    "reply": {
     "session": {
-     "id": "b458173b-6bc1-49a4-a7b4-34875b211654",
+     "id": "c2d76245-25c0-44cb-815b-72a1876a52c0",
      "kind": "game",
-     "started_at": "2026-12-25T17:22:48Z",
+     "started_at": "2026-12-25T17:22:42Z",
      "state": "paused",
      "heads_up_at": null,
      "ring_at": null,
@@ -1736,7 +1863,7 @@
      "snoozes_left": 0
     },
     "question": {
-     "id": "51d7f343-3b36-45e6-ab48-adb150c29fed",
+     "id": "4f68c856-bb78-4827-a121-4dac97e8ac2d",
      "kind": "workflow",
      "status": "open",
      "session_id": null,
@@ -1760,7 +1887,7 @@
      "changes": [],
      "allow_text": false,
      "reasons": [],
-     "created_at": "2026-12-25T18:15:19Z",
+     "created_at": "2026-12-25T18:15:13Z",
      "expires_at": null
     }
    }
@@ -1771,9 +1898,9 @@
    "reply": {
     "status": "accepted",
     "session": {
-     "id": "b458173b-6bc1-49a4-a7b4-34875b211654",
+     "id": "c2d76245-25c0-44cb-815b-72a1876a52c0",
      "kind": "game",
-     "started_at": "2026-12-25T17:22:48Z",
+     "started_at": "2026-12-25T17:22:42Z",
      "state": "paused",
      "heads_up_at": null,
      "ring_at": null,
@@ -1785,10 +1912,10 @@
      "snoozes_left": 0
     },
     "question": {
-     "id": "7dd516ab-2ec8-474a-a49f-db3e3ac1ef69",
+     "id": "3cc901fd-6a94-49f5-bc6c-c667b55919cc",
      "kind": "after_blocker",
      "status": "open",
-     "session_id": "b458173b-6bc1-49a4-a7b4-34875b211654",
+     "session_id": "c2d76245-25c0-44cb-815b-72a1876a52c0",
      "alert": "normal",
      "text": "Dishes now, or in 1 or 2 hours?",
      "options": [
@@ -1809,8 +1936,8 @@
      "changes": [],
      "allow_text": false,
      "reasons": [],
-     "created_at": "2026-12-25T18:30:19Z",
-     "expires_at": "2026-12-25T19:30:19Z"
+     "created_at": "2026-12-25T18:30:13Z",
+     "expires_at": "2026-12-25T19:30:13Z"
     }
    }
   },
@@ -1819,9 +1946,9 @@
    "status": 200,
    "reply": {
     "session": {
-     "id": "b458173b-6bc1-49a4-a7b4-34875b211654",
+     "id": "c2d76245-25c0-44cb-815b-72a1876a52c0",
      "kind": "game",
-     "started_at": "2026-12-25T17:22:48Z",
+     "started_at": "2026-12-25T17:22:42Z",
      "state": "paused",
      "heads_up_at": null,
      "ring_at": null,
@@ -1833,10 +1960,10 @@
      "snoozes_left": 0
     },
     "question": {
-     "id": "7dd516ab-2ec8-474a-a49f-db3e3ac1ef69",
+     "id": "3cc901fd-6a94-49f5-bc6c-c667b55919cc",
      "kind": "after_blocker",
      "status": "open",
-     "session_id": "b458173b-6bc1-49a4-a7b4-34875b211654",
+     "session_id": "c2d76245-25c0-44cb-815b-72a1876a52c0",
      "alert": "normal",
      "text": "Dishes now, or in 1 or 2 hours?",
      "options": [
@@ -1857,8 +1984,8 @@
      "changes": [],
      "allow_text": false,
      "reasons": [],
-     "created_at": "2026-12-25T18:30:19Z",
-     "expires_at": "2026-12-25T19:30:19Z"
+     "created_at": "2026-12-25T18:30:13Z",
+     "expires_at": "2026-12-25T19:30:13Z"
     }
    }
   },
@@ -1868,9 +1995,9 @@
    "reply": {
     "status": "accepted",
     "session": {
-     "id": "b458173b-6bc1-49a4-a7b4-34875b211654",
+     "id": "c2d76245-25c0-44cb-815b-72a1876a52c0",
      "kind": "game",
-     "started_at": "2026-12-25T17:22:48Z",
+     "started_at": "2026-12-25T17:22:42Z",
      "state": "paused",
      "heads_up_at": null,
      "ring_at": null,
@@ -1882,10 +2009,10 @@
      "snoozes_left": 0
     },
     "question": {
-     "id": "859f8dde-658c-49a1-81ec-12d098893cec",
+     "id": "eaceae17-3bce-4e0c-a369-8da0afec463f",
      "kind": "in_progress",
      "status": "open",
-     "session_id": "b458173b-6bc1-49a4-a7b4-34875b211654",
+     "session_id": "c2d76245-25c0-44cb-815b-72a1876a52c0",
      "alert": "silent",
      "text": "Paused for Dishes",
      "options": [
@@ -1908,8 +2035,8 @@
        "name": "Dishes",
        "minutes": 15,
        "minutes_done": 0,
-       "due_on": "2026-12-24",
-       "first_due_on": "2026-12-24",
+       "due_on": "2026-12-25",
+       "first_due_on": "2026-12-25",
        "url": "https://app.asana.com/0/0/4",
        "blocked": false,
        "self_running": true,
@@ -1925,8 +2052,8 @@
      "changes": [],
      "allow_text": false,
      "reasons": [],
-     "created_at": "2026-12-25T18:30:19Z",
-     "expires_at": "2026-12-25T19:30:19Z"
+     "created_at": "2026-12-25T18:30:13Z",
+     "expires_at": "2026-12-25T19:30:13Z"
     }
    }
   },
@@ -1936,9 +2063,9 @@
    "reply": {
     "status": "accepted",
     "session": {
-     "id": "b458173b-6bc1-49a4-a7b4-34875b211654",
+     "id": "c2d76245-25c0-44cb-815b-72a1876a52c0",
      "kind": "game",
-     "started_at": "2026-12-25T17:22:48Z",
+     "started_at": "2026-12-25T17:22:42Z",
      "state": "playing",
      "heads_up_at": null,
      "ring_at": null,
@@ -1947,10 +2074,10 @@
      "snoozes_left": 0
     },
     "question": {
-     "id": "52e7b283-8f17-499c-bff8-633e4793b347",
+     "id": "7f2cbaa6-c8ff-4d82-bc3e-c3a556d73faf",
      "kind": "how_long",
      "status": "open",
-     "session_id": "b458173b-6bc1-49a4-a7b4-34875b211654",
+     "session_id": "c2d76245-25c0-44cb-815b-72a1876a52c0",
      "alert": "normal",
      "text": "Playing A game. How long?",
      "options": [
@@ -1971,8 +2098,8 @@
      "changes": [],
      "allow_text": false,
      "reasons": [],
-     "created_at": "2026-12-25T18:30:19Z",
-     "expires_at": "2026-12-25T18:35:19Z"
+     "created_at": "2026-12-25T18:30:13Z",
+     "expires_at": "2026-12-25T18:35:13Z"
     }
    }
   },
@@ -1981,9 +2108,9 @@
    "status": 200,
    "reply": {
     "session": {
-     "id": "b458173b-6bc1-49a4-a7b4-34875b211654",
+     "id": "c2d76245-25c0-44cb-815b-72a1876a52c0",
      "kind": "game",
-     "started_at": "2026-12-25T17:22:48Z",
+     "started_at": "2026-12-25T17:22:42Z",
      "state": "playing",
      "heads_up_at": null,
      "ring_at": null,
@@ -1992,10 +2119,10 @@
      "snoozes_left": 0
     },
     "question": {
-     "id": "52e7b283-8f17-499c-bff8-633e4793b347",
+     "id": "7f2cbaa6-c8ff-4d82-bc3e-c3a556d73faf",
      "kind": "how_long",
      "status": "open",
-     "session_id": "b458173b-6bc1-49a4-a7b4-34875b211654",
+     "session_id": "c2d76245-25c0-44cb-815b-72a1876a52c0",
      "alert": "normal",
      "text": "Playing A game. How long?",
      "options": [
@@ -2016,8 +2143,8 @@
      "changes": [],
      "allow_text": false,
      "reasons": [],
-     "created_at": "2026-12-25T18:30:19Z",
-     "expires_at": "2026-12-25T18:35:19Z"
+     "created_at": "2026-12-25T18:30:13Z",
+     "expires_at": "2026-12-25T18:35:13Z"
     }
    }
   },
@@ -2026,12 +2153,12 @@
    "status": 200,
    "reply": {
     "question": {
-     "id": "46a38815-36ab-4d07-866b-5eb519675124",
+     "id": "c7bc4a09-5a71-4c56-bea6-cd934993aaf1",
      "kind": "nudge",
      "status": "open",
      "session_id": null,
      "alert": "normal",
-     "text": "Study for 30 minutes?",
+     "text": "Water the plants for 3 minutes?",
      "options": [
       {
        "id": "doing",
@@ -2052,23 +2179,20 @@
      ],
      "tasks": [
       {
-       "gid": "1",
-       "name": "Research",
-       "minutes": 120,
+       "gid": "91",
+       "name": "Water the plants",
+       "minutes": 3,
        "minutes_done": 0,
-       "due_on": "2026-12-24",
-       "first_due_on": "2026-12-24",
-       "url": "https://app.asana.com/0/0/1",
+       "due_on": "2026-12-25",
+       "first_due_on": "2026-12-25",
+       "url": "https://app.asana.com/0/0/91",
        "blocked": false,
        "self_running": false,
-       "subtasks": [
-        "study (30x2)",
-        "read (30)"
-       ],
+       "subtasks": [],
        "pick": {
-        "label": "study",
-        "minutes": 30,
-        "subtask": "study (30x2)",
+        "label": "Water the plants",
+        "minutes": 3,
+        "subtask": null,
         "block_minutes": null
        }
       }
@@ -2076,8 +2200,8 @@
      "changes": [],
      "allow_text": false,
      "reasons": [],
-     "created_at": "2026-12-25T19:00:19Z",
-     "expires_at": "2026-12-25T20:00:19Z"
+     "created_at": "2026-12-25T19:00:13Z",
+     "expires_at": "2026-12-25T20:00:13Z"
     }
    }
   },
@@ -2088,7 +2212,7 @@
     "status": "accepted",
     "session": null,
     "question": {
-     "id": "f9b624c2-7541-4742-8400-8bffbe69def0",
+     "id": "de58ef8a-97c3-495d-b5b0-8ffe8f97ec37",
      "kind": "blocked_by",
      "status": "open",
      "session_id": null,
@@ -2121,24 +2245,6 @@
       }
      ],
      "tasks": [
-      {
-       "gid": "91",
-       "name": "Water the plants",
-       "minutes": 3,
-       "minutes_done": 0,
-       "due_on": "2026-12-25",
-       "first_due_on": "2026-12-25",
-       "url": "https://app.asana.com/0/0/91",
-       "blocked": false,
-       "self_running": false,
-       "subtasks": [],
-       "pick": {
-        "label": "Water the plants",
-        "minutes": 3,
-        "subtask": null,
-        "block_minutes": null
-       }
-      },
       {
        "gid": "90",
        "name": "Take out the trash",
@@ -2162,8 +2268,8 @@
        "name": "Write",
        "minutes": 90,
        "minutes_done": 0,
-       "due_on": "2026-12-24",
-       "first_due_on": "2026-12-24",
+       "due_on": "2026-12-25",
+       "first_due_on": "2026-12-25",
        "url": "https://app.asana.com/0/0/5",
        "blocked": false,
        "self_running": false,
@@ -2180,8 +2286,8 @@
        "name": "Research",
        "minutes": 120,
        "minutes_done": 0,
-       "due_on": "2026-12-24",
-       "first_due_on": "2026-12-24",
+       "due_on": "2026-12-25",
+       "first_due_on": "2026-12-25",
        "url": "https://app.asana.com/0/0/1",
        "blocked": false,
        "self_running": false,
@@ -2195,13 +2301,34 @@
         "subtask": "read (30)",
         "block_minutes": null
        }
+      },
+      {
+       "gid": "1",
+       "name": "Research",
+       "minutes": 120,
+       "minutes_done": 0,
+       "due_on": "2026-12-25",
+       "first_due_on": "2026-12-25",
+       "url": "https://app.asana.com/0/0/1",
+       "blocked": false,
+       "self_running": false,
+       "subtasks": [
+        "study (30x2)",
+        "read (30)"
+       ],
+       "pick": {
+        "label": "study",
+        "minutes": 30,
+        "subtask": "study (30x2)",
+        "block_minutes": null
+       }
       }
      ],
      "changes": [],
      "allow_text": true,
      "reasons": [],
-     "created_at": "2026-12-25T19:00:19Z",
-     "expires_at": "2026-12-25T19:01:19Z"
+     "created_at": "2026-12-25T19:00:13Z",
+     "expires_at": "2026-12-25T19:01:13Z"
     }
    }
   },
@@ -2212,7 +2339,7 @@
     "status": "accepted",
     "session": null,
     "question": {
-     "id": "374dd1fe-636c-46f3-a12a-12ad391e9eff",
+     "id": "a295294d-35c7-49b7-97b1-1b4eeb2e6295",
      "kind": "tiny_task",
      "status": "open",
      "session_id": null,
@@ -2251,8 +2378,8 @@
      "changes": [],
      "allow_text": false,
      "reasons": [],
-     "created_at": "2026-12-25T19:00:19Z",
-     "expires_at": "2026-12-25T20:00:19Z"
+     "created_at": "2026-12-25T19:00:13Z",
+     "expires_at": "2026-12-25T20:00:13Z"
     }
    }
   },
@@ -2261,7 +2388,7 @@
    "status": 200,
    "reply": {
     "status": "completed",
-    "undo_until": "2026-12-25T19:00:49Z"
+    "undo_until": "2026-12-25T19:00:43Z"
    }
   },
   {
@@ -2271,7 +2398,7 @@
     "status": "accepted",
     "session": null,
     "question": {
-     "id": "1e8a3175-13f0-4b55-b970-0357aadfcf9b",
+     "id": "64a6b5da-4456-495f-a99c-10cf385eca4a",
      "kind": "morning",
      "status": "open",
      "session_id": null,
@@ -2328,7 +2455,7 @@
      "changes": [],
      "allow_text": false,
      "reasons": [],
-     "created_at": "2026-12-26T16:01:21Z",
+     "created_at": "2026-12-26T16:01:15Z",
      "expires_at": "2026-12-27T05:00:00Z"
     }
    }
@@ -2339,12 +2466,12 @@
    "reply": {
     "questions": [
      {
-      "id": "d13fb6a5-3b6a-43f4-a908-e078fa6ca777",
+      "id": "2c8148e3-572a-45a9-af66-f45555ab259c",
       "kind": "brief",
       "status": "open",
       "session_id": null,
       "alert": "normal",
-      "text": "Good morning. 5 tasks today, 5 of them late.",
+      "text": "Good morning. 5 tasks today.",
       "options": [
        {
         "id": "ok",
@@ -2357,8 +2484,8 @@
         "name": "Dishes",
         "minutes": 15,
         "minutes_done": 0,
-        "due_on": "2026-12-24",
-        "first_due_on": "2026-12-24",
+        "due_on": "2026-12-25",
+        "first_due_on": "2026-12-25",
         "url": "https://app.asana.com/0/0/4",
         "blocked": false,
         "self_running": true,
@@ -2375,8 +2502,8 @@
         "name": "Gym",
         "minutes": 60,
         "minutes_done": 0,
-        "due_on": "2026-12-24",
-        "first_due_on": "2026-12-24",
+        "due_on": "2026-12-25",
+        "first_due_on": "2026-12-25",
         "url": "https://app.asana.com/0/0/3",
         "blocked": false,
         "self_running": false,
@@ -2393,8 +2520,8 @@
         "name": "Laundry",
         "minutes": 60,
         "minutes_done": 0,
-        "due_on": "2026-12-24",
-        "first_due_on": "2026-12-24",
+        "due_on": "2026-12-25",
+        "first_due_on": "2026-12-25",
         "url": "https://app.asana.com/0/0/2",
         "blocked": false,
         "self_running": true,
@@ -2411,8 +2538,8 @@
         "name": "Research",
         "minutes": 120,
         "minutes_done": 0,
-        "due_on": "2026-12-24",
-        "first_due_on": "2026-12-24",
+        "due_on": "2026-12-25",
+        "first_due_on": "2026-12-25",
         "url": "https://app.asana.com/0/0/1",
         "blocked": false,
         "self_running": false,
@@ -2432,8 +2559,8 @@
         "name": "Write",
         "minutes": 90,
         "minutes_done": 0,
-        "due_on": "2026-12-24",
-        "first_due_on": "2026-12-24",
+        "due_on": "2026-12-25",
+        "first_due_on": "2026-12-25",
         "url": "https://app.asana.com/0/0/5",
         "blocked": false,
         "self_running": false,
@@ -2449,11 +2576,11 @@
       "changes": [],
       "allow_text": false,
       "reasons": [],
-      "created_at": "2026-12-25T17:00:18Z",
-      "expires_at": "2026-12-26T09:00:18Z"
+      "created_at": "2026-12-25T17:00:12Z",
+      "expires_at": "2026-12-26T09:00:12Z"
      },
      {
-      "id": "397d1d5e-b260-4a2b-af0d-a41e7e2c704b",
+      "id": "ce546785-c893-4c51-b23c-37845744a246",
       "kind": "nudge",
       "status": "open",
       "session_id": null,
@@ -2483,8 +2610,8 @@
         "name": "Dishes",
         "minutes": 15,
         "minutes_done": 0,
-        "due_on": "2026-12-24",
-        "first_due_on": "2026-12-24",
+        "due_on": "2026-12-25",
+        "first_due_on": "2026-12-25",
         "url": "https://app.asana.com/0/0/4",
         "blocked": false,
         "self_running": true,
@@ -2500,11 +2627,11 @@
       "changes": [],
       "allow_text": false,
       "reasons": [],
-      "created_at": "2026-12-25T17:00:18Z",
-      "expires_at": "2026-12-25T18:00:18Z"
+      "created_at": "2026-12-25T17:00:12Z",
+      "expires_at": "2026-12-25T18:00:12Z"
      },
      {
-      "id": "e9fb44b7-d6fd-4dbb-8328-fb220ecd4941",
+      "id": "921ab26a-3c4f-44bd-b5cb-57446dc75c1b",
       "kind": "blocked_by",
       "status": "open",
       "session_id": null,
@@ -2542,8 +2669,8 @@
         "name": "Laundry",
         "minutes": 60,
         "minutes_done": 0,
-        "due_on": "2026-12-24",
-        "first_due_on": "2026-12-24",
+        "due_on": "2026-12-25",
+        "first_due_on": "2026-12-25",
         "url": "https://app.asana.com/0/0/2",
         "blocked": false,
         "self_running": true,
@@ -2560,8 +2687,8 @@
         "name": "Write",
         "minutes": 90,
         "minutes_done": 0,
-        "due_on": "2026-12-24",
-        "first_due_on": "2026-12-24",
+        "due_on": "2026-12-25",
+        "first_due_on": "2026-12-25",
         "url": "https://app.asana.com/0/0/5",
         "blocked": false,
         "self_running": false,
@@ -2578,8 +2705,8 @@
         "name": "Research",
         "minutes": 120,
         "minutes_done": 0,
-        "due_on": "2026-12-24",
-        "first_due_on": "2026-12-24",
+        "due_on": "2026-12-25",
+        "first_due_on": "2026-12-25",
         "url": "https://app.asana.com/0/0/1",
         "blocked": false,
         "self_running": false,
@@ -2599,8 +2726,8 @@
         "name": "Research",
         "minutes": 120,
         "minutes_done": 0,
-        "due_on": "2026-12-24",
-        "first_due_on": "2026-12-24",
+        "due_on": "2026-12-25",
+        "first_due_on": "2026-12-25",
         "url": "https://app.asana.com/0/0/1",
         "blocked": false,
         "self_running": false,
@@ -2620,8 +2747,8 @@
         "name": "Gym",
         "minutes": 60,
         "minutes_done": 0,
-        "due_on": "2026-12-24",
-        "first_due_on": "2026-12-24",
+        "due_on": "2026-12-25",
+        "first_due_on": "2026-12-25",
         "url": "https://app.asana.com/0/0/3",
         "blocked": false,
         "self_running": false,
@@ -2637,34 +2764,64 @@
       "changes": [],
       "allow_text": true,
       "reasons": [],
-      "created_at": "2026-12-25T17:00:18Z",
-      "expires_at": "2026-12-25T17:01:18Z"
+      "created_at": "2026-12-25T17:00:12Z",
+      "expires_at": "2026-12-25T17:01:12Z"
      },
      {
-      "id": "08516ab9-8f34-4c6b-b765-6984d404a6fe",
-      "kind": "timer",
+      "id": "04ed3745-f786-47d9-b2b4-d10bd7b7eef0",
+      "kind": "deadline",
       "status": "open",
       "session_id": null,
       "alert": "normal",
-      "text": "Timer: Water",
+      "text": "Due today: Research",
       "options": [
        {
-        "id": "ok",
-        "label": "OK"
+        "id": "completed",
+        "label": "Completed"
+       },
+       {
+        "id": "snooze",
+        "label": "Snooze 1 hour"
+       },
+       {
+        "id": "dismiss",
+        "label": "Dismiss"
        }
       ],
-      "tasks": [],
+      "tasks": [
+       {
+        "gid": "1",
+        "name": "Research",
+        "minutes": 120,
+        "minutes_done": 0,
+        "due_on": "2026-12-25",
+        "first_due_on": "2026-12-25",
+        "url": "https://app.asana.com/0/0/1",
+        "blocked": false,
+        "self_running": false,
+        "subtasks": [
+         "study (30x2)",
+         "read (30)"
+        ],
+        "pick": {
+         "label": "Research",
+         "minutes": 120,
+         "subtask": null,
+         "block_minutes": null
+        }
+       }
+      ],
       "changes": [],
       "allow_text": false,
       "reasons": [],
-      "created_at": "2026-12-25T17:20:48Z",
-      "expires_at": null
+      "created_at": "2026-12-25T17:20:42Z",
+      "expires_at": "2026-12-26T17:20:42Z"
      },
      {
-      "id": "b652c9d2-d4b7-4631-bb9f-cec7d669f089",
+      "id": "6cc13613-0fa5-4284-83be-ede09fc59d49",
       "kind": "how_long",
       "status": "open",
-      "session_id": "b458173b-6bc1-49a4-a7b4-34875b211654",
+      "session_id": "c2d76245-25c0-44cb-815b-72a1876a52c0",
       "alert": "normal",
       "text": "Playing A game. How long?",
       "options": [
@@ -2685,14 +2842,14 @@
       "changes": [],
       "allow_text": false,
       "reasons": [],
-      "created_at": "2026-12-25T17:30:18Z",
-      "expires_at": "2026-12-25T17:35:18Z"
+      "created_at": "2026-12-25T17:30:12Z",
+      "expires_at": "2026-12-25T17:35:12Z"
      },
      {
-      "id": "095ba097-3fe3-4c91-809a-eab17c20b490",
+      "id": "f1de84e3-18d8-4a77-90b6-dde41760ea87",
       "kind": "pick_chore",
       "status": "open",
-      "session_id": "b458173b-6bc1-49a4-a7b4-34875b211654",
+      "session_id": "c2d76245-25c0-44cb-815b-72a1876a52c0",
       "alert": "normal",
       "text": "Which chore when it's time?",
       "options": [
@@ -2707,8 +2864,8 @@
         "name": "Dishes",
         "minutes": 15,
         "minutes_done": 0,
-        "due_on": "2026-12-24",
-        "first_due_on": "2026-12-24",
+        "due_on": "2026-12-25",
+        "first_due_on": "2026-12-25",
         "url": "https://app.asana.com/0/0/4",
         "blocked": false,
         "self_running": true,
@@ -2725,8 +2882,8 @@
         "name": "Write",
         "minutes": 90,
         "minutes_done": 0,
-        "due_on": "2026-12-24",
-        "first_due_on": "2026-12-24",
+        "due_on": "2026-12-25",
+        "first_due_on": "2026-12-25",
         "url": "https://app.asana.com/0/0/5",
         "blocked": false,
         "self_running": false,
@@ -2743,8 +2900,8 @@
         "name": "Research",
         "minutes": 120,
         "minutes_done": 0,
-        "due_on": "2026-12-24",
-        "first_due_on": "2026-12-24",
+        "due_on": "2026-12-25",
+        "first_due_on": "2026-12-25",
         "url": "https://app.asana.com/0/0/1",
         "blocked": false,
         "self_running": false,
@@ -2764,8 +2921,8 @@
         "name": "Research",
         "minutes": 120,
         "minutes_done": 0,
-        "due_on": "2026-12-24",
-        "first_due_on": "2026-12-24",
+        "due_on": "2026-12-25",
+        "first_due_on": "2026-12-25",
         "url": "https://app.asana.com/0/0/1",
         "blocked": false,
         "self_running": false,
@@ -2784,11 +2941,11 @@
       "changes": [],
       "allow_text": true,
       "reasons": [],
-      "created_at": "2026-12-25T17:30:18Z",
-      "expires_at": "2026-12-25T17:35:18Z"
+      "created_at": "2026-12-25T17:30:12Z",
+      "expires_at": "2026-12-25T17:35:12Z"
      },
      {
-      "id": "bb0a9042-e050-4a4a-a572-032dddb8f662",
+      "id": "bdc4dd7a-522b-4b37-8cd0-461b1669208f",
       "kind": "workflow",
       "status": "open",
       "session_id": null,
@@ -2812,14 +2969,14 @@
       "changes": [],
       "allow_text": false,
       "reasons": [],
-      "created_at": "2026-12-25T17:45:18Z",
+      "created_at": "2026-12-25T17:45:12Z",
       "expires_at": null
      },
      {
-      "id": "d55096ca-6133-47ed-8862-cc787435212c",
+      "id": "a4099609-d57a-4e41-b13c-bbc22625ebda",
       "kind": "time_up",
       "status": "open",
-      "session_id": "b458173b-6bc1-49a4-a7b4-34875b211654",
+      "session_id": "c2d76245-25c0-44cb-815b-72a1876a52c0",
       "alert": "ring",
       "text": "Pause for Dishes, then come back.",
       "options": [
@@ -2842,8 +2999,8 @@
         "name": "Dishes",
         "minutes": 15,
         "minutes_done": 0,
-        "due_on": "2026-12-24",
-        "first_due_on": "2026-12-24",
+        "due_on": "2026-12-25",
+        "first_due_on": "2026-12-25",
         "url": "https://app.asana.com/0/0/4",
         "blocked": false,
         "self_running": true,
@@ -2859,14 +3016,14 @@
       "changes": [],
       "allow_text": false,
       "reasons": [],
-      "created_at": "2026-12-25T17:30:18Z",
-      "expires_at": "2026-12-25T18:35:18Z"
+      "created_at": "2026-12-25T17:30:12Z",
+      "expires_at": "2026-12-25T18:35:12Z"
      },
      {
-      "id": "2fce55d9-f8ef-4ff1-8929-5b66ccd95be3",
+      "id": "194e595e-58ed-4ca4-a304-fb9bb227aa2e",
       "kind": "in_progress",
       "status": "open",
-      "session_id": "b458173b-6bc1-49a4-a7b4-34875b211654",
+      "session_id": "c2d76245-25c0-44cb-815b-72a1876a52c0",
       "alert": "silent",
       "text": "Shower first.",
       "options": [
@@ -2879,14 +3036,14 @@
       "changes": [],
       "allow_text": false,
       "reasons": [],
-      "created_at": "2026-12-25T18:30:19Z",
-      "expires_at": "2026-12-25T19:30:19Z"
+      "created_at": "2026-12-25T18:30:13Z",
+      "expires_at": "2026-12-25T19:30:13Z"
      },
      {
-      "id": "7dd516ab-2ec8-474a-a49f-db3e3ac1ef69",
+      "id": "3cc901fd-6a94-49f5-bc6c-c667b55919cc",
       "kind": "after_blocker",
       "status": "open",
-      "session_id": "b458173b-6bc1-49a4-a7b4-34875b211654",
+      "session_id": "c2d76245-25c0-44cb-815b-72a1876a52c0",
       "alert": "normal",
       "text": "Dishes now, or in 1 or 2 hours?",
       "options": [
@@ -2907,11 +3064,11 @@
       "changes": [],
       "allow_text": false,
       "reasons": [],
-      "created_at": "2026-12-25T18:30:19Z",
-      "expires_at": "2026-12-25T19:30:19Z"
+      "created_at": "2026-12-25T18:30:13Z",
+      "expires_at": "2026-12-25T19:30:13Z"
      },
      {
-      "id": "374dd1fe-636c-46f3-a12a-12ad391e9eff",
+      "id": "a295294d-35c7-49b7-97b1-1b4eeb2e6295",
       "kind": "tiny_task",
       "status": "open",
       "session_id": null,
@@ -2950,58 +3107,31 @@
       "changes": [],
       "allow_text": false,
       "reasons": [],
-      "created_at": "2026-12-25T19:00:19Z",
-      "expires_at": "2026-12-25T20:00:19Z"
+      "created_at": "2026-12-25T19:00:13Z",
+      "expires_at": "2026-12-25T20:00:13Z"
      },
      {
-      "id": "62a7dc5f-8003-492f-82be-7f5312f8992b",
-      "kind": "deadline",
+      "id": "c5bea25f-12ef-4b38-8306-e2a248c202d4",
+      "kind": "timer",
       "status": "open",
       "session_id": null,
       "alert": "normal",
-      "text": "Due today: Take out the trash",
+      "text": "Timer: Water",
       "options": [
        {
-        "id": "completed",
-        "label": "Completed"
-       },
-       {
-        "id": "snooze",
-        "label": "Snooze 1 hour"
-       },
-       {
-        "id": "dismiss",
-        "label": "Dismiss"
+        "id": "ok",
+        "label": "OK"
        }
       ],
-      "tasks": [
-       {
-        "gid": "90",
-        "name": "Take out the trash",
-        "minutes": 5,
-        "minutes_done": 0,
-        "due_on": "2026-12-25",
-        "first_due_on": "2026-12-25",
-        "url": "https://app.asana.com/0/0/90",
-        "blocked": false,
-        "self_running": false,
-        "subtasks": [],
-        "pick": {
-         "label": "Take out the trash",
-         "minutes": 5,
-         "subtask": null,
-         "block_minutes": null
-        }
-       }
-      ],
+      "tasks": [],
       "changes": [],
       "allow_text": false,
       "reasons": [],
-      "created_at": "2026-12-25T19:01:20Z",
-      "expires_at": "2026-12-26T19:01:20Z"
+      "created_at": "2026-12-25T17:20:42Z",
+      "expires_at": null
      },
      {
-      "id": "0772a2d1-f363-4ac8-ab45-053491a644e5",
+      "id": "cb162114-4ac0-4d05-9f1d-2223f876618a",
       "kind": "notice",
       "status": "open",
       "session_id": null,
@@ -3017,11 +3147,11 @@
       "changes": [],
       "allow_text": false,
       "reasons": [],
-      "created_at": "2026-12-25T19:31:20Z",
+      "created_at": "2026-12-25T19:31:13Z",
       "expires_at": null
      },
      {
-      "id": "b4038df6-7567-481b-b47b-1a3bbce1336e",
+      "id": "9c97bdb3-2e2d-489c-81c2-5dc28faa28bb",
       "kind": "morning",
       "status": "open",
       "session_id": null,
@@ -3096,7 +3226,7 @@
       "changes": [],
       "allow_text": false,
       "reasons": [],
-      "created_at": "2026-12-26T16:01:21Z",
+      "created_at": "2026-12-26T16:01:15Z",
       "expires_at": "2026-12-27T05:00:00Z"
      }
     ]
@@ -3108,12 +3238,12 @@
    "reply": {
     "questions": [
      {
-      "id": "62a7dc5f-8003-492f-82be-7f5312f8992b",
+      "id": "79e5fa5b-bf10-4273-8511-c080c94987ca",
       "kind": "deadline",
-      "status": "replaced",
+      "status": "expired",
       "session_id": null,
       "alert": "normal",
-      "text": "Due today: Take out the trash",
+      "text": "Due today: Laundry",
       "options": [
        {
         "id": "completed",
@@ -3130,19 +3260,19 @@
       ],
       "tasks": [
        {
-        "gid": "90",
-        "name": "Take out the trash",
-        "minutes": 5,
+        "gid": "2",
+        "name": "Laundry",
+        "minutes": 60,
         "minutes_done": 0,
         "due_on": "2026-12-25",
         "first_due_on": "2026-12-25",
-        "url": "https://app.asana.com/0/0/90",
+        "url": "https://app.asana.com/0/0/2",
         "blocked": false,
-        "self_running": false,
+        "self_running": true,
         "subtasks": [],
         "pick": {
-         "label": "Take out the trash",
-         "minutes": 5,
+         "label": "Laundry",
+         "minutes": 60,
          "subtask": null,
          "block_minutes": null
         }
@@ -3151,16 +3281,16 @@
       "changes": [],
       "allow_text": false,
       "reasons": [],
-      "created_at": "2026-12-25T19:01:20Z",
-      "expires_at": "2026-12-26T19:01:20Z"
+      "created_at": "2026-12-25T18:06:13Z",
+      "expires_at": "2026-12-26T18:06:13Z"
      },
      {
-      "id": "46a38815-36ab-4d07-866b-5eb519675124",
+      "id": "c7bc4a09-5a71-4c56-bea6-cd934993aaf1",
       "kind": "nudge",
       "status": "answered",
       "session_id": null,
       "alert": "normal",
-      "text": "Study for 30 minutes?",
+      "text": "Water the plants for 3 minutes?",
       "options": [
        {
         "id": "doing",
@@ -3181,23 +3311,20 @@
       ],
       "tasks": [
        {
-        "gid": "1",
-        "name": "Research",
-        "minutes": 120,
+        "gid": "91",
+        "name": "Water the plants",
+        "minutes": 3,
         "minutes_done": 0,
-        "due_on": "2026-12-24",
-        "first_due_on": "2026-12-24",
-        "url": "https://app.asana.com/0/0/1",
+        "due_on": "2026-12-25",
+        "first_due_on": "2026-12-25",
+        "url": "https://app.asana.com/0/0/91",
         "blocked": false,
         "self_running": false,
-        "subtasks": [
-         "study (30x2)",
-         "read (30)"
-        ],
+        "subtasks": [],
         "pick": {
-         "label": "study",
-         "minutes": 30,
-         "subtask": "study (30x2)",
+         "label": "Water the plants",
+         "minutes": 3,
+         "subtask": null,
          "block_minutes": null
         }
        }
@@ -3205,11 +3332,11 @@
       "changes": [],
       "allow_text": false,
       "reasons": [],
-      "created_at": "2026-12-25T19:00:19Z",
-      "expires_at": "2026-12-25T20:00:19Z"
+      "created_at": "2026-12-25T19:00:13Z",
+      "expires_at": "2026-12-25T20:00:13Z"
      },
      {
-      "id": "b4038df6-7567-481b-b47b-1a3bbce1336e",
+      "id": "9c97bdb3-2e2d-489c-81c2-5dc28faa28bb",
       "kind": "morning",
       "status": "answered",
       "session_id": null,
@@ -3284,11 +3411,11 @@
       "changes": [],
       "allow_text": false,
       "reasons": [],
-      "created_at": "2026-12-26T16:01:21Z",
+      "created_at": "2026-12-26T16:01:15Z",
       "expires_at": "2026-12-27T05:00:00Z"
      },
      {
-      "id": "5d8d6676-7624-4657-ba51-5d301e0c3031",
+      "id": "33dfc111-9391-4323-ac36-04f557ed14ca",
       "kind": "brief",
       "status": "expired",
       "session_id": null,
@@ -3306,8 +3433,8 @@
         "name": "Laundry",
         "minutes": 60,
         "minutes_done": 0,
-        "due_on": "2026-12-24",
-        "first_due_on": "2026-12-24",
+        "due_on": "2026-12-25",
+        "first_due_on": "2026-12-25",
         "url": "https://app.asana.com/0/0/2",
         "blocked": false,
         "self_running": true,
@@ -3324,8 +3451,8 @@
         "name": "Research",
         "minutes": 120,
         "minutes_done": 0,
-        "due_on": "2026-12-24",
-        "first_due_on": "2026-12-24",
+        "due_on": "2026-12-25",
+        "first_due_on": "2026-12-25",
         "url": "https://app.asana.com/0/0/1",
         "blocked": false,
         "self_running": false,
@@ -3336,24 +3463,6 @@
         "pick": {
          "label": "Research",
          "minutes": 120,
-         "subtask": null,
-         "block_minutes": null
-        }
-       },
-       {
-        "gid": "5",
-        "name": "Write",
-        "minutes": 90,
-        "minutes_done": 0,
-        "due_on": "2026-12-24",
-        "first_due_on": "2026-12-24",
-        "url": "https://app.asana.com/0/0/5",
-        "blocked": false,
-        "self_running": false,
-        "subtasks": [],
-        "pick": {
-         "label": "Write",
-         "minutes": 90,
          "subtask": null,
          "block_minutes": null
         }
@@ -3390,6 +3499,24 @@
         "pick": {
          "label": "Water the plants",
          "minutes": 3,
+         "subtask": null,
+         "block_minutes": null
+        }
+       },
+       {
+        "gid": "5",
+        "name": "Write",
+        "minutes": 90,
+        "minutes_done": 0,
+        "due_on": "2026-12-25",
+        "first_due_on": "2026-12-25",
+        "url": "https://app.asana.com/0/0/5",
+        "blocked": false,
+        "self_running": false,
+        "subtasks": [],
+        "pick": {
+         "label": "Write",
+         "minutes": 90,
          "subtask": null,
          "block_minutes": null
         }
@@ -3506,11 +3633,11 @@
       "changes": [],
       "allow_text": false,
       "reasons": [],
-      "created_at": "2026-12-26T13:01:20Z",
-      "expires_at": "2026-12-27T05:01:20Z"
+      "created_at": "2026-12-26T13:01:14Z",
+      "expires_at": "2026-12-27T05:01:14Z"
      },
      {
-      "id": "0772a2d1-f363-4ac8-ab45-053491a644e5",
+      "id": "cb162114-4ac0-4d05-9f1d-2223f876618a",
       "kind": "notice",
       "status": "open",
       "session_id": null,
@@ -3526,11 +3653,11 @@
       "changes": [],
       "allow_text": false,
       "reasons": [],
-      "created_at": "2026-12-25T19:31:20Z",
+      "created_at": "2026-12-25T19:31:13Z",
       "expires_at": null
      },
      {
-      "id": "bb0a9042-e050-4a4a-a572-032dddb8f662",
+      "id": "bdc4dd7a-522b-4b37-8cd0-461b1669208f",
       "kind": "workflow",
       "status": "replaced",
       "session_id": null,
@@ -3554,11 +3681,11 @@
       "changes": [],
       "allow_text": false,
       "reasons": [],
-      "created_at": "2026-12-25T17:45:18Z",
+      "created_at": "2026-12-25T17:45:12Z",
       "expires_at": null
      },
      {
-      "id": "374dd1fe-636c-46f3-a12a-12ad391e9eff",
+      "id": "a295294d-35c7-49b7-97b1-1b4eeb2e6295",
       "kind": "tiny_task",
       "status": "answered",
       "session_id": null,
@@ -3597,14 +3724,14 @@
       "changes": [],
       "allow_text": false,
       "reasons": [],
-      "created_at": "2026-12-25T19:00:19Z",
-      "expires_at": "2026-12-25T20:00:19Z"
+      "created_at": "2026-12-25T19:00:13Z",
+      "expires_at": "2026-12-25T20:00:13Z"
      },
      {
-      "id": "f4c02cad-5bbc-454a-ae2a-35358c66763e",
+      "id": "bf07338e-d90d-4565-8939-492864cb7e7e",
       "kind": "blocked_by",
       "status": "answered",
-      "session_id": "b458173b-6bc1-49a4-a7b4-34875b211654",
+      "session_id": "c2d76245-25c0-44cb-815b-72a1876a52c0",
       "alert": "normal",
       "text": "What's blocking you?",
       "options": [
@@ -3675,8 +3802,8 @@
         "name": "Write",
         "minutes": 90,
         "minutes_done": 0,
-        "due_on": "2026-12-24",
-        "first_due_on": "2026-12-24",
+        "due_on": "2026-12-25",
+        "first_due_on": "2026-12-25",
         "url": "https://app.asana.com/0/0/5",
         "blocked": false,
         "self_running": false,
@@ -3693,8 +3820,8 @@
         "name": "Research",
         "minutes": 120,
         "minutes_done": 0,
-        "due_on": "2026-12-24",
-        "first_due_on": "2026-12-24",
+        "due_on": "2026-12-25",
+        "first_due_on": "2026-12-25",
         "url": "https://app.asana.com/0/0/1",
         "blocked": false,
         "self_running": false,
@@ -3714,8 +3841,8 @@
         "name": "Research",
         "minutes": 120,
         "minutes_done": 0,
-        "due_on": "2026-12-24",
-        "first_due_on": "2026-12-24",
+        "due_on": "2026-12-25",
+        "first_due_on": "2026-12-25",
         "url": "https://app.asana.com/0/0/1",
         "blocked": false,
         "self_running": false,
@@ -3842,14 +3969,14 @@
       "changes": [],
       "allow_text": true,
       "reasons": [],
-      "created_at": "2026-12-25T18:30:19Z",
-      "expires_at": "2026-12-25T18:31:19Z"
+      "created_at": "2026-12-25T18:30:13Z",
+      "expires_at": "2026-12-25T18:31:13Z"
      },
      {
-      "id": "b652c9d2-d4b7-4631-bb9f-cec7d669f089",
+      "id": "7f2cbaa6-c8ff-4d82-bc3e-c3a556d73faf",
       "kind": "how_long",
-      "status": "answered",
-      "session_id": "b458173b-6bc1-49a4-a7b4-34875b211654",
+      "status": "replaced",
+      "session_id": "c2d76245-25c0-44cb-815b-72a1876a52c0",
       "alert": "normal",
       "text": "Playing A game. How long?",
       "options": [
@@ -3870,14 +3997,14 @@
       "changes": [],
       "allow_text": false,
       "reasons": [],
-      "created_at": "2026-12-25T17:30:18Z",
-      "expires_at": "2026-12-25T17:35:18Z"
+      "created_at": "2026-12-25T18:30:13Z",
+      "expires_at": "2026-12-25T18:35:13Z"
      },
      {
-      "id": "2fce55d9-f8ef-4ff1-8929-5b66ccd95be3",
+      "id": "194e595e-58ed-4ca4-a304-fb9bb227aa2e",
       "kind": "in_progress",
       "status": "answered",
-      "session_id": "b458173b-6bc1-49a4-a7b4-34875b211654",
+      "session_id": "c2d76245-25c0-44cb-815b-72a1876a52c0",
       "alert": "silent",
       "text": "Shower first.",
       "options": [
@@ -3890,14 +4017,14 @@
       "changes": [],
       "allow_text": false,
       "reasons": [],
-      "created_at": "2026-12-25T18:30:19Z",
-      "expires_at": "2026-12-25T19:30:19Z"
+      "created_at": "2026-12-25T18:30:13Z",
+      "expires_at": "2026-12-25T19:30:13Z"
      },
      {
-      "id": "7dd516ab-2ec8-474a-a49f-db3e3ac1ef69",
+      "id": "3cc901fd-6a94-49f5-bc6c-c667b55919cc",
       "kind": "after_blocker",
       "status": "answered",
-      "session_id": "b458173b-6bc1-49a4-a7b4-34875b211654",
+      "session_id": "c2d76245-25c0-44cb-815b-72a1876a52c0",
       "alert": "normal",
       "text": "Dishes now, or in 1 or 2 hours?",
       "options": [
@@ -3918,14 +4045,14 @@
       "changes": [],
       "allow_text": false,
       "reasons": [],
-      "created_at": "2026-12-25T18:30:19Z",
-      "expires_at": "2026-12-25T19:30:19Z"
+      "created_at": "2026-12-25T18:30:13Z",
+      "expires_at": "2026-12-25T19:30:13Z"
      },
      {
-      "id": "c71715e5-98b8-43a4-9567-aaf9b9aa680d",
+      "id": "1138df25-95d3-4273-902a-aea4db9c60d4",
       "kind": "time_up",
       "status": "replaced",
-      "session_id": "b458173b-6bc1-49a4-a7b4-34875b211654",
+      "session_id": "c2d76245-25c0-44cb-815b-72a1876a52c0",
       "alert": "ring",
       "text": "Pause for Dishes, then come back.",
       "options": [
@@ -3948,8 +4075,8 @@
         "name": "Dishes",
         "minutes": 15,
         "minutes_done": 0,
-        "due_on": "2026-12-24",
-        "first_due_on": "2026-12-24",
+        "due_on": "2026-12-25",
+        "first_due_on": "2026-12-25",
         "url": "https://app.asana.com/0/0/4",
         "blocked": false,
         "self_running": true,
@@ -3965,14 +4092,14 @@
       "changes": [],
       "allow_text": false,
       "reasons": [],
-      "created_at": "2026-12-25T17:30:18Z",
-      "expires_at": "2026-12-25T18:35:18Z"
+      "created_at": "2026-12-25T17:30:12Z",
+      "expires_at": "2026-12-25T18:35:12Z"
      },
      {
-      "id": "095ba097-3fe3-4c91-809a-eab17c20b490",
+      "id": "f1de84e3-18d8-4a77-90b6-dde41760ea87",
       "kind": "pick_chore",
       "status": "answered",
-      "session_id": "b458173b-6bc1-49a4-a7b4-34875b211654",
+      "session_id": "c2d76245-25c0-44cb-815b-72a1876a52c0",
       "alert": "normal",
       "text": "Which chore when it's time?",
       "options": [
@@ -4023,8 +4150,8 @@
         "name": "Write",
         "minutes": 90,
         "minutes_done": 0,
-        "due_on": "2026-12-24",
-        "first_due_on": "2026-12-24",
+        "due_on": "2026-12-25",
+        "first_due_on": "2026-12-25",
         "url": "https://app.asana.com/0/0/5",
         "blocked": false,
         "self_running": false,
@@ -4041,8 +4168,8 @@
         "name": "Research",
         "minutes": 120,
         "minutes_done": 0,
-        "due_on": "2026-12-24",
-        "first_due_on": "2026-12-24",
+        "due_on": "2026-12-25",
+        "first_due_on": "2026-12-25",
         "url": "https://app.asana.com/0/0/1",
         "blocked": false,
         "self_running": false,
@@ -4062,8 +4189,8 @@
         "name": "Research",
         "minutes": 120,
         "minutes_done": 0,
-        "due_on": "2026-12-24",
-        "first_due_on": "2026-12-24",
+        "due_on": "2026-12-25",
+        "first_due_on": "2026-12-25",
         "url": "https://app.asana.com/0/0/1",
         "blocked": false,
         "self_running": false,
@@ -4190,8 +4317,8 @@
       "changes": [],
       "allow_text": true,
       "reasons": [],
-      "created_at": "2026-12-25T17:30:18Z",
-      "expires_at": "2026-12-25T17:35:18Z"
+      "created_at": "2026-12-25T17:30:12Z",
+      "expires_at": "2026-12-25T17:35:12Z"
      }
     ]
    }
@@ -4211,7 +4338,7 @@
     "nudge_engine": "rules",
     "asana": {
      "on": true,
-     "last_sync": "2026-12-26T22:01:21Z",
+     "last_sync": "2026-12-26T22:01:15Z",
      "failures": 0
     },
     "weather_updated_at": null,
@@ -4227,7 +4354,7 @@
       "part": "app",
       "device": "main",
       "version": 42,
-      "seen_at": "2026-12-25T17:00:18Z"
+      "seen_at": "2026-12-25T17:00:12Z"
      }
     ]
    }
@@ -4243,8 +4370,8 @@
       "name": "Laundry",
       "minutes": 60,
       "minutes_done": 0,
-      "due_on": "2026-12-24",
-      "first_due_on": "2026-12-24",
+      "due_on": "2026-12-25",
+      "first_due_on": "2026-12-25",
       "url": "https://app.asana.com/0/0/2",
       "blocked": false,
       "self_running": true,
@@ -4315,8 +4442,8 @@
       "name": "Write",
       "minutes": 90,
       "minutes_done": 0,
-      "due_on": "2026-12-24",
-      "first_due_on": "2026-12-24",
+      "due_on": "2026-12-25",
+      "first_due_on": "2026-12-25",
       "url": "https://app.asana.com/0/0/5",
       "blocked": false,
       "self_running": false,
@@ -4333,8 +4460,8 @@
       "name": "Research",
       "minutes": 120,
       "minutes_done": 0,
-      "due_on": "2026-12-24",
-      "first_due_on": "2026-12-24",
+      "due_on": "2026-12-25",
+      "first_due_on": "2026-12-25",
       "url": "https://app.asana.com/0/0/1",
       "blocked": false,
       "self_running": false,
@@ -4354,8 +4481,8 @@
       "name": "Research",
       "minutes": 120,
       "minutes_done": 0,
-      "due_on": "2026-12-24",
-      "first_due_on": "2026-12-24",
+      "due_on": "2026-12-25",
+      "first_due_on": "2026-12-25",
       "url": "https://app.asana.com/0/0/1",
       "blocked": false,
       "self_running": false,
@@ -4507,6 +4634,686 @@
       "pick": null
      }
     ]
+   }
+  },
+  {
+   "call": "GET /v1/current",
+   "status": 200,
+   "reply": {
+    "session": {
+     "id": "55d09946-2a85-466b-9c67-7903b88a799c",
+     "kind": "video",
+     "started_at": "2026-12-27T19:01:16Z",
+     "state": "playing",
+     "heads_up_at": null,
+     "ring_at": null,
+     "ring_question_id": null,
+     "chore": null,
+     "snoozes_left": 0
+    },
+    "question": {
+     "id": "81b28e06-bb21-4ecd-b3c1-8ed8968d5295",
+     "kind": "how_long",
+     "status": "open",
+     "session_id": "55d09946-2a85-466b-9c67-7903b88a799c",
+     "alert": "normal",
+     "text": "Watching youtube.com. How long?",
+     "options": [
+      {
+       "id": "60",
+       "label": "1 hour"
+      },
+      {
+       "id": "120",
+       "label": "2 hours"
+      },
+      {
+       "id": "working",
+       "label": "I'm working"
+      }
+     ],
+     "tasks": [],
+     "changes": [],
+     "allow_text": false,
+     "reasons": [],
+     "created_at": "2026-12-27T19:16:17Z",
+     "expires_at": "2026-12-27T19:21:17Z"
+    }
+   }
+  },
+  {
+   "call": "POST /v1/questions/{id}/answer",
+   "status": 200,
+   "reply": {
+    "status": "accepted",
+    "session": null,
+    "question": null
+   }
+  },
+  {
+   "call": "GET /v1/current",
+   "status": 200,
+   "reply": {
+    "session": null,
+    "question": {
+     "id": "db771f1a-8d43-46ad-ba3b-d361462c47c9",
+     "kind": "deadline",
+     "status": "open",
+     "session_id": null,
+     "alert": "normal",
+     "text": "Due today: Big job 0",
+     "options": [
+      {
+       "id": "completed",
+       "label": "Completed"
+      },
+      {
+       "id": "snooze",
+       "label": "Snooze 1 hour"
+      },
+      {
+       "id": "dismiss",
+       "label": "Dismiss"
+      }
+     ],
+     "tasks": [
+      {
+       "gid": "100",
+       "name": "Big job 0",
+       "minutes": 180,
+       "minutes_done": 0,
+       "due_on": "2026-12-27",
+       "first_due_on": "2026-12-26",
+       "url": "https://app.asana.com/0/0/100",
+       "blocked": false,
+       "self_running": false,
+       "subtasks": [],
+       "pick": {
+        "label": "Big job 0",
+        "minutes": 180,
+        "subtask": null,
+        "block_minutes": null
+       }
+      }
+     ],
+     "changes": [],
+     "allow_text": false,
+     "reasons": [],
+     "created_at": "2026-12-27T19:01:16Z",
+     "expires_at": "2026-12-28T19:01:16Z"
+    }
+   }
+  },
+  {
+   "call": "GET /v1/current",
+   "status": 200,
+   "reply": {
+    "session": {
+     "id": "a275058c-49fe-4a31-98cc-c5e8c466e3b1",
+     "kind": "video",
+     "started_at": "2026-12-27T19:16:17Z",
+     "state": "playing",
+     "heads_up_at": null,
+     "ring_at": null,
+     "ring_question_id": null,
+     "chore": null,
+     "snoozes_left": 0
+    },
+    "question": {
+     "id": "e2941334-5778-4949-9552-3d3e27da8b9b",
+     "kind": "how_long",
+     "status": "open",
+     "session_id": "a275058c-49fe-4a31-98cc-c5e8c466e3b1",
+     "alert": "normal",
+     "text": "Watching youtube.com. How long?",
+     "options": [
+      {
+       "id": "60",
+       "label": "1 hour"
+      },
+      {
+       "id": "120",
+       "label": "2 hours"
+      },
+      {
+       "id": "working",
+       "label": "I'm working"
+      }
+     ],
+     "tasks": [],
+     "changes": [],
+     "allow_text": false,
+     "reasons": [],
+     "created_at": "2026-12-27T20:16:18Z",
+     "expires_at": "2026-12-27T20:21:18Z"
+    }
+   }
+  },
+  {
+   "call": "POST /v1/questions/{id}/answer",
+   "status": 200,
+   "reply": {
+    "status": "accepted",
+    "session": {
+     "id": "a275058c-49fe-4a31-98cc-c5e8c466e3b1",
+     "kind": "video",
+     "started_at": "2026-12-27T19:16:17Z",
+     "state": "playing",
+     "heads_up_at": "2026-12-27T21:06:18Z",
+     "ring_at": "2026-12-27T21:16:18Z",
+     "ring_question_id": "3bff8e0d-107a-4f85-92d4-f2450fb287e5",
+     "chore": {
+      "gid": "91",
+      "name": "Water the plants"
+     },
+     "snoozes_left": 2
+    },
+    "question": {
+     "id": "443ca39e-8147-44c8-8c6f-19552c16f2b7",
+     "kind": "pick_chore",
+     "status": "open",
+     "session_id": "a275058c-49fe-4a31-98cc-c5e8c466e3b1",
+     "alert": "normal",
+     "text": "Which chore when it's time?",
+     "options": [
+      {
+       "id": "task",
+       "label": "This one"
+      }
+     ],
+     "tasks": [
+      {
+       "gid": "91",
+       "name": "Water the plants",
+       "minutes": 3,
+       "minutes_done": 0,
+       "due_on": "2026-12-25",
+       "first_due_on": "2026-12-25",
+       "url": "https://app.asana.com/0/0/91",
+       "blocked": false,
+       "self_running": false,
+       "subtasks": [],
+       "pick": {
+        "label": "Water the plants",
+        "minutes": 3,
+        "subtask": null,
+        "block_minutes": null
+       }
+      },
+      {
+       "gid": "90",
+       "name": "Take out the trash",
+       "minutes": 5,
+       "minutes_done": 0,
+       "due_on": "2026-12-25",
+       "first_due_on": "2026-12-25",
+       "url": "https://app.asana.com/0/0/90",
+       "blocked": false,
+       "self_running": false,
+       "subtasks": [],
+       "pick": {
+        "label": "Take out the trash",
+        "minutes": 5,
+        "subtask": null,
+        "block_minutes": null
+       }
+      },
+      {
+       "gid": "94",
+       "name": "Pay rent",
+       "minutes": 10,
+       "minutes_done": 0,
+       "due_on": "2026-12-26",
+       "first_due_on": "2026-12-26",
+       "url": "https://app.asana.com/0/0/94",
+       "blocked": false,
+       "self_running": false,
+       "subtasks": [],
+       "pick": {
+        "label": "Pay rent",
+        "minutes": 10,
+        "subtask": null,
+        "block_minutes": null
+       }
+      },
+      {
+       "gid": "5",
+       "name": "Write",
+       "minutes": 90,
+       "minutes_done": 0,
+       "due_on": "2026-12-25",
+       "first_due_on": "2026-12-25",
+       "url": "https://app.asana.com/0/0/5",
+       "blocked": false,
+       "self_running": false,
+       "subtasks": [],
+       "pick": {
+        "label": "Write",
+        "minutes": 30,
+        "subtask": null,
+        "block_minutes": 30
+       }
+      },
+      {
+       "gid": "1",
+       "name": "Research",
+       "minutes": 120,
+       "minutes_done": 0,
+       "due_on": "2026-12-25",
+       "first_due_on": "2026-12-25",
+       "url": "https://app.asana.com/0/0/1",
+       "blocked": false,
+       "self_running": false,
+       "subtasks": [
+        "study (30x2)",
+        "read (30)"
+       ],
+       "pick": {
+        "label": "read",
+        "minutes": 30,
+        "subtask": "read (30)",
+        "block_minutes": null
+       }
+      },
+      {
+       "gid": "1",
+       "name": "Research",
+       "minutes": 120,
+       "minutes_done": 0,
+       "due_on": "2026-12-25",
+       "first_due_on": "2026-12-25",
+       "url": "https://app.asana.com/0/0/1",
+       "blocked": false,
+       "self_running": false,
+       "subtasks": [
+        "study (30x2)",
+        "read (30)"
+       ],
+       "pick": {
+        "label": "study",
+        "minutes": 30,
+        "subtask": "study (30x2)",
+        "block_minutes": null
+       }
+      },
+      {
+       "gid": "100",
+       "name": "Big job 0",
+       "minutes": 180,
+       "minutes_done": 0,
+       "due_on": "2026-12-27",
+       "first_due_on": "2026-12-26",
+       "url": "https://app.asana.com/0/0/100",
+       "blocked": false,
+       "self_running": false,
+       "subtasks": [],
+       "pick": {
+        "label": "Big job 0",
+        "minutes": 180,
+        "subtask": null,
+        "block_minutes": null
+       }
+      },
+      {
+       "gid": "101",
+       "name": "Big job 1",
+       "minutes": 180,
+       "minutes_done": 0,
+       "due_on": "2026-12-26",
+       "first_due_on": "2026-12-26",
+       "url": "https://app.asana.com/0/0/101",
+       "blocked": false,
+       "self_running": false,
+       "subtasks": [],
+       "pick": {
+        "label": "Big job 1",
+        "minutes": 180,
+        "subtask": null,
+        "block_minutes": null
+       }
+      },
+      {
+       "gid": "102",
+       "name": "Big job 2",
+       "minutes": 180,
+       "minutes_done": 0,
+       "due_on": "2026-12-26",
+       "first_due_on": "2026-12-26",
+       "url": "https://app.asana.com/0/0/102",
+       "blocked": false,
+       "self_running": false,
+       "subtasks": [],
+       "pick": {
+        "label": "Big job 2",
+        "minutes": 180,
+        "subtask": null,
+        "block_minutes": null
+       }
+      },
+      {
+       "gid": "103",
+       "name": "Big job 3",
+       "minutes": 180,
+       "minutes_done": 0,
+       "due_on": "2026-12-26",
+       "first_due_on": "2026-12-26",
+       "url": "https://app.asana.com/0/0/103",
+       "blocked": false,
+       "self_running": false,
+       "subtasks": [],
+       "pick": {
+        "label": "Big job 3",
+        "minutes": 180,
+        "subtask": null,
+        "block_minutes": null
+       }
+      },
+      {
+       "gid": "104",
+       "name": "Big job 4",
+       "minutes": 180,
+       "minutes_done": 0,
+       "due_on": "2026-12-26",
+       "first_due_on": "2026-12-26",
+       "url": "https://app.asana.com/0/0/104",
+       "blocked": false,
+       "self_running": false,
+       "subtasks": [],
+       "pick": {
+        "label": "Big job 4",
+        "minutes": 180,
+        "subtask": null,
+        "block_minutes": null
+       }
+      },
+      {
+       "gid": "105",
+       "name": "Big job 5",
+       "minutes": 180,
+       "minutes_done": 0,
+       "due_on": "2026-12-26",
+       "first_due_on": "2026-12-26",
+       "url": "https://app.asana.com/0/0/105",
+       "blocked": false,
+       "self_running": false,
+       "subtasks": [],
+       "pick": {
+        "label": "Big job 5",
+        "minutes": 180,
+        "subtask": null,
+        "block_minutes": null
+       }
+      }
+     ],
+     "changes": [],
+     "allow_text": true,
+     "reasons": [],
+     "created_at": "2026-12-27T20:16:18Z",
+     "expires_at": "2026-12-27T20:21:18Z"
+    }
+   }
+  },
+  {
+   "call": "GET /v1/current",
+   "status": 200,
+   "reply": {
+    "session": {
+     "id": "a275058c-49fe-4a31-98cc-c5e8c466e3b1",
+     "kind": "video",
+     "started_at": "2026-12-27T19:16:17Z",
+     "state": "playing",
+     "heads_up_at": "2026-12-27T21:06:18Z",
+     "ring_at": "2026-12-27T21:16:18Z",
+     "ring_question_id": "3bff8e0d-107a-4f85-92d4-f2450fb287e5",
+     "chore": {
+      "gid": "91",
+      "name": "Water the plants"
+     },
+     "snoozes_left": 2
+    },
+    "question": {
+     "id": "443ca39e-8147-44c8-8c6f-19552c16f2b7",
+     "kind": "pick_chore",
+     "status": "open",
+     "session_id": "a275058c-49fe-4a31-98cc-c5e8c466e3b1",
+     "alert": "normal",
+     "text": "Which chore when it's time?",
+     "options": [
+      {
+       "id": "task",
+       "label": "This one"
+      }
+     ],
+     "tasks": [
+      {
+       "gid": "91",
+       "name": "Water the plants",
+       "minutes": 3,
+       "minutes_done": 0,
+       "due_on": "2026-12-25",
+       "first_due_on": "2026-12-25",
+       "url": "https://app.asana.com/0/0/91",
+       "blocked": false,
+       "self_running": false,
+       "subtasks": [],
+       "pick": {
+        "label": "Water the plants",
+        "minutes": 3,
+        "subtask": null,
+        "block_minutes": null
+       }
+      },
+      {
+       "gid": "90",
+       "name": "Take out the trash",
+       "minutes": 5,
+       "minutes_done": 0,
+       "due_on": "2026-12-25",
+       "first_due_on": "2026-12-25",
+       "url": "https://app.asana.com/0/0/90",
+       "blocked": false,
+       "self_running": false,
+       "subtasks": [],
+       "pick": {
+        "label": "Take out the trash",
+        "minutes": 5,
+        "subtask": null,
+        "block_minutes": null
+       }
+      },
+      {
+       "gid": "94",
+       "name": "Pay rent",
+       "minutes": 10,
+       "minutes_done": 0,
+       "due_on": "2026-12-26",
+       "first_due_on": "2026-12-26",
+       "url": "https://app.asana.com/0/0/94",
+       "blocked": false,
+       "self_running": false,
+       "subtasks": [],
+       "pick": {
+        "label": "Pay rent",
+        "minutes": 10,
+        "subtask": null,
+        "block_minutes": null
+       }
+      },
+      {
+       "gid": "5",
+       "name": "Write",
+       "minutes": 90,
+       "minutes_done": 0,
+       "due_on": "2026-12-25",
+       "first_due_on": "2026-12-25",
+       "url": "https://app.asana.com/0/0/5",
+       "blocked": false,
+       "self_running": false,
+       "subtasks": [],
+       "pick": {
+        "label": "Write",
+        "minutes": 30,
+        "subtask": null,
+        "block_minutes": 30
+       }
+      },
+      {
+       "gid": "1",
+       "name": "Research",
+       "minutes": 120,
+       "minutes_done": 0,
+       "due_on": "2026-12-25",
+       "first_due_on": "2026-12-25",
+       "url": "https://app.asana.com/0/0/1",
+       "blocked": false,
+       "self_running": false,
+       "subtasks": [
+        "study (30x2)",
+        "read (30)"
+       ],
+       "pick": {
+        "label": "read",
+        "minutes": 30,
+        "subtask": "read (30)",
+        "block_minutes": null
+       }
+      },
+      {
+       "gid": "1",
+       "name": "Research",
+       "minutes": 120,
+       "minutes_done": 0,
+       "due_on": "2026-12-25",
+       "first_due_on": "2026-12-25",
+       "url": "https://app.asana.com/0/0/1",
+       "blocked": false,
+       "self_running": false,
+       "subtasks": [
+        "study (30x2)",
+        "read (30)"
+       ],
+       "pick": {
+        "label": "study",
+        "minutes": 30,
+        "subtask": "study (30x2)",
+        "block_minutes": null
+       }
+      },
+      {
+       "gid": "100",
+       "name": "Big job 0",
+       "minutes": 180,
+       "minutes_done": 0,
+       "due_on": "2026-12-27",
+       "first_due_on": "2026-12-26",
+       "url": "https://app.asana.com/0/0/100",
+       "blocked": false,
+       "self_running": false,
+       "subtasks": [],
+       "pick": {
+        "label": "Big job 0",
+        "minutes": 180,
+        "subtask": null,
+        "block_minutes": null
+       }
+      },
+      {
+       "gid": "101",
+       "name": "Big job 1",
+       "minutes": 180,
+       "minutes_done": 0,
+       "due_on": "2026-12-26",
+       "first_due_on": "2026-12-26",
+       "url": "https://app.asana.com/0/0/101",
+       "blocked": false,
+       "self_running": false,
+       "subtasks": [],
+       "pick": {
+        "label": "Big job 1",
+        "minutes": 180,
+        "subtask": null,
+        "block_minutes": null
+       }
+      },
+      {
+       "gid": "102",
+       "name": "Big job 2",
+       "minutes": 180,
+       "minutes_done": 0,
+       "due_on": "2026-12-26",
+       "first_due_on": "2026-12-26",
+       "url": "https://app.asana.com/0/0/102",
+       "blocked": false,
+       "self_running": false,
+       "subtasks": [],
+       "pick": {
+        "label": "Big job 2",
+        "minutes": 180,
+        "subtask": null,
+        "block_minutes": null
+       }
+      },
+      {
+       "gid": "103",
+       "name": "Big job 3",
+       "minutes": 180,
+       "minutes_done": 0,
+       "due_on": "2026-12-26",
+       "first_due_on": "2026-12-26",
+       "url": "https://app.asana.com/0/0/103",
+       "blocked": false,
+       "self_running": false,
+       "subtasks": [],
+       "pick": {
+        "label": "Big job 3",
+        "minutes": 180,
+        "subtask": null,
+        "block_minutes": null
+       }
+      },
+      {
+       "gid": "104",
+       "name": "Big job 4",
+       "minutes": 180,
+       "minutes_done": 0,
+       "due_on": "2026-12-26",
+       "first_due_on": "2026-12-26",
+       "url": "https://app.asana.com/0/0/104",
+       "blocked": false,
+       "self_running": false,
+       "subtasks": [],
+       "pick": {
+        "label": "Big job 4",
+        "minutes": 180,
+        "subtask": null,
+        "block_minutes": null
+       }
+      },
+      {
+       "gid": "105",
+       "name": "Big job 5",
+       "minutes": 180,
+       "minutes_done": 0,
+       "due_on": "2026-12-26",
+       "first_due_on": "2026-12-26",
+       "url": "https://app.asana.com/0/0/105",
+       "blocked": false,
+       "self_running": false,
+       "subtasks": [],
+       "pick": {
+        "label": "Big job 5",
+        "minutes": 180,
+        "subtask": null,
+        "block_minutes": null
+       }
+      }
+     ],
+     "changes": [],
+     "allow_text": true,
+     "reasons": [],
+     "created_at": "2026-12-27T20:16:18Z",
+     "expires_at": "2026-12-27T20:21:18Z"
+    }
    }
   }
  ]

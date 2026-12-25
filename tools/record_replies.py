@@ -223,6 +223,33 @@ def main():
 
     kinds = sorted({*seen, *listed})
     it.replies = [reply for n, reply in enumerate(it.replies) if reply not in it.replies[:n]]
+
+    # A video in the tab you're in. After 15 minutes it asks, and you say that you're working. It asks
+    # again after an hour, and then you say how long. These stay in order, repeats included.
+    it.later(((19 - it.now().hour) % 24) * 60)   # the middle of the day in New York
+    run, since = str(uuid.uuid4()), it.now()
+
+    def watching(seq):
+        status, reply = it.send("POST", "/v1/state", {
+            "run_id": run, "seq": seq, "sent_at": text(it.now()),
+            "front": {"kind": "browser", "site": "youtube.com", "since": text(since)},
+            "playing": [{"site": "youtube.com", "in_front": True, "since": text(since)}],
+            "idle_seconds": round((it.now() - since).total_seconds())}, key="watcher")
+        assert status == 200, reply
+
+    answers = ["working", "60"]
+    for seq in range(1, 120):
+        watching(seq)
+        status, current = it.send("GET", "/v1/current")
+        asked = current["question"]
+        if asked and asked["kind"] == "how_long":
+            it.replies.append({"call": "GET /v1/current", "status": status, "reply": current})
+            answer(it, asked, answers.pop(0))
+            it.record("GET /v1/current", "GET", "/v1/current")
+            if not answers:
+                break
+        it.later(1)
+    assert not answers, "The video wasn't asked about twice."
     with open(OUT, "w") as file:
         json.dump({"recorded_from": sys.argv[3], "replies": it.replies}, file, indent=1)
         file.write("\n")
