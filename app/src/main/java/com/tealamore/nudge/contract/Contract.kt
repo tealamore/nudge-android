@@ -275,14 +275,15 @@ data class ErrorDetail(val code: String, val message: String = "")
  * What's open and due by [day], the assistant's date. The app never works out "today" itself.
  * [tasks] can be suggested. [others] are only there to be completed, like a blocked task or one
  * with no estimate, so a break never asks for them. [adding] is what you added that Asana doesn't
- * have yet. An older assistant leaves both out.
+ * have yet, and [refused] what it won't have. An older assistant leaves all three out.
  */
 @Serializable
 data class TaskList(
     val day: String,
     @Serializable(with = ReadableList::class) val tasks: List<Task> = emptyList(),
     @Serializable(with = ReadableList::class) val others: List<Task> = emptyList(),
-    @Serializable(with = ReadableList::class) val adding: List<NewTask> = emptyList()
+    @Serializable(with = ReadableList::class) val adding: List<NewTask> = emptyList(),
+    @Serializable(with = ReadableList::class) val refused: List<NewTask> = emptyList()
 )
 
 /** Something you added, for the assistant to put in Asana. The same [id] never adds a second one. */

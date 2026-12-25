@@ -84,6 +84,9 @@ class FakeAssistant : AutoCloseable {
     var asanaDown = false
     var asanaRefuses = false
 
+    /** What it had taken, and Asana refused later. */
+    val refused = linkedMapOf<String, NewTask>()
+
     /** An assistant from before the app could add tasks. */
     var canAdd = true
 
@@ -195,7 +198,7 @@ class FakeAssistant : AutoCloseable {
                 if (timers.remove(path[2]) == null) error(409, "too_late") else MockResponse().setResponseCode(204)
             request.path == "/v1/tasks" && request.method == "POST" -> if (canAdd) add(request) else error(405, "wrong_method")
             request.path == "/v1/tasks" ->
-                json(ContractJson.encodeToString(TaskList.serializer(), TaskList(day, tasks, others, adding.values.toList())))
+                json(ContractJson.encodeToString(TaskList.serializer(), TaskList(day, tasks, others, adding.values.toList(), refused.values.toList())))
             request.path == "/v1/device" && request.method == "PUT" -> {
                 devices += ContractJson.decodeFromString(Device.serializer(), request.body.readUtf8())
                 MockResponse().setResponseCode(204)
@@ -242,7 +245,10 @@ class FakeAssistant : AutoCloseable {
 
     private fun add(request: RecordedRequest): MockResponse {
         val task = ContractJson.decodeFromString(NewTask.serializer(), request.body.readUtf8())
-        if (asanaRefuses) return error(409, "not_added")
+        if (asanaRefuses && !asanaDown) {
+            refused[task.id] = task
+            return error(409, "not_added")
+        }
         if (task.id !in added && task.id !in adding) {
             if (asanaDown) adding[task.id] = task else putInAsana(task)
         }
@@ -258,7 +264,7 @@ class FakeAssistant : AutoCloseable {
     @Synchronized
     fun asanaBack() {
         asanaDown = false
-        adding.values.forEach(::putInAsana)
+        if (asanaRefuses) refused += adding else adding.values.forEach(::putInAsana)
         adding.clear()
     }
 

@@ -479,6 +479,22 @@ class ConnectedTest {
             screen.add("vacuum")
             eventually { nudge.assistant.state.value.unsent.isEmpty() }
             assertEquals("not twice", 1, nudge.state.value.chores.size)
+            nudge.removeChore(nudge.state.value.chores.single().id)
+            eventually { screen.reads().none { "kept on this phone" in it } }
+        }
+    }
+
+    @Test
+    fun `disconnected while something waits, it's on the phone and a break can ask for it`() {
+        connect()
+        ActivityScenario.launch(MainActivity::class.java).use { screen ->
+            fake.dropNext = 1000
+            screen.add("Vacuum", "15")
+            eventually { "not in Asana yet" in screen.reads() }
+            nudge.saveSettings(nudge.settings.copy(assistantAddress = ""))
+            eventually { "not in Asana yet" !in screen.reads() }
+            assertTrue("${screen.reads()}", "Vacuum, 15 min" in screen.reads())
+            assertEquals(listOf("Vacuum"), nudge.openChores().map { it.name })
         }
     }
 

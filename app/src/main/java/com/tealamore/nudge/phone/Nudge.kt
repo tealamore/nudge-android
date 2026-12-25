@@ -252,7 +252,10 @@ class Nudge(
         }
     }
 
-    fun removeChore(id: String) = change { state -> state.copy(chores = state.chores.filterNot { it.id == id }) }
+    fun removeChore(id: String) {
+        change { state -> state.copy(chores = state.chores.filterNot { it.id == id }) }
+        assistant.removed()
+    }
 
     /** [newKey] is null when the saved key stays. An empty address disconnects and forgets the key. */
     fun saveSettings(settings: AppSettings, newKey: String? = null) {
@@ -263,7 +266,7 @@ class Nudge(
         change { it }
         if (settings.showOnLockScreen != shownBefore) notifications.redraw(_state.value, assistant.state.value)
         if (moved) {
-            assistant.forget()
+            if (settings.assistantAddress.isEmpty()) assistant.disconnect() else assistant.forget()
             background.launch {
                 if (settings.assistantAddress.isEmpty()) pushAddress().forget()
                 assistant.sync()

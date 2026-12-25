@@ -227,8 +227,64 @@ class TasksTest {
         fake.asanaRefuses = true
         assistant.add(vacuum)
         assistant.sync()
-        assertEquals(listOf(vacuum), keptHere)
+        assistant.sync()
+        assertEquals("once", listOf(vacuum), keptHere)
         assertEquals("Vacuum", state.notAdded)
+    }
+
+    @Test
+    fun `refused after the assistant had it, it still comes to the phone, once`() {
+        fake.asanaDown = true
+        fake.asanaRefuses = true
+        assistant.add(vacuum)
+        assistant.add(plumber)
+        assistant.sync()
+        assertEquals(listOf(vacuum, plumber) to emptyList<NewTask>(), state.adding to keptHere)
+        fake.asanaBack()
+        assistant.sync()
+        assertEquals(listOf(vacuum, plumber), keptHere)
+        assertEquals("Vacuum, Call the plumber", state.notAdded)
+        assertTrue(state.adding.isEmpty())
+        assistant.removed()
+        assertNull(state.notAdded)
+        assistant.forget()
+        assistant = open()
+        assistant.sync()
+        assertEquals("one you removed doesn't come back", listOf(vacuum, plumber), keptHere)
+        assertNull(state.notAdded)
+        fake.refused.clear()
+        assistant.sync()
+        assertTrue("nothing piles up", state.kept.isEmpty())
+    }
+
+    @Test
+    fun `a refusal comes to the phone while a completion waits`() {
+        fake.refused["n1"] = vacuum
+        fake.afterList = { fake.afterList = {}; assistant.complete("c1", gym) }
+        assistant.sync()
+        assistant.sync()
+        assertEquals(listOf(vacuum), keptHere)
+    }
+
+    @Test
+    fun `disconnecting moves what still waits to the phone and leaves the rest`() {
+        fake.dropNext = 100
+        assistant.complete("c1", gym)
+        assistant.add(vacuum)
+        assistant.sync()
+        assistant.disconnect()
+        assertEquals(listOf(vacuum), keptHere)
+        assertEquals(listOf("c1"), state.unsent.map { it.id })
+        assertTrue(state.adding.isEmpty())
+    }
+
+    @Test
+    fun `another address keeps what waits for it`() {
+        fake.dropNext = 100
+        assistant.add(vacuum)
+        assistant.sync()
+        assistant.forget()
+        assertEquals(listOf(vacuum) to emptyList<NewTask>(), state.adding to keptHere)
     }
 
     @Test
