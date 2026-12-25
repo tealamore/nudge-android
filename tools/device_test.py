@@ -515,6 +515,10 @@ def completes_undoes_and_takes_a_push():
         find("Vacuum, 15 min")
         find("Complete Vacuum")
         picture("9b-added")
+        # What was typed keeps the keyboard's place, as in connect().
+        sh(f"am force-stop {APP}")
+        open_app()
+        find("Complete Vacuum")
 
         sh("input keyevent KEYCODE_HOME")
         asked = fake_assistant.nudge()
