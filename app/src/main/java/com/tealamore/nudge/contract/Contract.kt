@@ -102,8 +102,8 @@ object Kind {
     const val NOTICE = "notice"
 
     /**
-     * What this version tells the assistant it can show. A kind that isn't here keeps coming
-     * through Telegram, so each reminder arrives in exactly one place.
+     * What this version tells the assistant it can show. A reminder of another kind comes all the
+     * same, with its own text and buttons.
      */
     val SHOWN = listOf(
         HOW_LONG, PICK_CHORE, TIME_UP, NUDGE, BLOCKED_BY, AFTER_BLOCKER, TINY_TASK, IN_PROGRESS, MORNING,
@@ -382,6 +382,8 @@ data class HouseStatus(
     val weatherUpdatedAt: Time? = null,
     /** `on` or `paused`. Null from an assistant that can't update anything yet. */
     val updates: String? = null,
+    /** Whether the assistant can wake the phone: `on`, `off` with no Firebase key, or `refused` by Google. Null from an older one. */
+    val pushes: String? = null,
     @Serializable(with = ReadableList::class) val versions: List<PartVersion> = emptyList()
 )
 

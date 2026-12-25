@@ -10,6 +10,7 @@ assistant's replies change.
     python3 tools/record_replies.py /tmp/replies/started.json /tmp/replies/updates "active-home-assistant <commit>"
 
 Give it an empty database each time (DEV_DATABASE_URL), since what's left of the last run changes the replies.
+Run that server with TZ=America/New_York, because the video at the end starts at 2 PM there.
 
 It writes app/src/test/resources/assistant_replies.json. That server has a made-up Asana, so nothing in there is yours.
 """

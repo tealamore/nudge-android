@@ -419,7 +419,7 @@ def asks_what_the_assistant_asks():
     fake, stop = fake_assistant.serve(PORT, KEY)
     try:
         connect()
-        find("Connected to your assistant. Pushes aren't set up in this build, so it can't ask or remind you here yet.")
+        find("Connected to your assistant. Pushes aren't set up in this build, so it can't nudge you, and its reminders wait here until you open the app.")
         find("Nothing crossed off since 6:30. Study for 30 minutes?")
         picture("7-assistant-question")
         assert notification_showing("Nothing crossed off since 6:30")
@@ -440,7 +440,7 @@ def asks_what_the_assistant_asks():
     fake_assistant.threading.Thread(target=server.serve_forever, daemon=True).start()
     try:
         open_app()
-        find("Connected to your assistant. Pushes aren't set up in this build, so it can't ask or remind you here yet.")
+        find("Connected to your assistant. Pushes aren't set up in this build, so it can't nudge you, and its reminders wait here until you open the app.")
         assert fake.answers == ["not_this", "hungry"], fake.answers
     finally:
         server.shutdown()
@@ -493,7 +493,7 @@ def completes_undoes_and_takes_a_push():
     fake, stop = fake_assistant.serve(PORT, KEY)
     try:
         connect()
-        find("Connected to your assistant. Pushes aren't set up in this build, so it can't ask or remind you here yet.")
+        find("Connected to your assistant. Pushes aren't set up in this build, so it can't nudge you, and its reminders wait here until you open the app.")
         find("late since Dec 21")
         picture("9-today")
         tap("Complete study")
