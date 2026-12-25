@@ -64,6 +64,8 @@ def calls(fake):
         ("GET /v1/questions/{id}", "/v1/questions/none", None),
         ("GET /v1/questions?status=open", None, None),
         ("POST /v1/questions/{id}/answer", f"/v1/questions/{question}/answer", answer),
+        ("POST /v1/tasks", None, {"id": "n1", "name": "Vacuum", "minutes": 15}),
+        ("POST /v1/tasks", None, {"id": "n2", "name": "Call the plumber", "minutes": None}),
         ("GET /v1/tasks", None, None),
         ("PUT /v1/device", None, {"push_token": "token"}),
         ("POST /v1/completions", None, done),

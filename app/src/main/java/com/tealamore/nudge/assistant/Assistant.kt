@@ -7,6 +7,7 @@ import com.tealamore.nudge.contract.Completion
 import com.tealamore.nudge.contract.Current
 import com.tealamore.nudge.contract.Device
 import com.tealamore.nudge.contract.Kind
+import com.tealamore.nudge.contract.NewTask
 import com.tealamore.nudge.contract.Opt
 import com.tealamore.nudge.contract.Question
 import com.tealamore.nudge.contract.QuietHours
@@ -58,6 +59,10 @@ data class AssistantState(
     val notCompleted: String? = null,
     /** That was because the assistant doesn't know it by this name any more. */
     val notFound: Boolean = false,
+    /** The assistant couldn't add this to Asana, so it's a chore on this phone. */
+    val notAdded: String? = null,
+    /** The ones like that which its list still names, so that one you removed doesn't come back. */
+    val kept: Set<String> = emptySet(),
     /** The assistant couldn't use the last answer. Trying it again as it is wouldn't help. */
     val notTaken: Boolean = false,
     /** An answer is on its way, so the next question may be about to arrive. */
@@ -71,6 +76,10 @@ data class AssistantState(
     /** When it last answered. */
     val reachedAt: Time? = null
 ) {
+    /** What you added that Asana doesn't have yet, whether it's still here or with the assistant. */
+    val adding: List<NewTask>
+        get() = (list?.adding.orEmpty() + unsent.filterIsInstance<SavedTask>().map { it.task }).distinctBy { it.id }
+
     fun question(id: String?): Question? = questions.firstOrNull { it.id == id }
 
     fun isQuiet(at: Instant, zone: ZoneId = ZoneId.systemDefault()) =
@@ -106,6 +115,12 @@ data class SavedUndo(val completionId: String, val name: String) : Unsent {
     override val id get() = "undo-$completionId"
 }
 
+@Serializable
+@SerialName("task")
+data class SavedTask(val task: NewTask) : Unsent {
+    override val id get() = task.id
+}
+
 /** [until] is null while the completion hasn't reached the assistant, because then there's no hurry. */
 @Serializable
 data class Undo(val completionId: String, val name: String, val until: Time? = null)
@@ -122,6 +137,8 @@ class Assistant(
     private val device: () -> Device? = { null },
     private val gamePlan: () -> GamePlan = { GamePlan() },
     private val onChange: (before: AssistantState, after: AssistantState) -> Unit = { _, _ -> },
+    /** Keeps something you added on the phone, because it can't go to Asana. The same one can come twice. */
+    private val keepHere: (NewTask) -> Unit = {},
     /** Null until an address and a key are set. */
     private val client: () -> AssistantClient?
 ) {
@@ -152,6 +169,7 @@ class Assistant(
             undo = if (answer.option == Opt.COMPLETED) Undo(answer.answerId, question.tasks.firstOrNull()?.label ?: question.text) else state.undo,
             tooLate = null,
             notCompleted = null,
+            notAdded = null,
             notTaken = false,
             sending = true
         )
@@ -170,9 +188,22 @@ class Assistant(
             undo = Undo(id, task.label),
             tooLate = null,
             notCompleted = null,
+            notAdded = null,
             notTaken = false
         )
     }
+
+    /** Something new for Asana. Call [sync] to send it. */
+    fun add(task: NewTask) = update { it.copy(unsent = it.unsent + SavedTask(task), notAdded = null) }
+
+    /** Asana won't have this one. */
+    private fun keep(task: NewTask) {
+        keepHere(task)
+        update { it.copy(notAdded = listOfNotNull(it.notAdded, task.name).joinToString(", "), kept = it.kept + task.id) }
+    }
+
+    /** You removed something from the phone, so there's no need to say that it's kept there. */
+    fun removed() = update { it.copy(notAdded = null) }
 
     private fun SavedCompletion.isSame(other: SavedCompletion) =
         completion.copy(id = "", completedAt = other.completion.completedAt) == other.completion.copy(id = "")
@@ -293,7 +324,15 @@ class Assistant(
      * The address or key changed. What you did stays, because moving the assistant to a server
      * takes its questions along. What it last said may be old, so that goes.
      */
-    fun forget() = update { AssistantState(unsent = it.unsent) }
+    fun forget() = update { AssistantState(unsent = it.unsent, kept = it.kept) }
+
+    /** There's no assistant any more, so what still had to go to Asana stays on the phone. */
+    fun disconnect() {
+        val waiting = state.value.unsent.filterIsInstance<SavedTask>()
+        waiting.forEach { keepHere(it.task) }
+        update { it.copy(unsent = it.unsent - waiting) }
+        forget()
+    }
 
     /** Null from an older assistant, which only knows the one question that's current. */
     private fun openQuestions(client: AssistantClient): List<Question>? = try {
@@ -335,6 +374,11 @@ class Assistant(
                         else couldNotComplete(next.id, next.name, notFound = reply.status == NOT_FOUND)
                     }
                     is SavedUndo -> client.undo(next.completionId)
+                    is SavedTask -> {
+                        client.add(next.task)
+                        // It stays in sight until the assistant's next list has it.
+                        update { it.copy(list = it.list?.let { list -> list.copy(adding = list.adding + next.task) }) }
+                    }
                 }
             } catch (e: Rejected) {
                 if (next is SavedAnswer && completeAnyway(next)) continue
@@ -343,6 +387,7 @@ class Assistant(
                 // A question that the assistant no longer knows is over, so there's nothing to answer again.
                 if (next is SavedAnswer && e.status != 404) update { it.copy(notTaken = true) }
                 if (next is SavedUndo && e.code == AssistantClient.TOO_LATE) update { it.copy(tooLate = next.name) }
+                if (next is SavedTask) keep(next.task)
                 if (next !is SavedUndo) startUndoTime(next.id, null)
             }
             update { state -> state.copy(unsent = state.unsent.filterNot { it.id == next.id }) }
@@ -386,9 +431,15 @@ class Assistant(
         if (answered.isEmpty()) gamePlan().told(shown, current.session) else shown
     }
 
-    private fun show(list: TaskList) = update { state ->
-        // Something was completed or undone while this was on its way. The next sync has it right.
-        if (state.unsent.any { it !is SavedAnswer }) state else state.copy(list = list)
+    private fun show(list: TaskList) {
+        // Refused after the assistant had taken them, like once Asana was back.
+        list.refused.filterNot { it.id in state.value.kept }.forEach(::keep)
+        update { state ->
+            val kept = state.kept.intersect(list.refused.map { it.id }.toSet())
+            // Something was completed or undone while this was on its way. The next sync has it right.
+            if (state.unsent.any { it is SavedCompletion || it is SavedUndo }) state.copy(kept = kept)
+            else state.copy(list = list, kept = kept)
+        }
     }
 
     private fun register(client: AssistantClient, again: Duration) {

@@ -30,8 +30,11 @@
     <string name="answer_question">Answer: %1$s</string>
     <string name="your_chores">Your chores</string>
     <string name="no_chores">Nothing here yet. Add the chores you\'d want to pause a game for.</string>
-    <string name="no_chores_beside_list">Anything you\'d pause a game for that isn\'t in Asana can go here.</string>
+    <string name="only_on_this_phone">Only on this phone</string>
     <string name="chore_name">Chore</string>
+    <string name="new_task">New task for today</string>
+    <string name="not_in_asana_yet">not in Asana yet</string>
+    <string name="not_added">Your assistant couldn\'t add this to Asana, so it\'s kept on this phone: %1$s</string>
     <string name="chore_minutes">Min</string>
     <string name="add">Add</string>
     <string name="remove_chore">Remove %1$s</string>
@@ -69,8 +72,8 @@
     <string name="link_unreachable">Can\'t reach your assistant right now.</string>
     <string name="as_of">This is how it was at %1$s.</string>
     <plurals name="link_unreachable_saved">
-        <item quantity="one">Can\'t reach your assistant right now. %d answer is saved and goes once it\'s back.</item>
-        <item quantity="other">Can\'t reach your assistant right now. %d answers are saved and go once it\'s back.</item>
+        <item quantity="one">Can\'t reach your assistant right now. %d thing you did is saved and goes once it\'s back.</item>
+        <item quantity="other">Can\'t reach your assistant right now. %d things you did are saved and go once it\'s back.</item>
     </plurals>
     <string name="link_connecting">Connecting to your assistant…</string>
     <string name="link_never_reached">Can\'t reach your assistant yet. Check that Tailscale is on here and on your PC, that the PC is awake, and that the address in Settings is right.</string>

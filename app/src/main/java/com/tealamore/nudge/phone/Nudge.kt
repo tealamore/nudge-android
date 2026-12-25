@@ -27,6 +27,7 @@ import com.tealamore.nudge.breaks.Chore
 import com.tealamore.nudge.contract.Answer
 import com.tealamore.nudge.contract.Device
 import com.tealamore.nudge.contract.Kind
+import com.tealamore.nudge.contract.NewTask
 import com.tealamore.nudge.contract.Opt
 import com.tealamore.nudge.contract.Question
 import com.tealamore.nudge.contract.Task
@@ -88,6 +89,7 @@ class Nudge(
         device = { pushAddress().get()?.let { Device(it, BuildConfig.VERSION_NAME) } },
         gamePlan = { GamePlan(settings.breaks) },
         onChange = ::onAssistantChange,
+        keepHere = ::keepHere,
         client = ::client
     )
 
@@ -223,6 +225,24 @@ class Nudge(
 
     fun openChores(): List<Chore> = rules.order.open(state.value, now())
 
+    /** Whether what you add becomes a task in Asana. Without an assistant, it's a chore on this phone. */
+    val addsToAsana: Boolean
+        get() = settings.assistantAddress.isNotEmpty() && assistant.state.value.link != Link.NOT_SET_UP
+
+    fun add(name: String, minutes: Int?) {
+        if (name.isBlank()) return
+        if (!addsToAsana) return addChore(name, minutes)
+        assistant.add(NewTask(newId(), name.trim(), minutes?.takeIf { it > 0 }))
+        SendWorker.schedule(context)
+        sync()
+    }
+
+    private fun keepHere(task: NewTask) = change { state ->
+        if (state.chores.any { it.task == null && it.name.equals(task.name, ignoreCase = true) }) state
+        else state.copy(chores = state.chores + Chore(task.id, task.name, task.minutes))
+    }
+
+    /** Adds a chore that stays on this phone. */
     fun addChore(name: String, minutes: Int?) {
         val trimmed = name.trim()
         if (trimmed.isEmpty()) return
@@ -232,7 +252,10 @@ class Nudge(
         }
     }
 
-    fun removeChore(id: String) = change { state -> state.copy(chores = state.chores.filterNot { it.id == id }) }
+    fun removeChore(id: String) {
+        change { state -> state.copy(chores = state.chores.filterNot { it.id == id }) }
+        assistant.removed()
+    }
 
     /** [newKey] is null when the saved key stays. An empty address disconnects and forgets the key. */
     fun saveSettings(settings: AppSettings, newKey: String? = null) {
@@ -243,7 +266,7 @@ class Nudge(
         change { it }
         if (settings.showOnLockScreen != shownBefore) notifications.redraw(_state.value, assistant.state.value)
         if (moved) {
-            assistant.forget()
+            if (settings.assistantAddress.isEmpty()) assistant.disconnect() else assistant.forget()
             background.launch {
                 if (settings.assistantAddress.isEmpty()) pushAddress().forget()
                 assistant.sync()

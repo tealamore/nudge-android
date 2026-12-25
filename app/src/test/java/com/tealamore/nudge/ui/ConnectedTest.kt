@@ -18,6 +18,7 @@ import androidx.work.WorkInfo
 import androidx.work.WorkManager
 import androidx.work.testing.TestWorkerBuilder
 import androidx.work.testing.WorkManagerTestInitHelper
+import com.google.android.material.textfield.TextInputLayout
 import com.tealamore.nudge.NudgeApp
 import com.tealamore.nudge.R
 import com.tealamore.nudge.assistant.FakeAssistant
@@ -416,6 +417,94 @@ class ConnectedTest {
             screen.touch("Complete Call mom")
             eventually { fake.completed.size == 1 && nothingLeft() }
         }
+    }
+
+    // ---- Adding a task ----
+
+    private fun ActivityScenario<MainActivity>.add(name: String, minutes: String = "") = onActivity {
+        assertEquals("New task for today", it.findViewById<TextInputLayout>(R.id.choreField).hint)
+        it.findViewById<TextView>(R.id.choreName).text = name
+        it.findViewById<TextView>(R.id.choreMinutes).text = minutes
+        it.findViewById<View>(R.id.addChore).performClick()
+        ShadowLooper.idleMainLooper()
+        assertEquals("", it.findViewById<TextView>(R.id.choreName).text.toString())
+    }
+
+    @Test
+    fun `connected, what you add goes to Asana and onto today's list`() {
+        nudge.addChore("Dishes", 10)
+        connect()
+        ActivityScenario.launch(MainActivity::class.java).use { screen ->
+            eventually { "Only on this phone" in screen.reads() && "Dishes, 10 min" in screen.reads() }
+            screen.add("Vacuum", "15")
+            screen.add("Call the plumber", "0")
+            nudge.add("  ", 5)
+            eventually { fake.added.size == 2 && screen.reads().count { it == "Complete" } == 2 }
+            assertEquals(listOf("Vacuum" to 15, "Call the plumber" to null), fake.added.values.map { it.name to it.minutes })
+            assertTrue("${screen.reads()}", "Vacuum, 15 min" in screen.reads() && "not in Asana yet" !in screen.reads())
+            assertEquals("a break can ask for it", setOf("Dishes", "Vacuum"), nudge.openChores().map { it.name }.toSet())
+            nudge.removeChore(nudge.state.value.chores.first { it.name == "Dishes" }.id)
+            eventually { "Only on this phone" !in screen.reads() }
+            assertFalse("Your chores" in screen.reads())
+        }
+    }
+
+    @Test
+    fun `added with the PC off, it waits in sight and Android sends it later`() {
+        connect()
+        ActivityScenario.launch(MainActivity::class.java).use { screen ->
+            eventually { "Nothing left on today's list." in screen.reads() }
+            fake.dropNext = 1000
+            screen.add("Vacuum", "15")
+            eventually { screen.reads().any { "1 thing you did is saved" in it } }
+            assertTrue("${screen.reads()}", screen.reads().containsAll(listOf("Vacuum, 15 min", "not in Asana yet")))
+            assertFalse("Complete" in screen.reads())
+            assertEquals(ListenableWorker.Result.retry(), work())
+            fake.dropNext = 0
+            assertEquals(ListenableWorker.Result.success(), work())
+            eventually { "Complete" in screen.reads() && "not in Asana yet" !in screen.reads() }
+            assertEquals(1, fake.added.size)
+        }
+    }
+
+    @Test
+    fun `an assistant that can't add it leaves it on the phone, and says so`() {
+        fake.canAdd = false
+        connect()
+        ActivityScenario.launch(MainActivity::class.java).use { screen ->
+            screen.add("Vacuum", "15")
+            eventually { "Your assistant couldn't add this to Asana, so it's kept on this phone: Vacuum" in screen.reads() }
+            assertTrue("${screen.reads()}", "Only on this phone" in screen.reads() && "Vacuum, 15 min" in screen.reads())
+            assertEquals(listOf("Vacuum"), nudge.openChores().map { it.name })
+            screen.add("vacuum")
+            eventually { nudge.assistant.state.value.unsent.isEmpty() }
+            assertEquals("not twice", 1, nudge.state.value.chores.size)
+            nudge.removeChore(nudge.state.value.chores.single().id)
+            eventually { screen.reads().none { "kept on this phone" in it } }
+        }
+    }
+
+    @Test
+    fun `disconnected while something waits, it's on the phone and a break can ask for it`() {
+        connect()
+        ActivityScenario.launch(MainActivity::class.java).use { screen ->
+            fake.dropNext = 1000
+            screen.add("Vacuum", "15")
+            eventually { "not in Asana yet" in screen.reads() }
+            nudge.saveSettings(nudge.settings.copy(assistantAddress = ""))
+            eventually { "not in Asana yet" !in screen.reads() }
+            assertTrue("${screen.reads()}", "Vacuum, 15 min" in screen.reads())
+            assertEquals(listOf("Vacuum"), nudge.openChores().map { it.name })
+        }
+    }
+
+    @Test
+    fun `disconnected again, what you add stays on the phone`() {
+        connect()
+        nudge.saveSettings(nudge.settings.copy(assistantAddress = ""))
+        nudge.add("Vacuum", 15)
+        assertEquals(listOf("Vacuum"), nudge.state.value.chores.map { it.name })
+        assertTrue(nudge.assistant.state.value.adding.isEmpty())
     }
 
     // ---- Taps while the list changes ----

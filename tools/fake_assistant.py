@@ -85,6 +85,7 @@ class FakeAssistant:
             {**task("105", "Call mom", None), "pick": None},
             {**task("106", "Hang the shelf", 45, first_due="2026-12-20", blocked=True), "pick": None},
         ]
+        self.added = {}
         self.session = None
         self.ask(nudge())
 
@@ -143,7 +144,17 @@ class FakeAssistant:
             done = {(c["task_gid"], c["subtask"]) for c, _ in self.completions.values()}
             open_tasks = [t for t in self.tasks if (t["gid"], t["pick"]["subtask"]) not in done]
             others = [t for t in self.others if (t["gid"], None) not in done]
-            return 200, {"day": "2026-12-23", "tasks": open_tasks, "others": others}
+            return 200, {"day": "2026-12-23", "tasks": open_tasks, "others": others, "adding": [], "refused": []}
+        if (method, path) == ("POST", "/v1/tasks"):
+            if body["id"] not in self.added:
+                self.added[body["id"]] = body
+                new = task(str(200 + len(self.added)), body["name"], body["minutes"])
+                if body["minutes"]:
+                    self.tasks.append(new)
+                else:
+                    self.others.append({**new, "pick": None})
+                print("added:", json.dumps(body), flush=True)
+            return 200, {"status": "added"}
         if (method, path) == ("PUT", "/v1/device"):
             self.devices.append(body["push_token"])
             return 204, None

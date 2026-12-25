@@ -25,6 +25,7 @@ import com.tealamore.nudge.assistant.nextRing
 import com.tealamore.nudge.assistant.runsBreaks
 import com.tealamore.nudge.breaks.BreakState
 import com.tealamore.nudge.breaks.Chore
+import com.tealamore.nudge.contract.NewTask
 import com.tealamore.nudge.contract.NewTimer
 import com.tealamore.nudge.contract.SessionState
 import com.tealamore.nudge.contract.Task
@@ -210,17 +211,21 @@ class MainActivity : SteadyActivity() {
 
     private fun showTasks(assistant: AssistantState) {
         val list = assistant.list
-        binding.todayTitle.isVisible = list != null
-        binding.noTasks.isVisible = list != null && list.tasks.isEmpty() && list.others.isEmpty()
-        fill(binding.tasks, list) {
-            list?.run { tasks + others }?.forEach { addTask(it, list.day) }
+        val adding = assistant.adding
+        binding.todayTitle.isVisible = list != null || adding.isNotEmpty()
+        binding.noTasks.isVisible = list != null && list.tasks.isEmpty() && list.others.isEmpty() && adding.isEmpty()
+        fill(binding.tasks, list to adding) {
+            list?.run { tasks + others }?.forEach { showTask(it, list.day) }
+            adding.forEach(::showAdding)
         }
         val undo = assistant.undo
         binding.undoBar.isVisible =
-            undo != null || assistant.tooLate != null || assistant.notCompleted != null || assistant.notTaken
+            undo != null || assistant.tooLate != null || assistant.notCompleted != null || assistant.notTaken ||
+                assistant.notAdded != null
         binding.undo.isVisible = undo != null
         // Two completions can be sent at once, and only one of them recorded. Undo is about the second line then.
         binding.undoText.text = listOfNotNull(
+            assistant.notAdded?.let { getString(R.string.not_added, it) },
             assistant.notCompleted?.let { getString(if (assistant.notFound) R.string.not_found else R.string.not_completed, it) },
             when {
                 undo != null -> getString(R.string.completed_task, undo.name)
@@ -232,10 +237,19 @@ class MainActivity : SteadyActivity() {
         ).joinToString("\n")
     }
 
-    private fun addTask(task: Task, today: String) {
+    private fun withMinutes(name: String, minutes: Int?) = minutes?.let { getString(R.string.chore_with_minutes, name, it) } ?: name
+
+    /** It can be completed once Asana has it. */
+    private fun showAdding(task: NewTask) {
         val row = ItemTaskBinding.inflate(layoutInflater, binding.tasks, true)
-        val minutes = task.pick?.minutes ?: task.minutes
-        row.name.text = minutes?.let { getString(R.string.chore_with_minutes, task.label, it) } ?: task.label
+        row.name.text = withMinutes(task.name, task.minutes)
+        row.details.setText(R.string.not_in_asana_yet)
+        row.complete.isVisible = false
+    }
+
+    private fun showTask(task: Task, today: String) {
+        val row = ItemTaskBinding.inflate(layoutInflater, binding.tasks, true)
+        row.name.text = withMinutes(task.label, task.pick?.minutes ?: task.minutes)
         val details = listOfNotNull(
             task.name.takeIf { it != task.label },
             getString(R.string.blocked).takeIf { task.blocked },
@@ -367,15 +381,17 @@ class MainActivity : SteadyActivity() {
         // Tasks from your list have a place of their own above.
         val chores = all.filter { it.task == null }
         val open = nudge.openChores().map { it.id }
-        binding.noChores.isVisible = chores.isEmpty()
-        // With a list from Asana above, this one is only for the rest.
-        val hasList = nudge.assistant.state.value.list != null
-        binding.noChores.setText(if (hasList) R.string.no_chores_beside_list else R.string.no_chores)
+        // Connected, new ones go to Asana, so this is only for what was here before.
+        val connected = nudge.addsToAsana
+        binding.choresTitle.isVisible = chores.isNotEmpty() || !connected
+        binding.choresTitle.setText(if (connected) R.string.only_on_this_phone else R.string.your_chores)
+        binding.noChores.isVisible = chores.isEmpty() && !connected
+        binding.choreField.hint = getString(if (connected) R.string.new_task else R.string.chore_name)
         fill(binding.chores, chores to open) {
             // In the order they'd be suggested, then the ones that are done or put off.
             chores.sortedBy { chore -> open.indexOf(chore.id).let { if (it < 0) Int.MAX_VALUE else it } }.forEach { chore ->
                 val row = ItemChoreBinding.inflate(layoutInflater, binding.chores, true)
-                val name = chore.minutes?.let { getString(R.string.chore_with_minutes, chore.name, it) } ?: chore.name
+                val name = withMinutes(chore.name, chore.minutes)
                 row.name.text = if (chore.id in open) name else getString(R.string.chore_back_later, name)
                 row.name.isEnabled = chore.id in open
                 row.remove.text = "✕"
@@ -388,7 +404,7 @@ class MainActivity : SteadyActivity() {
     private fun addChore() {
         val name = binding.choreName.text.toString()
         if (name.isBlank()) return
-        nudge.addChore(name, binding.choreMinutes.text.toString().toIntOrNull())
+        nudge.add(name, binding.choreMinutes.text.toString().toIntOrNull())
         binding.choreName.text?.clear()
         binding.choreMinutes.text?.clear()
         binding.choreName.requestFocus()

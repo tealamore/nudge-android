@@ -10,6 +10,7 @@ import com.tealamore.nudge.contract.ErrorReply
 import com.tealamore.nudge.contract.FreeReply
 import com.tealamore.nudge.contract.HouseStatus
 import com.tealamore.nudge.contract.Kind
+import com.tealamore.nudge.contract.NewTaskReply
 import com.tealamore.nudge.contract.Question
 import com.tealamore.nudge.contract.QuestionList
 import com.tealamore.nudge.contract.Pick
@@ -64,6 +65,7 @@ class RepliesTest {
         "GET /v1/questions?status=recent" to QuestionList.serializer(),
         "POST /v1/questions/{id}/answer" to AnswerReply.serializer(),
         "GET /v1/tasks" to TaskList.serializer(),
+        "POST /v1/tasks" to NewTaskReply.serializer(),
         "POST /v1/completions" to CompletionReply.serializer(),
         "DELETE /v1/completions/{id}" to null,
         "PUT /v1/device" to null,
@@ -147,6 +149,7 @@ class RepliesTest {
         workflows += Workflow("7", "laundry", "Washing", Instant.parse("2026-12-24T01:40:00Z"))
         val gym = tasks.last()
         val done = """{"id": "c1", "task_gid": "${gym.gid}", "completed_at": "2026-12-24T01:00:00Z"}"""
+        val new = { id: String -> """{"id": "$id", "name": "Vacuum", "minutes": 15}""" }
         val answer = """{"answer_id": "a1", "option": "doing", "answered_at": "2026-12-24T01:00:00Z"}"""
         val timer = """{"id": "t1", "minutes": 20, "label": "Water"}"""
         listOf(
@@ -157,6 +160,10 @@ class RepliesTest {
             send("GET /v1/questions?status=recent"),
             send("POST /v1/questions/{id}/answer", answer, "/v1/questions/q1/answer"),
             send("GET /v1/tasks"),
+            send("POST /v1/tasks", new("n1")),
+            send("POST /v1/tasks", new("n2").also { asanaDown = true }),
+            send("GET /v1/tasks"),
+            send("POST /v1/tasks", new("n3").also { asanaRefuses = true }),
             send("POST /v1/completions", done),
             send("DELETE /v1/completions/{id}", path = "/v1/completions/c1"),
             send("PUT /v1/device", """{"push_token": "token", "app_version": "1.0.7"}"""),

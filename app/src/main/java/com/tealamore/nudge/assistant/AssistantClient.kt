@@ -13,6 +13,8 @@ import com.tealamore.nudge.contract.ErrorReply
 import com.tealamore.nudge.contract.FreeReply
 import com.tealamore.nudge.contract.HouseStatus
 import com.tealamore.nudge.contract.HouseTimer
+import com.tealamore.nudge.contract.NewTask
+import com.tealamore.nudge.contract.NewTaskReply
 import com.tealamore.nudge.contract.NewTimer
 import com.tealamore.nudge.contract.Question
 import com.tealamore.nudge.contract.QuestionList
@@ -81,6 +83,10 @@ class AssistantClient(http: OkHttpClient, private val address: HttpUrl, private 
     )
 
     fun tasks(): TaskList = call(TaskList.serializer(), "tasks")
+
+    /** Throws [Rejected] when it can't go to Asana. An assistant from before this call answers that too. */
+    fun add(task: NewTask): NewTaskReply =
+        call(NewTaskReply.serializer(), "tasks", "POST", body(NewTask.serializer(), task))
 
     fun complete(completion: Completion): CompletionReply = call(
         CompletionReply.serializer(),
