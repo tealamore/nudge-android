@@ -129,7 +129,13 @@ class HouseActivity : AppCompatActivity() {
             else now.asana.lastSync?.let { getString(R.string.status_asana, day(it)) } ?: getString(R.string.status_asana_never),
             resources.getQuantityString(R.plurals.status_failures, now.asana.failures, now.asana.failures)
                 .takeIf { now.asana.failures > 0 },
-            now.weatherUpdatedAt?.let { getString(R.string.status_weather, day(it)) }
+            now.weatherUpdatedAt?.let { getString(R.string.status_weather, day(it)) },
+            when (now.pushes) {
+                "on" -> getString(R.string.status_pushes_on).takeIf { nudge.hasPushes }
+                "off" -> getString(R.string.status_pushes_off)
+                "refused" -> getString(R.string.status_pushes_refused)
+                else -> null
+            }
         ).joinToString("\n")
     }
 

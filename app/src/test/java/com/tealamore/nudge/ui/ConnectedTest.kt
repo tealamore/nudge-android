@@ -636,7 +636,7 @@ class ConnectedTest {
         assertTrue(nudge.state.value.chores.isEmpty())
     }
 
-    // ---- Reminders that used to come through Telegram ----
+    // ---- Reminders ----
 
     private fun <A : android.app.Activity> ActivityScenario<A>.reads(): List<String> {
         var found = emptyList<String>()
@@ -840,6 +840,20 @@ class ConnectedTest {
             screen.tap("What it has learned")
             eventually { fake.controls.any { it.second == """{"nudge_engine":"learned"}""" } }
             assertEquals("PUT /v1/rest" to """{"minutes":120}""", fake.controls.first())
+        }
+    }
+
+    @Test
+    fun `the assistant's screen says whether reminders can wake the phone`() {
+        val status = fake.status
+        connect()
+        mapOf("on" to "Reminders can wake", "off" to "needs its Firebase key", "refused" to "Google turned", "later" to null).forEach { (pushes, line) ->
+            fake.status = status.replace(""""pushes": "on"""", """"pushes": "$pushes"""")
+            ActivityScenario.launch(HouseActivity::class.java).use { screen ->
+                eventually { screen.reads().any { it.startsWith("Nudges today") } }
+                val shown = screen.reads().first { it.startsWith("Nudges today") }
+                assertEquals(shown, line, listOf("Reminders can wake", "needs its Firebase key", "Google turned").firstOrNull { it in shown })
+            }
         }
     }
 

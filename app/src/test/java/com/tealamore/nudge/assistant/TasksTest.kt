@@ -444,7 +444,7 @@ class TasksTest {
         assertNull(state.list)
     }
 
-    // ---- Reminders that used to come through Telegram ----
+    // ---- Reminders ----
 
     private val open get() = state.questions.map { it.id }
 

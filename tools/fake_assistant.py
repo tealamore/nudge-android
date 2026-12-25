@@ -132,7 +132,7 @@ class FakeAssistant:
             return 200, {"rest_until": None, "quiet_hours": {"start": "22:30", "end": "08:30"}, "quiet_now": False,
                          "nudges_today": 0, "nudge_cap": 6, "nudge_engine": "rules",
                          "asana": {"on": True, "last_sync": now(), "failures": 0}, "weather_updated_at": None,
-                         "updates": "on", "versions": [
+                         "updates": "on", "pushes": "on", "versions": [
                              {"part": "assistant", "device": None, "version": 1, "seen_at": None}]}
         if method == "GET" and path.startswith("/v1/updates/app?have="):
             if not self.build or self.build[0] <= int(path.split("=")[1]):

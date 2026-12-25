@@ -80,7 +80,7 @@ The app looks for a new version once a day and when you open it, and installs it
 
 ### Pushes
 
-Your list, **Complete**, laundry, timers and **I'm free** work without this. For the assistant to ask or remind you in the app, it has to be able to wake your phone. Until then it keeps using Telegram.
+Your list, **Complete**, laundry, timers and **I'm free** work without this. For the assistant to ask or remind you in the app, it has to be able to wake your phone. Until then, what it asks waits in the app until you open it, and only a break it has already planned still rings.
 
 These are yours too, because the project belongs to your Google account:
 
