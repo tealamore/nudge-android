@@ -140,6 +140,13 @@ class GamePlan(
         }
     }
 
+    /** You started a task by yourself, so the break that was planned is now. */
+    fun started(state: AssistantState): AssistantState {
+        if (state.session?.state != SessionState.PLAYING) return state
+        return state.copy(plan = PlanState(rung = state.session.ringQuestionId, headsUpAt = state.plan.headsUpAt))
+            .withSession { it.copy(state = SessionState.PAUSED, ringAt = null, headsUpAt = null) }
+    }
+
     /** Moves everything that was due by [now], except the ring: that asks the assistant first. */
     fun tick(state: AssistantState, now: Instant): AssistantState {
         var current = state

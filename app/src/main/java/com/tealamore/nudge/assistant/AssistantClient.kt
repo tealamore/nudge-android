@@ -13,6 +13,7 @@ import com.tealamore.nudge.contract.ErrorReply
 import com.tealamore.nudge.contract.FreeReply
 import com.tealamore.nudge.contract.HouseStatus
 import com.tealamore.nudge.contract.HouseTimer
+import com.tealamore.nudge.contract.NewStart
 import com.tealamore.nudge.contract.NewTask
 import com.tealamore.nudge.contract.NewTaskReply
 import com.tealamore.nudge.contract.NewTimer
@@ -21,10 +22,12 @@ import com.tealamore.nudge.contract.QuestionList
 import com.tealamore.nudge.contract.RestReply
 import com.tealamore.nudge.contract.RestRequest
 import com.tealamore.nudge.contract.SettingsRequest
+import com.tealamore.nudge.contract.StartReply
 import com.tealamore.nudge.contract.StartWorkflow
 import com.tealamore.nudge.contract.TaskList
 import com.tealamore.nudge.contract.TimerReply
 import com.tealamore.nudge.contract.Update
+import com.tealamore.nudge.contract.Whereabouts
 import com.tealamore.nudge.contract.WorkflowReply
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.json.JsonObjectBuilder
@@ -87,6 +90,11 @@ class AssistantClient(http: OkHttpClient, private val address: HttpUrl, private 
     /** Throws [Rejected] when it can't go to Asana. An assistant from before this call answers that too. */
     fun add(task: NewTask): NewTaskReply =
         call(NewTaskReply.serializer(), "tasks", "POST", body(NewTask.serializer(), task))
+
+    /** The same id never starts anything twice. Throws [Rejected] when it's off the list by now. */
+    fun start(start: NewStart): StartReply = call(StartReply.serializer(), "starts", "POST", body(NewStart.serializer(), start))
+
+    fun home(whereabouts: Whereabouts) = send("home", "PUT", body(Whereabouts.serializer(), whereabouts)) { }
 
     fun complete(completion: Completion): CompletionReply = call(
         CompletionReply.serializer(),

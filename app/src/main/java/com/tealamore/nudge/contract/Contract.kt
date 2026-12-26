@@ -176,11 +176,18 @@ data class Task(
     val pick: Pick? = null,
     val blocked: Boolean = false,
     /** The task's page in Asana. */
-    val url: String? = null
+    val url: String? = null,
+    /** An older assistant leaves these two out, and then a task can only be completed. */
+    val canStart: Boolean = false,
+    /** It's done at home, so it isn't suggested while you're out. */
+    val atHome: Boolean = false
 )
 
 /** What's being offered: "study" for one subtask of Research, or the task's own name. */
 val Task.label get() = pick?.label ?: name
+
+/** Whether both are the same thing to do: the same task, and the same part or block of it. */
+fun Task.isSame(other: Task) = gid == other.gid && pick?.subtask == other.pick?.subtask && pick?.blockMinutes == other.pick?.blockMinutes
 
 /** The day it was first due, if that's before [today], or null when it isn't late. */
 fun Task.lateSince(today: String): String? = listOfNotNull(firstDueOn, dueOn).minOrNull()?.takeIf { it < today }
@@ -293,6 +300,23 @@ data class NewTask(val id: String, val name: String, val minutes: Int? = null)
 /** [status] is `added`, or `saved` when Asana couldn't be reached and the assistant goes on trying. */
 @Serializable
 data class NewTaskReply(val status: String)
+
+/** You started a task by yourself. [id] becomes the id of the question that waits until you're done. */
+@Serializable
+data class NewStart(
+    val id: String,
+    val taskGid: String,
+    val subtask: String? = null,
+    val blockMinutes: Int? = null,
+    val startedAt: Time
+)
+
+@Serializable
+data class StartReply(val question: Question)
+
+/** All that the assistant hears about where you are: home, out, or null when the phone can't tell. */
+@Serializable
+data class Whereabouts(val atHome: Boolean?, val since: Time)
 
 /** Completes a whole task, one [subtask], or one block of [blockMinutes]. */
 @Serializable

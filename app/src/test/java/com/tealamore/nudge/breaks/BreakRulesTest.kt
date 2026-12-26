@@ -46,6 +46,33 @@ class BreakRulesTest {
         state = rules.answer(state, question.id, Answer("a", option, taskGid = gid, text = text, answeredAt = now))
     }
 
+    @Test
+    fun `a task you start yourself is the break, and playing goes on after it`() {
+        val vacuum = Task("7", "House", 45, pick = Pick("vacuum", 15, "vacuum (15)"))
+        state = rules.withTasks(state, listOf(vacuum))
+        playFor()
+        state = rules.pauseFor(state, vacuum, now)
+        assertAsking(Kind.IN_PROGRESS)
+        assertEquals("Paused for: vacuum", question.text)
+        assertNull("nothing rings meanwhile", state.session?.ringAt)
+        pass(30)
+        assertAsking(Kind.IN_PROGRESS)
+        tap(Opt.COMPLETED)
+        assertAsking(Kind.HOW_LONG)
+    }
+
+    @Test
+    fun `one you start yourself during a break takes its place`() {
+        playFor()
+        pass(60)
+        val gone = Task("8", "Call mom")   // it has left the list since it was drawn
+        state = rules.pauseFor(state, gone, now)
+        assertEquals("Paused for: Call mom", question.text)
+        assertEquals("task:8", question.tasks.single().gid)
+        tap(Opt.STOP)
+        assertAsking(Kind.HOW_LONG)
+    }
+
     private fun playFor(option: String = "60") {
         state = rules.start(state, now)
         tap(option)

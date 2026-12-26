@@ -16,6 +16,7 @@ import com.tealamore.nudge.contract.QuestionList
 import com.tealamore.nudge.contract.Pick
 import com.tealamore.nudge.contract.Task
 import com.tealamore.nudge.contract.RestReply
+import com.tealamore.nudge.contract.StartReply
 import com.tealamore.nudge.contract.TaskList
 import com.tealamore.nudge.contract.TimerReply
 import com.tealamore.nudge.contract.Update
@@ -66,6 +67,8 @@ class RepliesTest {
         "POST /v1/questions/{id}/answer" to AnswerReply.serializer(),
         "GET /v1/tasks" to TaskList.serializer(),
         "POST /v1/tasks" to NewTaskReply.serializer(),
+        "POST /v1/starts" to StartReply.serializer(),
+        "PUT /v1/home" to null,
         "POST /v1/completions" to CompletionReply.serializer(),
         "DELETE /v1/completions/{id}" to null,
         "PUT /v1/device" to null,
@@ -143,7 +146,7 @@ class RepliesTest {
         ask("q1")
         ask("q2")
         tasks = listOf(
-            Task("103", "Gym", 60, dueOn = "2026-12-23", firstDueOn = "2026-12-21", pick = Pick("Gym", 60), url = "https://app.asana.com/0/0/103")
+            Task("103", "Gym", 60, dueOn = "2026-12-23", firstDueOn = "2026-12-21", pick = Pick("Gym", 60), url = "https://app.asana.com/0/0/103", canStart = true)
         )
         others = listOf(Task("105", "Call mom", dueOn = "2026-12-23", firstDueOn = "2026-12-23", url = "https://app.asana.com/0/0/105"))
         workflows += Workflow("7", "laundry", "Washing", Instant.parse("2026-12-24T01:40:00Z"))
@@ -164,6 +167,9 @@ class RepliesTest {
             send("POST /v1/tasks", new("n2").also { asanaDown = true }),
             send("GET /v1/tasks"),
             send("POST /v1/tasks", new("n3").also { asanaRefuses = true }),
+            send("PUT /v1/home", """{"at_home": false, "since": "2026-12-24T01:00:00Z"}"""),
+            send("POST /v1/starts", """{"id": "s1", "task_gid": "${gym.gid}", "started_at": "2026-12-24T01:00:00Z"}"""),
+            send("POST /v1/starts", """{"id": "s2", "task_gid": "404", "started_at": "2026-12-24T01:00:00Z"}"""),
             send("POST /v1/completions", done),
             send("DELETE /v1/completions/{id}", path = "/v1/completions/c1"),
             send("PUT /v1/device", """{"push_token": "token", "app_version": "1.0.7"}"""),

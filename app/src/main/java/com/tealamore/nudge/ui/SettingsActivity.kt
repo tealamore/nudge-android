@@ -1,14 +1,23 @@
 package com.tealamore.nudge.ui
 
+import android.Manifest
+import android.content.Intent
+import android.net.Uri
 import android.os.Bundle
+import android.provider.Settings
 import android.view.WindowManager
 import android.widget.EditText
 import android.widget.Toast
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.StringRes
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.isVisible
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
 import com.google.android.material.button.MaterialButton
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.tealamore.nudge.NudgeApp
 import com.tealamore.nudge.R
 import com.tealamore.nudge.assistant.Address
@@ -17,14 +26,26 @@ import com.tealamore.nudge.breaks.BreakSettings
 import com.tealamore.nudge.data.AppSettings
 import com.tealamore.nudge.databinding.ActivitySettingsBinding
 import com.tealamore.nudge.databinding.ItemNumberBinding
+import com.tealamore.nudge.phone.HomeState
 import com.tealamore.nudge.phone.Nudge
 import com.tealamore.nudge.phone.Notifications
+import kotlinx.coroutines.launch
 
-/** The assistant's address and key, every number the break timer uses, and an example of each question. */
+/** The assistant's address and key, where home is, every number the break timer uses, and an example of each question. */
 class SettingsActivity : AppCompatActivity() {
 
     private lateinit var binding: ActivitySettingsBinding
     private val fields = mutableMapOf<NumberSetting, EditText>()
+
+    /** Android lets an app ask for "all the time" only once it has the location while you use the app. */
+    private val askWhileInUse = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { granted ->
+        if (granted[Manifest.permission.ACCESS_FINE_LOCATION] == true) {
+            askAllTheTime.launch(Manifest.permission.ACCESS_BACKGROUND_LOCATION)
+        } else homeNotAllowed()
+    }
+    private val askAllTheTime = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) setHome() else homeNotAllowed()
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
@@ -59,6 +80,65 @@ class SettingsActivity : AppCompatActivity() {
             binding.examples.addView(button)
         }
         binding.save.setOnClickListener { save() }
+        binding.setHome.setOnClickListener { if (nudge.home.allowed) setHome() else askForLocation() }
+        binding.forgetHome.setOnClickListener {
+            binding.forgetHome.isEnabled = false
+            lifecycleScope.launch {
+                nudge.forgetHome().join()
+                binding.forgetHome.isEnabled = true
+            }
+        }
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.STARTED) { nudge.home.state.collect(::showHome) }
+        }
+    }
+
+    private fun showHome(home: HomeState) {
+        binding.homeStatus.setText(
+            when {
+                !home.isSet -> R.string.home_unset
+                home.atHome == null -> R.string.home_unknown
+                home.isOut -> R.string.home_out
+                else -> R.string.home_in
+            }
+        )
+        binding.setHome.setText(if (home.isSet) R.string.home_move else R.string.home_set)
+        binding.forgetHome.isVisible = home.isSet
+    }
+
+    private fun askForLocation() {
+        MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.home_ask_title)
+            .setMessage(R.string.home_ask)
+            .setNegativeButton(R.string.cancel, null)
+            .setPositiveButton(R.string.next) { _, _ ->
+                // Android wants both named, and then lets you choose.
+                askWhileInUse.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION))
+            }
+            .show()
+    }
+
+    /** After a no or two Android doesn't ask any more, so this is the way that always works. */
+    private fun homeNotAllowed() {
+        MaterialAlertDialogBuilder(this)
+            .setMessage(R.string.home_not_allowed)
+            .setNegativeButton(R.string.cancel, null)
+            .setPositiveButton(R.string.open_settings) { _, _ ->
+                startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null)))
+            }
+            .show()
+    }
+
+    private fun setHome() {
+        val nudge = NudgeApp.nudge(this)
+        binding.setHome.isEnabled = false
+        binding.homeStatus.setText(R.string.home_looking)
+        lifecycleScope.launch {
+            val found = nudge.setHome()
+            binding.setHome.isEnabled = true
+            showHome(nudge.home.state.value)
+            if (!found) binding.homeStatus.setText(R.string.home_not_found)
+        }
     }
 
     private fun save() {

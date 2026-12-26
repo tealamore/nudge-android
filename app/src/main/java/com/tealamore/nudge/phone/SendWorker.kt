@@ -13,14 +13,14 @@ import com.tealamore.nudge.NudgeApp
 import java.time.Duration
 
 /**
- * Sends saved answers later, when the first try didn't get through. Android runs it once there is
+ * Sends saved answers, and whether you're home, later, when the first try didn't get through. Android runs it once there is
  * a network, even if the app was closed or the phone restarted, and again until nothing is left.
  */
 class SendWorker(context: Context, params: WorkerParameters) : Worker(context, params) {
 
     override fun doWork(): Result {
         val assistant = NudgeApp.nudge(applicationContext).assistant
-        if (assistant.state.value.unsent.isEmpty()) return Result.success()
+        if (assistant.state.value.unsent.isEmpty() && !assistant.homeIsNews) return Result.success()
         return if (assistant.sync()) Result.retry() else Result.success()
     }
 

@@ -23,10 +23,13 @@ import com.tealamore.nudge.assistant.AssistantState
 import com.tealamore.nudge.assistant.Link
 import com.tealamore.nudge.assistant.nextRing
 import com.tealamore.nudge.assistant.runsBreaks
+import com.tealamore.nudge.breaks.BreakRules
 import com.tealamore.nudge.breaks.BreakState
 import com.tealamore.nudge.breaks.Chore
+import com.tealamore.nudge.contract.Kind
 import com.tealamore.nudge.contract.NewTask
 import com.tealamore.nudge.contract.NewTimer
+import com.tealamore.nudge.contract.Opt
 import com.tealamore.nudge.contract.SessionState
 import com.tealamore.nudge.contract.Task
 import com.tealamore.nudge.contract.label
@@ -88,16 +91,23 @@ class MainActivity : SteadyActivity() {
 
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
-                combine(nudge.state, nudge.assistant.state, ::Pair).collect { (own, assistant) ->
+                combine(nudge.state, nudge.assistant.state, nudge.home.state, ::Triple).collect { (own, assistant, home) ->
                     show(own, assistant)
                     showAsking(assistant)
                     showLink(assistant)
-                    showTasks(assistant)
+                    binding.outBar.isVisible = home.isOut
+                    showTasks(own, assistant, home.isOut)
                     showRunning(assistant)
                 }
             }
         }
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.RESUMED) {
+                nudge.home.state.map { it.atHome }.distinctUntilChanged().collect { showProblems() }
+            }
+        }
         binding.undo.onTap(binding.undoBar) { nudge.undo() }
+        binding.imHome.onTap(binding.outBar) { imHome() }
         binding.free.onTap(binding.houseButtons) { free() }
         binding.refresh.setOnRefreshListener { copyAsana() }
         binding.startLaundry.onTap(binding.houseButtons) { startLaundry() }
@@ -122,6 +132,7 @@ class MainActivity : SteadyActivity() {
         inFront = true
         lookForQuestions()
         nudge.refresh()
+        nudge.checkHome()
         nudge.sync(opened = true)
         nudge.updater.onOpen()
         showProblems()
@@ -209,23 +220,30 @@ class MainActivity : SteadyActivity() {
         }
     }
 
-    private fun showTasks(assistant: AssistantState) {
+    /** The question that waits until you're done with this task, from either side, if you're doing it. */
+    private fun doing(own: BreakState, assistant: AssistantState, task: Task): String? =
+        own.question?.takeIf { it.kind == Kind.IN_PROGRESS && it.tasks.firstOrNull()?.gid == BreakRules.idOf(task) }?.id
+            ?: assistant.doing(task)?.id
+
+    private fun showTasks(own: BreakState, assistant: AssistantState, out: Boolean) {
         val list = assistant.list
+        val doing = list?.run { tasks + others }.orEmpty().map { doing(own, assistant, it) }
         val adding = assistant.adding
         binding.todayTitle.isVisible = list != null || adding.isNotEmpty()
         binding.noTasks.isVisible = list != null && list.tasks.isEmpty() && list.others.isEmpty() && adding.isEmpty()
-        fill(binding.tasks, list to adding) {
-            list?.run { tasks + others }?.forEach { showTask(it, list.day) }
+        fill(binding.tasks, listOf(list, adding, doing, out)) {
+            list?.run { tasks + others }?.forEachIndexed { i, task -> showTask(task, list.day, doing[i], out) }
             adding.forEach(::showAdding)
         }
         val undo = assistant.undo
         binding.undoBar.isVisible =
             undo != null || assistant.tooLate != null || assistant.notCompleted != null || assistant.notTaken ||
-                assistant.notAdded != null
+                assistant.notAdded != null || assistant.notStarted != null
         binding.undo.isVisible = undo != null
         // Two completions can be sent at once, and only one of them recorded. Undo is about the second line then.
         binding.undoText.text = listOfNotNull(
             assistant.notAdded?.let { getString(R.string.not_added, it) },
+            assistant.notStarted?.let { getString(R.string.not_started, it) },
             assistant.notCompleted?.let { getString(if (assistant.notFound) R.string.not_found else R.string.not_completed, it) },
             when {
                 undo != null -> getString(R.string.completed_task, undo.name)
@@ -244,23 +262,40 @@ class MainActivity : SteadyActivity() {
         val row = ItemTaskBinding.inflate(layoutInflater, binding.tasks, true)
         row.name.text = withMinutes(task.name, task.minutes)
         row.details.setText(R.string.not_in_asana_yet)
-        row.complete.isVisible = false
+        row.tick.isVisible = false
+        row.action.isVisible = false
     }
 
-    private fun showTask(task: Task, today: String) {
+    /** [doing] is the question to answer once you're done, or null while you aren't doing it. */
+    private fun showTask(task: Task, today: String, doing: String?, out: Boolean) {
         val row = ItemTaskBinding.inflate(layoutInflater, binding.tasks, true)
         row.name.text = withMinutes(task.label, task.pick?.minutes ?: task.minutes)
         val details = listOfNotNull(
             task.name.takeIf { it != task.label },
+            getString(R.string.doing_it).takeIf { doing != null },
             getString(R.string.blocked).takeIf { task.blocked },
+            getString(R.string.for_when_home).takeIf { out && task.atHome && doing == null },
             task.lateSince(today)?.let { getString(R.string.late_since, shortDate(it)) },
             // Without a pick, Complete is for the whole task, so it says what goes with it.
             task.subtasks.takeIf { task.pick == null && it.isNotEmpty() }?.let { getString(R.string.with_parts, it.joinToString(", ")) }
         )
         row.details.isVisible = details.isNotEmpty()
         row.details.text = details.joinToString(", ")
-        row.complete.contentDescription = getString(R.string.complete_task, task.label)
-        row.complete.onTap(binding.tasks) { nudge.complete(task) }
+        val canStart = doing == null && task.canStart
+        row.tick.isVisible = canStart
+        row.tick.contentDescription = getString(R.string.complete_task, task.label)
+        row.tick.onTap(binding.tasks) { nudge.complete(task) }
+        row.action.setText(if (doing != null) R.string.done else if (canStart) R.string.start else R.string.complete)
+        row.action.contentDescription = getString(
+            if (doing != null) R.string.done_with_task else if (canStart) R.string.start_task else R.string.complete_task, task.label
+        )
+        row.action.onTap(binding.tasks) {
+            when {
+                doing != null -> nudge.answer(doing, Opt.COMPLETED)
+                canStart -> nudge.start(task)
+                else -> nudge.complete(task)
+            }
+        }
         AsanaLink.of(task.url)?.let { page ->
             row.words.setOnClickListener { AsanaLink.open(this, page) }
             ViewCompat.replaceAccessibilityAction(
@@ -291,6 +326,12 @@ class MainActivity : SteadyActivity() {
                 row.remove.contentDescription = getString(R.string.cancel_timer, timer.label)
                 row.remove.onTap(binding.running) { now({ it.cancelTimer(timer.id) }) { getString(R.string.timer_cancelled) } }
             }
+        }
+    }
+
+    private fun imHome() {
+        lifecycleScope.launch {
+            if (!nudge.correctHome()) Toast.makeText(this@MainActivity, R.string.home_disagrees, Toast.LENGTH_LONG).show()
         }
     }
 
