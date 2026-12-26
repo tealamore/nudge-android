@@ -8,10 +8,10 @@ class FakeFence(override var allowed: Boolean = true, var here: Place? = Place(1
 
     override fun here(): Place? = here
 
-    override fun watch(home: Place, onFailure: () -> Unit) {
+    override fun watch(home: Place): Boolean {
         watched++
         last = home
-        if (fails) onFailure()
+        return !fails
     }
 
     override fun stop() {

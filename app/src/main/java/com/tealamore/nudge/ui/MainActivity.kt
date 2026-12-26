@@ -95,12 +95,19 @@ class MainActivity : SteadyActivity() {
                     show(own, assistant)
                     showAsking(assistant)
                     showLink(assistant)
+                    binding.outBar.isVisible = home.isOut
                     showTasks(own, assistant, home.isOut)
                     showRunning(assistant)
                 }
             }
         }
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.RESUMED) {
+                nudge.home.state.map { it.atHome }.distinctUntilChanged().collect { showProblems() }
+            }
+        }
         binding.undo.onTap(binding.undoBar) { nudge.undo() }
+        binding.imHome.onTap(binding.outBar) { imHome() }
         binding.free.onTap(binding.houseButtons) { free() }
         binding.refresh.setOnRefreshListener { copyAsana() }
         binding.startLaundry.onTap(binding.houseButtons) { startLaundry() }
@@ -125,7 +132,7 @@ class MainActivity : SteadyActivity() {
         inFront = true
         lookForQuestions()
         nudge.refresh()
-        nudge.home.checkIfOld()
+        nudge.checkHome()
         nudge.sync(opened = true)
         nudge.updater.onOpen()
         showProblems()
@@ -319,6 +326,12 @@ class MainActivity : SteadyActivity() {
                 row.remove.contentDescription = getString(R.string.cancel_timer, timer.label)
                 row.remove.onTap(binding.running) { now({ it.cancelTimer(timer.id) }) { getString(R.string.timer_cancelled) } }
             }
+        }
+    }
+
+    private fun imHome() {
+        lifecycleScope.launch {
+            if (!nudge.correctHome()) Toast.makeText(this@MainActivity, R.string.home_disagrees, Toast.LENGTH_LONG).show()
         }
     }
 

@@ -55,7 +55,7 @@ class PlayFence(private val context: Context) : Fence {
     }
 
     @SuppressLint("MissingPermission")
-    override fun watch(home: Place, onFailure: () -> Unit) {
+    override fun watch(home: Place): Boolean {
         val around = Geofence.Builder()
             .setRequestId(NAME)
             .setCircularRegion(home.latitude, home.longitude, RADIUS_METERS)
@@ -68,10 +68,16 @@ class PlayFence(private val context: Context) : Fence {
             .setInitialTrigger(GeofencingRequest.INITIAL_TRIGGER_ENTER or GeofencingRequest.INITIAL_TRIGGER_EXIT)
             .addGeofence(around)
             .build()
-        LocationServices.getGeofencingClient(context).addGeofences(request, intent()).addOnFailureListener {
+        return try {
+            Tasks.await(LocationServices.getGeofencingClient(context).addGeofences(request, intent()), LONGEST_LOOK, TimeUnit.SECONDS)
+            true
+        } catch (e: ExecutionException) {
             // Location is off, say, or Google's part of it. The number says which, and nothing about where.
-            Log.w("Nudge", "Nothing watches whether you're home: ${(it as? ApiException)?.statusCode ?: it.javaClass.simpleName}")
-            onFailure()
+            Log.w("Nudge", "Nothing watches whether you're home: ${(e.cause as? ApiException)?.statusCode ?: "no reason"}")
+            false
+        } catch (e: TimeoutException) {
+            Log.w("Nudge", "Nothing watches whether you're home: no answer")
+            false
         }
     }
 
@@ -87,8 +93,7 @@ class PlayFence(private val context: Context) : Fence {
     private companion object {
         const val NAME = "home"
 
-        /** Smaller, and a phone that only sees Wi-Fi would think that you leave now and then. */
-        const val RADIUS_METERS = 150f
+        const val RADIUS_METERS = Home.NEAR_METERS.toFloat()
         const val NOTICE_WITHIN_MILLIS = 60_000
         const val FRESH_MILLIS = 30_000L
         const val LONGEST_LOOK = 20L

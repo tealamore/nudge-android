@@ -585,6 +585,7 @@ def starts_a_task_and_knows_whether_you_are_home():
         print(f"    It noticed after {time.time() - left:.0f} seconds")
         assert all(set(h) == {"at_home", "since"} for h in fake.home), fake.home
         open_app()
+        find("You're out, so what's done at home isn't suggested.")
         find("for when you're home")
         picture("9e-out")
         assert "39.8" not in adb("logcat", "-d", f"--pid={sh('pidof ' + APP).strip()}"), "The place is in the log"

@@ -242,6 +242,12 @@ class Nudge(
     /** You're home now. Returns whether the phone could tell where that is. */
     suspend fun setHome(): Boolean = withContext(Dispatchers.IO) { home.setHere() }
 
+    /** When you open the app. */
+    fun checkHome(): Job = background.launch { home.checkIfOld() }
+
+    /** You're home, whatever the phone thinks. Returns whether it sees that too. */
+    suspend fun correctHome(): Boolean = withContext(Dispatchers.IO) { home.correct() }
+
     /** Sends saved answers and asks the assistant what's current. */
     fun sync(opened: Boolean = false): Job = background.launch { assistant.sync(opened) }
 
@@ -266,7 +272,7 @@ class Nudge(
     @Synchronized
     fun restore() {
         change { it }
-        home.check()
+        background.launch { home.check() }
         updater.clean()
         notifications.showAgain(_state.value)
         notifications.updateAssistant(emptyList(), assistant.state.value.questions)

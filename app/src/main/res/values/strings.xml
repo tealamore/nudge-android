@@ -95,6 +95,9 @@
     <string name="done">Done</string>
     <string name="done_with_task">Done with %1$s</string>
     <string name="doing_it">doing it now</string>
+    <string name="you_are_out">You\'re out, so what\'s done at home isn\'t suggested.</string>
+    <string name="im_home">I\'m home</string>
+    <string name="home_disagrees">OK, you\'re home. The phone doesn\'t see it. If that keeps happening, set home again in Settings.</string>
     <string name="for_when_home">for when you\'re home</string>
     <string name="not_started">Your assistant couldn\'t start %1$s. It may be off your list by now.</string>
     <string name="completed_task">Completed: %1$s</string>

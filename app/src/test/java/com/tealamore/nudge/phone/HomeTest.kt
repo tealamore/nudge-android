@@ -95,6 +95,65 @@ class HomeTest {
     }
 
     @Test
+    fun `an out is only said again when the phone really is out`() {
+        home.setHere()
+        pass(60)
+        home.heard(false)
+        val left = now
+        pass(180)
+        fence.here = Place(12.355678, -98.765432)   // about a kilometer from there
+        home.check()
+        assertEquals("since you left, and made sure of just now", listOf(left, now), listOf(state.since, state.checkedAt))
+        pass(180)
+        fence.here = null
+        home.check()
+        assertTrue(state.isOut)
+        assertEquals("it couldn't tell, so there's nothing new", now - Duration.ofMinutes(180), home.news!!.checkedAt)
+        fence.here = Place(12.347, -98.765432)   // 150 meters, where the watch could say either
+        home.check()
+        assertTrue(state.isOut)
+        fence.here = Place(12.346, -98.765432)
+        home.check()   // the phone never said that you came back
+        assertEquals(listOf(true, now), listOf(state.atHome, state.since))
+    }
+
+    @Test
+    fun `how far it is, across the date line too`() {
+        assertEquals(1112.0, Place(12.0, 10.0).metersTo(Place(12.01, 10.0)), 1.0)
+        assertEquals(556.0, Place(60.0, 10.0).metersTo(Place(60.0, 10.01)), 1.0)
+        assertEquals(222.4, Place(0.0, 179.999).metersTo(Place(0.0, -179.999)), 1.0)
+    }
+
+    @Test
+    fun `you can put a wrong one right, and hear whether the phone agrees`() {
+        home.setHere()
+        home.heard(false)
+        pass(5)
+        assertTrue(home.correct())
+        assertEquals(listOf(true, now), listOf(state.atHome, state.since))
+        home.heard(false)
+        fence.here = Place(13.0, -98.0)
+        assertFalse(home.correct())
+        assertFalse("your word counts", state.isOut)
+        fence.here = null
+        assertFalse(home.correct())
+    }
+
+    @Test
+    fun `when you came home stays the same over a restart`() {
+        home.setHere()
+        home.heard(false)
+        pass(120)
+        home.heard(true)
+        val back = now
+        pass(200)
+        home = open()
+        home.check()
+        home.heard(true)
+        assertEquals(back, home.news!!.whereabouts.since)
+    }
+
+    @Test
     fun `a phone that can't tell where it is sets nothing`() {
         fence.here = null
         assertFalse(home.setHere())

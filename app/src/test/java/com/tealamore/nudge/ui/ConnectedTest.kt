@@ -539,6 +539,35 @@ class ConnectedTest {
     }
 
     @Test
+    fun `when it's wrong about you being out, you can say so`() {
+        connect()
+        setHome()
+        nudge.onFence(false)
+        val out = "You're out, so what's done at home isn't suggested."
+        ActivityScenario.launch(MainActivity::class.java).use { screen ->
+            eventually { out in screen.reads() }
+            screen.onActivity { it.findViewById<View>(R.id.imHome).performClick() }
+            eventually { out !in screen.reads() && "\"at_home\":true" in fake.home.last() }
+            assertNull("the phone agrees", ShadowToast.getTextOfLatestToast())
+            fence.here = null
+            nudge.onFence(false)
+            eventually { out in screen.reads() }
+            screen.onActivity { it.findViewById<View>(R.id.imHome).performClick() }
+            eventually { out !in screen.reads() && ShadowToast.getTextOfLatestToast() != null }
+            assertTrue("set home again in Settings" in ShadowToast.getTextOfLatestToast())
+        }
+    }
+
+    @Test
+    fun `it looks again after a restart and every few hours, so an old out doesn't stay`() {
+        connect()
+        setHome()
+        nudge.onFence(false)
+        nudge.restore()
+        eventually { nudge.home.state.value.atHome == true && "\"at_home\":true" in fake.home.last() }
+    }
+
+    @Test
     fun `leaving with no signal is told later by itself`() {
         connect()
         setHome()

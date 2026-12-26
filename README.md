@@ -82,7 +82,9 @@ Under **Settings > Home**, tap **I'm home now** while you're there. From then on
 
 Android asks for your location twice: first the precise one, while you use the app, and then **Allow all the time**, because leaving and coming back happen while the app is closed. Google Play services does the watching for all your apps together, so this hardly uses any battery. It usually notices within a few minutes. With location off, or if the phone can't tell for another reason, everything is suggested as usual.
 
-Your assistant hears "home" or "out" and nothing more. **Forget where home is** ends it.
+While it thinks you're out, the app says so at the top, with **I'm home** for when that's wrong. It also looks again every few hours, and when you open the app.
+
+Your assistant hears "home" or "out", since when, and nothing more. **Forget where home is** ends it.
 
 ### Updates
 
