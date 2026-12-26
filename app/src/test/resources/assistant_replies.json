@@ -1,5 +1,5 @@
 {
- "recorded_from": "active-home-assistant a33e29c7ba7282c26fa4c58aecc3fc924b48b9d82c9a531a4336ed2a8835c133",
+ "recorded_from": "active-home-assistant 270761cae882fa0fee81aa72d517beafb95078ae7242f06b3b95c73985ffbf40",
  "replies": [
   {
    "call": "PUT /v1/device",
@@ -33,11 +33,11 @@
     },
     "quiet_now": false,
     "nudges_today": 0,
-    "nudge_cap": 6,
+    "nudge_cap": 1000,
     "nudge_engine": "shadow",
     "asana": {
      "on": true,
-     "last_sync": "2026-12-26T17:00:20Z",
+     "last_sync": "2026-12-26T17:00:33Z",
      "failures": 0
     },
     "pushes": "on",
@@ -55,7 +55,7 @@
       "part": "app",
       "device": "main",
       "version": 42,
-      "seen_at": "2026-12-26T17:00:20Z"
+      "seen_at": "2026-12-26T17:00:33Z"
      }
     ]
    }
@@ -71,11 +71,11 @@
     },
     "quiet_now": false,
     "nudges_today": 0,
-    "nudge_cap": 6,
+    "nudge_cap": 1000,
     "nudge_engine": "shadow",
     "asana": {
      "on": true,
-     "last_sync": "2026-12-26T17:00:20Z",
+     "last_sync": "2026-12-26T17:00:33Z",
      "failures": 0
     },
     "pushes": "on",
@@ -93,7 +93,7 @@
       "part": "app",
       "device": "main",
       "version": 42,
-      "seen_at": "2026-12-26T17:00:20Z"
+      "seen_at": "2026-12-26T17:00:33Z"
      }
     ]
    }
@@ -109,11 +109,11 @@
     },
     "quiet_now": false,
     "nudges_today": 0,
-    "nudge_cap": 6,
+    "nudge_cap": 1000,
     "nudge_engine": "rules",
     "asana": {
      "on": true,
-     "last_sync": "2026-12-26T17:00:20Z",
+     "last_sync": "2026-12-26T17:00:33Z",
      "failures": 0
     },
     "pushes": "on",
@@ -131,7 +131,7 @@
       "part": "app",
       "device": "main",
       "version": 42,
-      "seen_at": "2026-12-26T17:00:20Z"
+      "seen_at": "2026-12-26T17:00:33Z"
      }
     ]
    }
@@ -147,11 +147,11 @@
     },
     "quiet_now": false,
     "nudges_today": 0,
-    "nudge_cap": 6,
+    "nudge_cap": 1000,
     "nudge_engine": "rules",
     "asana": {
      "on": true,
-     "last_sync": "2026-12-26T17:00:20Z",
+     "last_sync": "2026-12-26T17:00:33Z",
      "failures": 0
     },
     "pushes": "on",
@@ -169,7 +169,7 @@
       "part": "app",
       "device": "main",
       "version": 42,
-      "seen_at": "2026-12-26T17:00:20Z"
+      "seen_at": "2026-12-26T17:00:33Z"
      }
     ]
    }
@@ -178,25 +178,25 @@
    "call": "PUT /v1/rest",
    "status": 200,
    "reply": {
-    "rest_until": "2026-12-26T18:00:20Z"
+    "rest_until": "2026-12-26T18:00:33Z"
    }
   },
   {
    "call": "GET /v1/status",
    "status": 200,
    "reply": {
-    "rest_until": "2026-12-26T18:00:20Z",
+    "rest_until": "2026-12-26T18:00:33Z",
     "quiet_hours": {
      "start": "23:00",
      "end": "08:00"
     },
     "quiet_now": false,
     "nudges_today": 0,
-    "nudge_cap": 6,
+    "nudge_cap": 1000,
     "nudge_engine": "rules",
     "asana": {
      "on": true,
-     "last_sync": "2026-12-26T17:00:20Z",
+     "last_sync": "2026-12-26T17:00:33Z",
      "failures": 0
     },
     "pushes": "on",
@@ -214,7 +214,7 @@
       "part": "app",
       "device": "main",
       "version": 42,
-      "seen_at": "2026-12-26T17:00:20Z"
+      "seen_at": "2026-12-26T17:00:33Z"
      }
     ]
    }
@@ -231,7 +231,7 @@
    "status": 200,
    "reply": {
     "status": "ok",
-    "last_sync": "2026-12-26T17:00:20Z"
+    "last_sync": "2026-12-26T17:00:33Z"
    }
   },
   {
@@ -386,7 +386,7 @@
    "reply": {
     "session": null,
     "question": {
-     "id": "8ded9a43-6634-422c-b650-ca8d882b729f",
+     "id": "7825bc91-5dc7-414f-953d-d000145d6a3e",
      "kind": "brief",
      "status": "open",
      "session_id": null,
@@ -402,8 +402,8 @@
      "changes": [],
      "allow_text": false,
      "reasons": [],
-     "created_at": "2026-12-26T17:00:20Z",
-     "expires_at": "2026-12-27T09:00:20Z"
+     "created_at": "2026-12-26T17:00:33Z",
+     "expires_at": "2026-12-27T09:00:33Z"
     }
    }
   },
@@ -412,7 +412,7 @@
    "status": 200,
    "reply": {
     "question": {
-     "id": "b94c5ea9-4695-44cd-b31a-0fc0e3db8f41",
+     "id": "e6f8ad85-f610-4920-a049-8a85e57e71db",
      "kind": "nudge",
      "status": "open",
      "session_id": null,
@@ -461,8 +461,8 @@
      "changes": [],
      "allow_text": false,
      "reasons": [],
-     "created_at": "2026-12-26T17:00:20Z",
-     "expires_at": "2026-12-26T18:00:20Z"
+     "created_at": "2026-12-26T17:00:33Z",
+     "expires_at": "2026-12-26T18:00:33Z"
     }
    }
   },
@@ -470,7 +470,7 @@
    "call": "GET /v1/questions/{id}",
    "status": 200,
    "reply": {
-    "id": "b94c5ea9-4695-44cd-b31a-0fc0e3db8f41",
+    "id": "e6f8ad85-f610-4920-a049-8a85e57e71db",
     "kind": "nudge",
     "status": "open",
     "session_id": null,
@@ -519,8 +519,8 @@
     "changes": [],
     "allow_text": false,
     "reasons": [],
-    "created_at": "2026-12-26T17:00:20Z",
-    "expires_at": "2026-12-26T18:00:20Z"
+    "created_at": "2026-12-26T17:00:33Z",
+    "expires_at": "2026-12-26T18:00:33Z"
    }
   },
   {
@@ -530,7 +530,7 @@
     "status": "accepted",
     "session": null,
     "question": {
-     "id": "c759e01f-f83f-4305-b0a3-4d6f1479eb60",
+     "id": "451bbb8e-7004-445b-9c39-a619e85f40bb",
      "kind": "blocked_by",
      "status": "open",
      "session_id": null,
@@ -673,8 +673,8 @@
      "changes": [],
      "allow_text": true,
      "reasons": [],
-     "created_at": "2026-12-26T17:00:20Z",
-     "expires_at": "2026-12-26T17:01:20Z"
+     "created_at": "2026-12-26T17:00:33Z",
+     "expires_at": "2026-12-26T17:01:33Z"
     }
    }
   },
@@ -725,7 +725,8 @@
      "id": "1",
      "kind": "laundry",
      "text": "Washing",
-     "due_at": "2026-12-26T17:45:20Z",
+     "due_at": "2026-12-26T17:45:33Z",
+     "waits_for_you": false,
      "question_id": null
     }
    }
@@ -739,7 +740,8 @@
      "id": "1",
      "kind": "laundry",
      "text": "Washing",
-     "due_at": "2026-12-26T17:45:20Z",
+     "due_at": "2026-12-26T17:45:33Z",
+     "waits_for_you": false,
      "question_id": null
     }
    }
@@ -749,9 +751,10 @@
    "status": 200,
    "reply": {
     "timer": {
-     "id": "c7fc9fca-7433-4ac9-8918-d043ae420a3f",
+     "id": "83956eea-f3b0-458e-bfab-0643be93046b",
      "label": "Water",
-     "due_at": "2026-12-26T17:20:20Z"
+     "due_at": "2026-12-26T17:20:33Z",
+     "waits_for_you": false
     }
    }
   },
@@ -760,9 +763,10 @@
    "status": 200,
    "reply": {
     "timer": {
-     "id": "a0d6d8ea-7f42-493f-918b-c7c9d19a73ad",
+     "id": "79ae0d14-cb89-465b-8d8f-5c097d11565b",
      "label": "Water",
-     "due_at": "2026-12-26T17:20:20Z"
+     "due_at": "2026-12-26T17:20:33Z",
+     "waits_for_you": false
     }
    }
   },
@@ -775,20 +779,23 @@
       "id": "1",
       "kind": "laundry",
       "text": "Washing",
-      "due_at": "2026-12-26T17:45:20Z",
+      "due_at": "2026-12-26T17:45:33Z",
+      "waits_for_you": false,
       "question_id": null
      }
     ],
     "timers": [
      {
-      "id": "c7fc9fca-7433-4ac9-8918-d043ae420a3f",
+      "id": "83956eea-f3b0-458e-bfab-0643be93046b",
       "label": "Water",
-      "due_at": "2026-12-26T17:20:20Z"
+      "due_at": "2026-12-26T17:20:33Z",
+      "waits_for_you": false
      },
      {
-      "id": "a0d6d8ea-7f42-493f-918b-c7c9d19a73ad",
+      "id": "79ae0d14-cb89-465b-8d8f-5c097d11565b",
       "label": "Water",
-      "due_at": "2026-12-26T17:20:20Z"
+      "due_at": "2026-12-26T17:20:33Z",
+      "waits_for_you": false
      }
     ]
    }
@@ -813,7 +820,7 @@
    "status": 200,
    "reply": {
     "status": "completed",
-    "undo_until": "2026-12-26T17:21:20Z"
+    "undo_until": "2026-12-26T17:21:33Z"
    }
   },
   {
@@ -851,7 +858,7 @@
    "status": 200,
    "reply": {
     "question": {
-     "id": "e8be6882-0b9d-469b-99a8-df930e46d710",
+     "id": "9d55fb36-3e20-49d8-ad0c-a559d041123c",
      "kind": "in_progress",
      "status": "open",
      "session_id": null,
@@ -899,8 +906,8 @@
      "changes": [],
      "allow_text": false,
      "reasons": [],
-     "created_at": "2026-12-26T17:22:50Z",
-     "expires_at": "2026-12-26T18:37:50Z"
+     "created_at": "2026-12-26T17:23:03Z",
+     "expires_at": "2026-12-26T18:38:03Z"
     }
    }
   },
@@ -909,7 +916,7 @@
    "status": 200,
    "reply": {
     "question": {
-     "id": "50df564e-98e3-4705-93ab-64dc5dc72557",
+     "id": "772960c7-1fc0-4337-a17a-fb860289d336",
      "kind": "in_progress",
      "status": "open",
      "session_id": null,
@@ -954,8 +961,8 @@
      "changes": [],
      "allow_text": false,
      "reasons": [],
-     "created_at": "2026-12-26T17:22:50Z",
-     "expires_at": "2026-12-26T18:15:20Z"
+     "created_at": "2026-12-26T17:23:03Z",
+     "expires_at": "2026-12-26T18:15:33Z"
     }
    }
   },
@@ -973,7 +980,7 @@
    "call": "GET /v1/questions/{id}",
    "status": 200,
    "reply": {
-    "id": "d0d46ebe-ce8e-426a-8001-236b9c223df8",
+    "id": "831f052a-d4d2-40d0-ba82-4f480d60a5b6",
     "kind": "in_progress",
     "status": "open",
     "session_id": null,
@@ -1022,8 +1029,8 @@
     "changes": [],
     "allow_text": false,
     "reasons": [],
-    "created_at": "2026-12-26T17:51:20Z",
-    "expires_at": "2026-12-26T18:21:20Z"
+    "created_at": "2026-12-26T17:51:33Z",
+    "expires_at": "2026-12-26T18:21:33Z"
    }
   },
   {
@@ -1033,7 +1040,7 @@
     "status": "accepted",
     "session": null,
     "question": {
-     "id": "e33adc02-a5ba-4346-b671-8fd58a0a8540",
+     "id": "2b0a6bfa-c1f9-4d4c-a502-0f3b03c0769a",
      "kind": "in_progress",
      "status": "open",
      "session_id": null,
@@ -1078,8 +1085,8 @@
      "changes": [],
      "allow_text": false,
      "reasons": [],
-     "created_at": "2026-12-26T17:51:21Z",
-     "expires_at": "2026-12-26T18:43:51Z"
+     "created_at": "2026-12-26T17:51:33Z",
+     "expires_at": "2026-12-26T18:44:03Z"
     }
    }
   },
@@ -1088,9 +1095,9 @@
    "status": 200,
    "reply": {
     "session": {
-     "id": "efa82723-be7b-4d13-a225-07dca6cb8c0d",
+     "id": "4fac0f63-142a-4cd6-bcad-93ba7952e773",
      "kind": "game",
-     "started_at": "2026-12-26T17:51:21Z",
+     "started_at": "2026-12-26T17:51:33Z",
      "state": "playing",
      "heads_up_at": null,
      "ring_at": null,
@@ -1099,10 +1106,10 @@
      "snoozes_left": 0
     },
     "question": {
-     "id": "611880e0-b327-4a71-b0f1-5d05bda5947b",
+     "id": "5439f412-0f7f-4ac5-94af-271ad235d4db",
      "kind": "how_long",
      "status": "open",
-     "session_id": "efa82723-be7b-4d13-a225-07dca6cb8c0d",
+     "session_id": "4fac0f63-142a-4cd6-bcad-93ba7952e773",
      "alert": "normal",
      "text": "Playing A game. How long?",
      "options": [
@@ -1123,8 +1130,8 @@
      "changes": [],
      "allow_text": false,
      "reasons": [],
-     "created_at": "2026-12-26T17:51:51Z",
-     "expires_at": "2026-12-26T17:56:51Z"
+     "created_at": "2026-12-26T17:52:03Z",
+     "expires_at": "2026-12-26T17:57:03Z"
     }
    }
   },
@@ -1134,13 +1141,13 @@
    "reply": {
     "status": "accepted",
     "session": {
-     "id": "efa82723-be7b-4d13-a225-07dca6cb8c0d",
+     "id": "4fac0f63-142a-4cd6-bcad-93ba7952e773",
      "kind": "game",
-     "started_at": "2026-12-26T17:51:21Z",
+     "started_at": "2026-12-26T17:51:33Z",
      "state": "playing",
-     "heads_up_at": "2026-12-26T18:41:51Z",
-     "ring_at": "2026-12-26T18:51:51Z",
-     "ring_question_id": "f7bb753f-bd92-400d-9181-9526ff1f5d47",
+     "heads_up_at": "2026-12-26T18:42:03Z",
+     "ring_at": "2026-12-26T18:52:03Z",
+     "ring_question_id": "3220c8d9-9e2f-4ae2-83a8-ead2267c05ed",
      "chore": {
       "gid": "4",
       "name": "Dishes"
@@ -1148,10 +1155,10 @@
      "snoozes_left": 2
     },
     "question": {
-     "id": "c8a80a92-1c0c-49a3-9b54-6accba23c9eb",
+     "id": "5daa85c9-2e15-481a-9851-9e87f60e6a3e",
      "kind": "pick_chore",
      "status": "open",
-     "session_id": "efa82723-be7b-4d13-a225-07dca6cb8c0d",
+     "session_id": "4fac0f63-142a-4cd6-bcad-93ba7952e773",
      "alert": "normal",
      "text": "Which chore when it's time?",
      "options": [
@@ -1251,8 +1258,8 @@
      "changes": [],
      "allow_text": true,
      "reasons": [],
-     "created_at": "2026-12-26T17:51:51Z",
-     "expires_at": "2026-12-26T17:56:51Z"
+     "created_at": "2026-12-26T17:52:03Z",
+     "expires_at": "2026-12-26T17:57:03Z"
     }
    }
   },
@@ -1261,13 +1268,13 @@
    "status": 200,
    "reply": {
     "session": {
-     "id": "efa82723-be7b-4d13-a225-07dca6cb8c0d",
+     "id": "4fac0f63-142a-4cd6-bcad-93ba7952e773",
      "kind": "game",
-     "started_at": "2026-12-26T17:51:21Z",
+     "started_at": "2026-12-26T17:51:33Z",
      "state": "playing",
-     "heads_up_at": "2026-12-26T18:41:51Z",
-     "ring_at": "2026-12-26T18:51:51Z",
-     "ring_question_id": "f7bb753f-bd92-400d-9181-9526ff1f5d47",
+     "heads_up_at": "2026-12-26T18:42:03Z",
+     "ring_at": "2026-12-26T18:52:03Z",
+     "ring_question_id": "3220c8d9-9e2f-4ae2-83a8-ead2267c05ed",
      "chore": {
       "gid": "4",
       "name": "Dishes"
@@ -1275,10 +1282,10 @@
      "snoozes_left": 2
     },
     "question": {
-     "id": "c8a80a92-1c0c-49a3-9b54-6accba23c9eb",
+     "id": "5daa85c9-2e15-481a-9851-9e87f60e6a3e",
      "kind": "pick_chore",
      "status": "open",
-     "session_id": "efa82723-be7b-4d13-a225-07dca6cb8c0d",
+     "session_id": "4fac0f63-142a-4cd6-bcad-93ba7952e773",
      "alert": "normal",
      "text": "Which chore when it's time?",
      "options": [
@@ -1378,8 +1385,8 @@
      "changes": [],
      "allow_text": true,
      "reasons": [],
-     "created_at": "2026-12-26T17:51:51Z",
-     "expires_at": "2026-12-26T17:56:51Z"
+     "created_at": "2026-12-26T17:52:03Z",
+     "expires_at": "2026-12-26T17:57:03Z"
     }
    }
   },
@@ -1389,13 +1396,13 @@
    "reply": {
     "status": "accepted",
     "session": {
-     "id": "efa82723-be7b-4d13-a225-07dca6cb8c0d",
+     "id": "4fac0f63-142a-4cd6-bcad-93ba7952e773",
      "kind": "game",
-     "started_at": "2026-12-26T17:51:21Z",
+     "started_at": "2026-12-26T17:51:33Z",
      "state": "playing",
-     "heads_up_at": "2026-12-26T18:41:51Z",
-     "ring_at": "2026-12-26T18:51:51Z",
-     "ring_question_id": "4d0f51c6-2874-40f7-814b-4d87d228246b",
+     "heads_up_at": "2026-12-26T18:42:03Z",
+     "ring_at": "2026-12-26T18:52:03Z",
+     "ring_question_id": "1b6437dd-f397-4340-91cb-da35ceb606a5",
      "chore": {
       "gid": "4",
       "name": "Dishes"
@@ -1410,13 +1417,13 @@
    "status": 200,
    "reply": {
     "session": {
-     "id": "efa82723-be7b-4d13-a225-07dca6cb8c0d",
+     "id": "4fac0f63-142a-4cd6-bcad-93ba7952e773",
      "kind": "game",
-     "started_at": "2026-12-26T17:51:21Z",
+     "started_at": "2026-12-26T17:51:33Z",
      "state": "playing",
-     "heads_up_at": "2026-12-26T18:41:51Z",
-     "ring_at": "2026-12-26T18:51:51Z",
-     "ring_question_id": "4d0f51c6-2874-40f7-814b-4d87d228246b",
+     "heads_up_at": "2026-12-26T18:42:03Z",
+     "ring_at": "2026-12-26T18:52:03Z",
+     "ring_question_id": "1b6437dd-f397-4340-91cb-da35ceb606a5",
      "chore": {
       "gid": "4",
       "name": "Dishes"
@@ -1424,7 +1431,7 @@
      "snoozes_left": 2
     },
     "question": {
-     "id": "a5cec293-6dfa-47cc-ae00-90c603d7be24",
+     "id": "c61706ca-d0a2-46fe-980d-272476d77480",
      "kind": "workflow",
      "status": "open",
      "session_id": null,
@@ -1448,7 +1455,7 @@
      "changes": [],
      "allow_text": false,
      "reasons": [],
-     "created_at": "2026-12-26T17:51:20Z",
+     "created_at": "2026-12-26T17:51:33Z",
      "expires_at": null
     }
    }
@@ -1458,13 +1465,13 @@
    "status": 200,
    "reply": {
     "session": {
-     "id": "efa82723-be7b-4d13-a225-07dca6cb8c0d",
+     "id": "4fac0f63-142a-4cd6-bcad-93ba7952e773",
      "kind": "game",
-     "started_at": "2026-12-26T17:51:21Z",
+     "started_at": "2026-12-26T17:51:33Z",
      "state": "playing",
-     "heads_up_at": "2026-12-26T18:41:51Z",
-     "ring_at": "2026-12-26T18:51:51Z",
-     "ring_question_id": "4d0f51c6-2874-40f7-814b-4d87d228246b",
+     "heads_up_at": "2026-12-26T18:42:03Z",
+     "ring_at": "2026-12-26T18:52:03Z",
+     "ring_question_id": "1b6437dd-f397-4340-91cb-da35ceb606a5",
      "chore": {
       "gid": "4",
       "name": "Dishes"
@@ -1472,7 +1479,7 @@
      "snoozes_left": 2
     },
     "question": {
-     "id": "909e9997-ab4b-4f27-adac-7b765cfa85e2",
+     "id": "65be1128-2561-4146-995f-f57dacf5e862",
      "kind": "nudge",
      "status": "open",
      "session_id": null,
@@ -1517,8 +1524,8 @@
      "changes": [],
      "allow_text": false,
      "reasons": [],
-     "created_at": "2026-12-26T17:00:20Z",
-     "expires_at": "2026-12-26T19:15:20Z"
+     "created_at": "2026-12-26T17:00:33Z",
+     "expires_at": "2026-12-26T19:15:33Z"
     }
    }
   },
@@ -1527,13 +1534,13 @@
    "status": 200,
    "reply": {
     "session": {
-     "id": "efa82723-be7b-4d13-a225-07dca6cb8c0d",
+     "id": "4fac0f63-142a-4cd6-bcad-93ba7952e773",
      "kind": "game",
-     "started_at": "2026-12-26T17:51:21Z",
+     "started_at": "2026-12-26T17:51:33Z",
      "state": "playing",
-     "heads_up_at": "2026-12-26T18:41:51Z",
-     "ring_at": "2026-12-26T18:51:51Z",
-     "ring_question_id": "4d0f51c6-2874-40f7-814b-4d87d228246b",
+     "heads_up_at": "2026-12-26T18:42:03Z",
+     "ring_at": "2026-12-26T18:52:03Z",
+     "ring_question_id": "1b6437dd-f397-4340-91cb-da35ceb606a5",
      "chore": {
       "gid": "4",
       "name": "Dishes"
@@ -1541,7 +1548,7 @@
      "snoozes_left": 2
     },
     "question": {
-     "id": "3d7053f4-63c0-486e-b797-e41ff11cb8fa",
+     "id": "c11c2aba-892f-4899-a78e-b8fb1beac786",
      "kind": "workflow",
      "status": "open",
      "session_id": null,
@@ -1565,7 +1572,7 @@
      "changes": [],
      "allow_text": false,
      "reasons": [],
-     "created_at": "2026-12-26T18:21:52Z",
+     "created_at": "2026-12-26T18:22:04Z",
      "expires_at": null
     }
    }
@@ -1575,13 +1582,13 @@
    "status": 200,
    "reply": {
     "session": {
-     "id": "efa82723-be7b-4d13-a225-07dca6cb8c0d",
+     "id": "4fac0f63-142a-4cd6-bcad-93ba7952e773",
      "kind": "game",
-     "started_at": "2026-12-26T17:51:21Z",
+     "started_at": "2026-12-26T17:51:33Z",
      "state": "playing",
-     "heads_up_at": "2026-12-26T18:41:51Z",
-     "ring_at": "2026-12-26T18:51:51Z",
-     "ring_question_id": "4d0f51c6-2874-40f7-814b-4d87d228246b",
+     "heads_up_at": "2026-12-26T18:42:03Z",
+     "ring_at": "2026-12-26T18:52:03Z",
+     "ring_question_id": "1b6437dd-f397-4340-91cb-da35ceb606a5",
      "chore": {
       "gid": "4",
       "name": "Dishes"
@@ -1589,10 +1596,10 @@
      "snoozes_left": 2
     },
     "question": {
-     "id": "4d0f51c6-2874-40f7-814b-4d87d228246b",
+     "id": "1b6437dd-f397-4340-91cb-da35ceb606a5",
      "kind": "time_up",
      "status": "open",
-     "session_id": "efa82723-be7b-4d13-a225-07dca6cb8c0d",
+     "session_id": "4fac0f63-142a-4cd6-bcad-93ba7952e773",
      "alert": "ring",
      "text": "Pause for Dishes, then come back.",
      "options": [
@@ -1634,8 +1641,8 @@
      "changes": [],
      "allow_text": false,
      "reasons": [],
-     "created_at": "2026-12-26T17:51:51Z",
-     "expires_at": "2026-12-26T18:56:51Z"
+     "created_at": "2026-12-26T17:52:03Z",
+     "expires_at": "2026-12-26T18:57:03Z"
     }
    }
   },
@@ -1645,13 +1652,13 @@
    "reply": {
     "status": "accepted",
     "session": {
-     "id": "efa82723-be7b-4d13-a225-07dca6cb8c0d",
+     "id": "4fac0f63-142a-4cd6-bcad-93ba7952e773",
      "kind": "game",
-     "started_at": "2026-12-26T17:51:21Z",
+     "started_at": "2026-12-26T17:51:33Z",
      "state": "playing",
-     "heads_up_at": "2026-12-26T18:41:51Z",
-     "ring_at": "2026-12-26T18:51:51Z",
-     "ring_question_id": "4d0f51c6-2874-40f7-814b-4d87d228246b",
+     "heads_up_at": "2026-12-26T18:42:03Z",
+     "ring_at": "2026-12-26T18:52:03Z",
+     "ring_question_id": "1b6437dd-f397-4340-91cb-da35ceb606a5",
      "chore": {
       "gid": "4",
       "name": "Dishes"
@@ -1659,10 +1666,10 @@
      "snoozes_left": 2
     },
     "question": {
-     "id": "b3a7d1de-45cf-421f-a85d-5f683f8247c1",
+     "id": "4f936d1f-0b23-4245-84f5-6174936d918c",
      "kind": "blocked_by",
      "status": "open",
-     "session_id": "efa82723-be7b-4d13-a225-07dca6cb8c0d",
+     "session_id": "4fac0f63-142a-4cd6-bcad-93ba7952e773",
      "alert": "normal",
      "text": "What's blocking you?",
      "options": [
@@ -1762,8 +1769,8 @@
      "changes": [],
      "allow_text": true,
      "reasons": [],
-     "created_at": "2026-12-26T18:51:53Z",
-     "expires_at": "2026-12-26T18:52:53Z"
+     "created_at": "2026-12-26T18:52:05Z",
+     "expires_at": "2026-12-26T18:53:05Z"
     }
    }
   },
@@ -1772,13 +1779,13 @@
    "status": 200,
    "reply": {
     "session": {
-     "id": "efa82723-be7b-4d13-a225-07dca6cb8c0d",
+     "id": "4fac0f63-142a-4cd6-bcad-93ba7952e773",
      "kind": "game",
-     "started_at": "2026-12-26T17:51:21Z",
+     "started_at": "2026-12-26T17:51:33Z",
      "state": "playing",
-     "heads_up_at": "2026-12-26T18:41:51Z",
-     "ring_at": "2026-12-26T18:51:51Z",
-     "ring_question_id": "4d0f51c6-2874-40f7-814b-4d87d228246b",
+     "heads_up_at": "2026-12-26T18:42:03Z",
+     "ring_at": "2026-12-26T18:52:03Z",
+     "ring_question_id": "1b6437dd-f397-4340-91cb-da35ceb606a5",
      "chore": {
       "gid": "4",
       "name": "Dishes"
@@ -1786,10 +1793,10 @@
      "snoozes_left": 2
     },
     "question": {
-     "id": "b3a7d1de-45cf-421f-a85d-5f683f8247c1",
+     "id": "4f936d1f-0b23-4245-84f5-6174936d918c",
      "kind": "blocked_by",
      "status": "open",
-     "session_id": "efa82723-be7b-4d13-a225-07dca6cb8c0d",
+     "session_id": "4fac0f63-142a-4cd6-bcad-93ba7952e773",
      "alert": "normal",
      "text": "What's blocking you?",
      "options": [
@@ -1889,8 +1896,8 @@
      "changes": [],
      "allow_text": true,
      "reasons": [],
-     "created_at": "2026-12-26T18:51:53Z",
-     "expires_at": "2026-12-26T18:52:53Z"
+     "created_at": "2026-12-26T18:52:05Z",
+     "expires_at": "2026-12-26T18:53:05Z"
     }
    }
   },
@@ -1900,9 +1907,9 @@
    "reply": {
     "status": "accepted",
     "session": {
-     "id": "efa82723-be7b-4d13-a225-07dca6cb8c0d",
+     "id": "4fac0f63-142a-4cd6-bcad-93ba7952e773",
      "kind": "game",
-     "started_at": "2026-12-26T17:51:21Z",
+     "started_at": "2026-12-26T17:51:33Z",
      "state": "paused",
      "heads_up_at": null,
      "ring_at": null,
@@ -1914,10 +1921,10 @@
      "snoozes_left": 0
     },
     "question": {
-     "id": "9bea91fe-398c-420b-bcff-f08f05203f5f",
+     "id": "a70c5c64-e36f-4417-bac6-753d7363ae8a",
      "kind": "in_progress",
      "status": "open",
-     "session_id": "efa82723-be7b-4d13-a225-07dca6cb8c0d",
+     "session_id": "4fac0f63-142a-4cd6-bcad-93ba7952e773",
      "alert": "silent",
      "text": "Shower first.",
      "options": [
@@ -1930,8 +1937,8 @@
      "changes": [],
      "allow_text": false,
      "reasons": [],
-     "created_at": "2026-12-26T18:51:53Z",
-     "expires_at": "2026-12-26T19:51:53Z"
+     "created_at": "2026-12-26T18:52:05Z",
+     "expires_at": "2026-12-26T19:52:05Z"
     }
    }
   },
@@ -1940,9 +1947,9 @@
    "status": 200,
    "reply": {
     "session": {
-     "id": "efa82723-be7b-4d13-a225-07dca6cb8c0d",
+     "id": "4fac0f63-142a-4cd6-bcad-93ba7952e773",
      "kind": "game",
-     "started_at": "2026-12-26T17:51:21Z",
+     "started_at": "2026-12-26T17:51:33Z",
      "state": "paused",
      "heads_up_at": null,
      "ring_at": null,
@@ -1954,7 +1961,7 @@
      "snoozes_left": 0
     },
     "question": {
-     "id": "e787654d-dc8f-4923-affa-c033afcf16e2",
+     "id": "1652c795-4677-4d1f-8b7a-91a64da3df63",
      "kind": "workflow",
      "status": "open",
      "session_id": null,
@@ -1978,7 +1985,7 @@
      "changes": [],
      "allow_text": false,
      "reasons": [],
-     "created_at": "2026-12-26T18:51:53Z",
+     "created_at": "2026-12-26T18:52:05Z",
      "expires_at": null
     }
    }
@@ -1989,9 +1996,9 @@
    "reply": {
     "status": "accepted",
     "session": {
-     "id": "efa82723-be7b-4d13-a225-07dca6cb8c0d",
+     "id": "4fac0f63-142a-4cd6-bcad-93ba7952e773",
      "kind": "game",
-     "started_at": "2026-12-26T17:51:21Z",
+     "started_at": "2026-12-26T17:51:33Z",
      "state": "paused",
      "heads_up_at": null,
      "ring_at": null,
@@ -2003,10 +2010,10 @@
      "snoozes_left": 0
     },
     "question": {
-     "id": "e20d7001-7ca2-499b-b0d2-714ca9a77715",
+     "id": "91fb043e-2363-400c-92a3-21701710ce36",
      "kind": "after_blocker",
      "status": "open",
-     "session_id": "efa82723-be7b-4d13-a225-07dca6cb8c0d",
+     "session_id": "4fac0f63-142a-4cd6-bcad-93ba7952e773",
      "alert": "normal",
      "text": "Dishes now, or in 1 or 2 hours?",
      "options": [
@@ -2027,8 +2034,8 @@
      "changes": [],
      "allow_text": false,
      "reasons": [],
-     "created_at": "2026-12-26T18:51:53Z",
-     "expires_at": "2026-12-26T19:51:53Z"
+     "created_at": "2026-12-26T18:52:05Z",
+     "expires_at": "2026-12-26T19:52:05Z"
     }
    }
   },
@@ -2037,9 +2044,9 @@
    "status": 200,
    "reply": {
     "session": {
-     "id": "efa82723-be7b-4d13-a225-07dca6cb8c0d",
+     "id": "4fac0f63-142a-4cd6-bcad-93ba7952e773",
      "kind": "game",
-     "started_at": "2026-12-26T17:51:21Z",
+     "started_at": "2026-12-26T17:51:33Z",
      "state": "paused",
      "heads_up_at": null,
      "ring_at": null,
@@ -2051,10 +2058,10 @@
      "snoozes_left": 0
     },
     "question": {
-     "id": "e20d7001-7ca2-499b-b0d2-714ca9a77715",
+     "id": "91fb043e-2363-400c-92a3-21701710ce36",
      "kind": "after_blocker",
      "status": "open",
-     "session_id": "efa82723-be7b-4d13-a225-07dca6cb8c0d",
+     "session_id": "4fac0f63-142a-4cd6-bcad-93ba7952e773",
      "alert": "normal",
      "text": "Dishes now, or in 1 or 2 hours?",
      "options": [
@@ -2075,8 +2082,8 @@
      "changes": [],
      "allow_text": false,
      "reasons": [],
-     "created_at": "2026-12-26T18:51:53Z",
-     "expires_at": "2026-12-26T19:51:53Z"
+     "created_at": "2026-12-26T18:52:05Z",
+     "expires_at": "2026-12-26T19:52:05Z"
     }
    }
   },
@@ -2086,9 +2093,9 @@
    "reply": {
     "status": "accepted",
     "session": {
-     "id": "efa82723-be7b-4d13-a225-07dca6cb8c0d",
+     "id": "4fac0f63-142a-4cd6-bcad-93ba7952e773",
      "kind": "game",
-     "started_at": "2026-12-26T17:51:21Z",
+     "started_at": "2026-12-26T17:51:33Z",
      "state": "paused",
      "heads_up_at": null,
      "ring_at": null,
@@ -2100,10 +2107,10 @@
      "snoozes_left": 0
     },
     "question": {
-     "id": "ee8ee687-5efa-479a-9e7f-e9da51ba73ad",
+     "id": "2a3c1565-fc4d-4ee5-90cc-02afe3c47c40",
      "kind": "in_progress",
      "status": "open",
-     "session_id": "efa82723-be7b-4d13-a225-07dca6cb8c0d",
+     "session_id": "4fac0f63-142a-4cd6-bcad-93ba7952e773",
      "alert": "silent",
      "text": "Paused for Dishes",
      "options": [
@@ -2145,8 +2152,8 @@
      "changes": [],
      "allow_text": false,
      "reasons": [],
-     "created_at": "2026-12-26T18:51:53Z",
-     "expires_at": "2026-12-26T19:44:23Z"
+     "created_at": "2026-12-26T18:52:05Z",
+     "expires_at": "2026-12-26T19:44:35Z"
     }
    }
   },
@@ -2156,9 +2163,9 @@
    "reply": {
     "status": "accepted",
     "session": {
-     "id": "efa82723-be7b-4d13-a225-07dca6cb8c0d",
+     "id": "4fac0f63-142a-4cd6-bcad-93ba7952e773",
      "kind": "game",
-     "started_at": "2026-12-26T17:51:21Z",
+     "started_at": "2026-12-26T17:51:33Z",
      "state": "playing",
      "heads_up_at": null,
      "ring_at": null,
@@ -2167,10 +2174,10 @@
      "snoozes_left": 0
     },
     "question": {
-     "id": "8cafbd6c-1442-4449-8d66-a2c54f92079d",
+     "id": "56a2006c-f741-4ade-8a2f-8e40eaf5f9e0",
      "kind": "how_long",
      "status": "open",
-     "session_id": "efa82723-be7b-4d13-a225-07dca6cb8c0d",
+     "session_id": "4fac0f63-142a-4cd6-bcad-93ba7952e773",
      "alert": "normal",
      "text": "Playing A game. How long?",
      "options": [
@@ -2191,8 +2198,8 @@
      "changes": [],
      "allow_text": false,
      "reasons": [],
-     "created_at": "2026-12-26T18:51:53Z",
-     "expires_at": "2026-12-26T18:56:53Z"
+     "created_at": "2026-12-26T18:52:05Z",
+     "expires_at": "2026-12-26T18:57:05Z"
     }
    }
   },
@@ -2201,9 +2208,9 @@
    "status": 200,
    "reply": {
     "session": {
-     "id": "efa82723-be7b-4d13-a225-07dca6cb8c0d",
+     "id": "4fac0f63-142a-4cd6-bcad-93ba7952e773",
      "kind": "game",
-     "started_at": "2026-12-26T17:51:21Z",
+     "started_at": "2026-12-26T17:51:33Z",
      "state": "playing",
      "heads_up_at": null,
      "ring_at": null,
@@ -2212,10 +2219,10 @@
      "snoozes_left": 0
     },
     "question": {
-     "id": "8cafbd6c-1442-4449-8d66-a2c54f92079d",
+     "id": "56a2006c-f741-4ade-8a2f-8e40eaf5f9e0",
      "kind": "how_long",
      "status": "open",
-     "session_id": "efa82723-be7b-4d13-a225-07dca6cb8c0d",
+     "session_id": "4fac0f63-142a-4cd6-bcad-93ba7952e773",
      "alert": "normal",
      "text": "Playing A game. How long?",
      "options": [
@@ -2236,8 +2243,8 @@
      "changes": [],
      "allow_text": false,
      "reasons": [],
-     "created_at": "2026-12-26T18:51:53Z",
-     "expires_at": "2026-12-26T18:56:53Z"
+     "created_at": "2026-12-26T18:52:05Z",
+     "expires_at": "2026-12-26T18:57:05Z"
     }
    }
   },
@@ -2246,7 +2253,7 @@
    "status": 200,
    "reply": {
     "question": {
-     "id": "17069d56-056e-4121-9f83-ccc02977862e",
+     "id": "f1e509e0-09a1-4d98-a30b-890a4f4839e5",
      "kind": "nudge",
      "status": "open",
      "session_id": null,
@@ -2295,8 +2302,8 @@
      "changes": [],
      "allow_text": false,
      "reasons": [],
-     "created_at": "2026-12-26T19:21:53Z",
-     "expires_at": "2026-12-26T20:21:53Z"
+     "created_at": "2026-12-26T19:22:05Z",
+     "expires_at": "2026-12-26T20:22:05Z"
     }
    }
   },
@@ -2307,7 +2314,7 @@
     "status": "accepted",
     "session": null,
     "question": {
-     "id": "f4da4c83-80e6-4475-8740-ae4e78329e81",
+     "id": "7085732a-e664-448b-9ced-e620009d05a4",
      "kind": "blocked_by",
      "status": "open",
      "session_id": null,
@@ -2430,8 +2437,8 @@
      "changes": [],
      "allow_text": true,
      "reasons": [],
-     "created_at": "2026-12-26T19:21:53Z",
-     "expires_at": "2026-12-26T19:22:53Z"
+     "created_at": "2026-12-26T19:22:05Z",
+     "expires_at": "2026-12-26T19:23:05Z"
     }
    }
   },
@@ -2442,7 +2449,7 @@
     "status": "accepted",
     "session": null,
     "question": {
-     "id": "b01a16b2-fdf7-44af-bb5f-debfc0fa6657",
+     "id": "9a87ffe6-06f7-4846-a4b5-f500f5f33cb0",
      "kind": "tiny_task",
      "status": "open",
      "session_id": null,
@@ -2483,8 +2490,8 @@
      "changes": [],
      "allow_text": false,
      "reasons": [],
-     "created_at": "2026-12-26T19:21:53Z",
-     "expires_at": "2026-12-26T20:21:53Z"
+     "created_at": "2026-12-26T19:22:05Z",
+     "expires_at": "2026-12-26T20:22:05Z"
     }
    }
   },
@@ -2493,7 +2500,7 @@
    "status": 200,
    "reply": {
     "status": "completed",
-    "undo_until": "2026-12-26T19:22:23Z"
+    "undo_until": "2026-12-26T19:22:35Z"
    }
   },
   {
@@ -2503,7 +2510,7 @@
     "status": "accepted",
     "session": null,
     "question": {
-     "id": "c5db4bc2-d81c-4bfd-a3eb-dbfe1850452f",
+     "id": "b34b0a22-0a7e-44a0-8990-269206d7b4d2",
      "kind": "morning",
      "status": "open",
      "session_id": null,
@@ -2564,7 +2571,7 @@
      "changes": [],
      "allow_text": false,
      "reasons": [],
-     "created_at": "2026-12-27T16:22:54Z",
+     "created_at": "2026-12-27T16:23:06Z",
      "expires_at": "2026-12-28T05:00:00Z"
     }
    }
@@ -2575,7 +2582,7 @@
    "reply": {
     "questions": [
      {
-      "id": "8ded9a43-6634-422c-b650-ca8d882b729f",
+      "id": "7825bc91-5dc7-414f-953d-d000145d6a3e",
       "kind": "brief",
       "status": "open",
       "session_id": null,
@@ -2591,11 +2598,11 @@
       "changes": [],
       "allow_text": false,
       "reasons": [],
-      "created_at": "2026-12-26T17:00:20Z",
-      "expires_at": "2026-12-27T09:00:20Z"
+      "created_at": "2026-12-26T17:00:33Z",
+      "expires_at": "2026-12-27T09:00:33Z"
      },
      {
-      "id": "b94c5ea9-4695-44cd-b31a-0fc0e3db8f41",
+      "id": "e6f8ad85-f610-4920-a049-8a85e57e71db",
       "kind": "nudge",
       "status": "open",
       "session_id": null,
@@ -2644,11 +2651,11 @@
       "changes": [],
       "allow_text": false,
       "reasons": [],
-      "created_at": "2026-12-26T17:00:20Z",
-      "expires_at": "2026-12-26T18:00:20Z"
+      "created_at": "2026-12-26T17:00:33Z",
+      "expires_at": "2026-12-26T18:00:33Z"
      },
      {
-      "id": "c759e01f-f83f-4305-b0a3-4d6f1479eb60",
+      "id": "451bbb8e-7004-445b-9c39-a619e85f40bb",
       "kind": "blocked_by",
       "status": "open",
       "session_id": null,
@@ -2791,11 +2798,11 @@
       "changes": [],
       "allow_text": true,
       "reasons": [],
-      "created_at": "2026-12-26T17:00:20Z",
-      "expires_at": "2026-12-26T17:01:20Z"
+      "created_at": "2026-12-26T17:00:33Z",
+      "expires_at": "2026-12-26T17:01:33Z"
      },
      {
-      "id": "e8be6882-0b9d-469b-99a8-df930e46d710",
+      "id": "9d55fb36-3e20-49d8-ad0c-a559d041123c",
       "kind": "in_progress",
       "status": "open",
       "session_id": null,
@@ -2843,11 +2850,11 @@
       "changes": [],
       "allow_text": false,
       "reasons": [],
-      "created_at": "2026-12-26T17:22:50Z",
-      "expires_at": "2026-12-26T18:37:50Z"
+      "created_at": "2026-12-26T17:23:03Z",
+      "expires_at": "2026-12-26T18:38:03Z"
      },
      {
-      "id": "a5cec293-6dfa-47cc-ae00-90c603d7be24",
+      "id": "c61706ca-d0a2-46fe-980d-272476d77480",
       "kind": "workflow",
       "status": "open",
       "session_id": null,
@@ -2871,11 +2878,11 @@
       "changes": [],
       "allow_text": false,
       "reasons": [],
-      "created_at": "2026-12-26T17:51:20Z",
+      "created_at": "2026-12-26T17:51:33Z",
       "expires_at": null
      },
      {
-      "id": "246586f1-9b90-46c9-b7c2-76203dab397c",
+      "id": "01625483-4cff-4e3d-9803-cfe58f20ac49",
       "kind": "timer",
       "status": "open",
       "session_id": null,
@@ -2891,14 +2898,14 @@
       "changes": [],
       "allow_text": false,
       "reasons": [],
-      "created_at": "2026-12-26T17:20:50Z",
+      "created_at": "2026-12-26T17:21:03Z",
       "expires_at": null
      },
      {
-      "id": "611880e0-b327-4a71-b0f1-5d05bda5947b",
+      "id": "5439f412-0f7f-4ac5-94af-271ad235d4db",
       "kind": "how_long",
       "status": "open",
-      "session_id": "efa82723-be7b-4d13-a225-07dca6cb8c0d",
+      "session_id": "4fac0f63-142a-4cd6-bcad-93ba7952e773",
       "alert": "normal",
       "text": "Playing A game. How long?",
       "options": [
@@ -2919,14 +2926,14 @@
       "changes": [],
       "allow_text": false,
       "reasons": [],
-      "created_at": "2026-12-26T17:51:51Z",
-      "expires_at": "2026-12-26T17:56:51Z"
+      "created_at": "2026-12-26T17:52:03Z",
+      "expires_at": "2026-12-26T17:57:03Z"
      },
      {
-      "id": "c8a80a92-1c0c-49a3-9b54-6accba23c9eb",
+      "id": "5daa85c9-2e15-481a-9851-9e87f60e6a3e",
       "kind": "pick_chore",
       "status": "open",
-      "session_id": "efa82723-be7b-4d13-a225-07dca6cb8c0d",
+      "session_id": "4fac0f63-142a-4cd6-bcad-93ba7952e773",
       "alert": "normal",
       "text": "Which chore when it's time?",
       "options": [
@@ -3026,14 +3033,14 @@
       "changes": [],
       "allow_text": true,
       "reasons": [],
-      "created_at": "2026-12-26T17:51:51Z",
-      "expires_at": "2026-12-26T17:56:51Z"
+      "created_at": "2026-12-26T17:52:03Z",
+      "expires_at": "2026-12-26T17:57:03Z"
      },
      {
-      "id": "4d0f51c6-2874-40f7-814b-4d87d228246b",
+      "id": "1b6437dd-f397-4340-91cb-da35ceb606a5",
       "kind": "time_up",
       "status": "open",
-      "session_id": "efa82723-be7b-4d13-a225-07dca6cb8c0d",
+      "session_id": "4fac0f63-142a-4cd6-bcad-93ba7952e773",
       "alert": "ring",
       "text": "Pause for Dishes, then come back.",
       "options": [
@@ -3075,14 +3082,14 @@
       "changes": [],
       "allow_text": false,
       "reasons": [],
-      "created_at": "2026-12-26T17:51:51Z",
-      "expires_at": "2026-12-26T18:56:51Z"
+      "created_at": "2026-12-26T17:52:03Z",
+      "expires_at": "2026-12-26T18:57:03Z"
      },
      {
-      "id": "e20d7001-7ca2-499b-b0d2-714ca9a77715",
+      "id": "91fb043e-2363-400c-92a3-21701710ce36",
       "kind": "after_blocker",
       "status": "open",
-      "session_id": "efa82723-be7b-4d13-a225-07dca6cb8c0d",
+      "session_id": "4fac0f63-142a-4cd6-bcad-93ba7952e773",
       "alert": "normal",
       "text": "Dishes now, or in 1 or 2 hours?",
       "options": [
@@ -3103,11 +3110,11 @@
       "changes": [],
       "allow_text": false,
       "reasons": [],
-      "created_at": "2026-12-26T18:51:53Z",
-      "expires_at": "2026-12-26T19:51:53Z"
+      "created_at": "2026-12-26T18:52:05Z",
+      "expires_at": "2026-12-26T19:52:05Z"
      },
      {
-      "id": "b01a16b2-fdf7-44af-bb5f-debfc0fa6657",
+      "id": "9a87ffe6-06f7-4846-a4b5-f500f5f33cb0",
       "kind": "tiny_task",
       "status": "open",
       "session_id": null,
@@ -3148,11 +3155,11 @@
       "changes": [],
       "allow_text": false,
       "reasons": [],
-      "created_at": "2026-12-26T19:21:53Z",
-      "expires_at": "2026-12-26T20:21:53Z"
+      "created_at": "2026-12-26T19:22:05Z",
+      "expires_at": "2026-12-26T20:22:05Z"
      },
      {
-      "id": "2346d87c-a4d8-4fd4-a3c3-1a595ae9f2de",
+      "id": "3f6c961d-7bfe-4e2f-bea7-388046c6e9fb",
       "kind": "notice",
       "status": "open",
       "session_id": null,
@@ -3168,11 +3175,11 @@
       "changes": [],
       "allow_text": false,
       "reasons": [],
-      "created_at": "2026-12-26T19:22:53Z",
+      "created_at": "2026-12-26T19:23:05Z",
       "expires_at": null
      },
      {
-      "id": "7bdea050-2208-4513-a470-975dd54c6355",
+      "id": "9d7b36fa-aa42-467e-b0ef-5afd93170f44",
       "kind": "deadline",
       "status": "open",
       "session_id": null,
@@ -3217,11 +3224,11 @@
       "changes": [],
       "allow_text": false,
       "reasons": [],
-      "created_at": "2026-12-26T22:22:53Z",
-      "expires_at": "2026-12-27T22:22:53Z"
+      "created_at": "2026-12-26T22:23:05Z",
+      "expires_at": "2026-12-27T22:23:05Z"
      },
      {
-      "id": "6b3b23ca-3c9f-4158-8c87-07328029fbb5",
+      "id": "4e88bb95-3988-42d4-8235-271a27b6e2b5",
       "kind": "morning",
       "status": "open",
       "session_id": null,
@@ -3302,7 +3309,7 @@
       "changes": [],
       "allow_text": false,
       "reasons": [],
-      "created_at": "2026-12-27T16:22:54Z",
+      "created_at": "2026-12-27T16:23:06Z",
       "expires_at": "2026-12-28T05:00:00Z"
      }
     ]
@@ -3314,7 +3321,60 @@
    "reply": {
     "questions": [
      {
-      "id": "49a0d5cc-afae-48e1-adc6-4828cbdb95dc",
+      "id": "e6f8ad85-f610-4920-a049-8a85e57e71db",
+      "kind": "nudge",
+      "status": "answered",
+      "session_id": null,
+      "alert": "normal",
+      "text": "Start dishes?",
+      "options": [
+       {
+        "id": "doing",
+        "label": "Doing it"
+       },
+       {
+        "id": "snooze",
+        "label": "Snooze"
+       },
+       {
+        "id": "not_this",
+        "label": "Not this"
+       },
+       {
+        "id": "another",
+        "label": "Something else"
+       }
+      ],
+      "tasks": [
+       {
+        "gid": "4",
+        "name": "Dishes",
+        "minutes": 15,
+        "minutes_done": 0,
+        "due_on": "2026-12-26",
+        "first_due_on": "2026-12-26",
+        "url": "https://app.asana.com/0/0/4",
+        "blocked": false,
+        "can_start": true,
+        "at_home": true,
+        "self_running": true,
+        "subtasks": [],
+        "pick": {
+         "label": "Dishes",
+         "minutes": 15,
+         "subtask": null,
+         "block_minutes": null
+        }
+       }
+      ],
+      "changes": [],
+      "allow_text": false,
+      "reasons": [],
+      "created_at": "2026-12-26T17:00:33Z",
+      "expires_at": "2026-12-26T18:00:33Z"
+     },
+     {
+      "id": "a52b33ae-2c76-443a-aa7b-adb02e8c0793",
       "kind": "brief",
       "status": "expired",
       "session_id": null,
@@ -3434,64 +3494,11 @@
       "changes": [],
       "allow_text": false,
       "reasons": [],
-      "created_at": "2026-12-26T01:21:20Z",
+      "created_at": "2026-12-26T02:25:32Z",
       "expires_at": "2026-12-26T05:00:00Z"
      },
      {
-      "id": "b94c5ea9-4695-44cd-b31a-0fc0e3db8f41",
-      "kind": "nudge",
-      "status": "answered",
-      "session_id": null,
-      "alert": "normal",
-      "text": "Start dishes?",
-      "options": [
-       {
-        "id": "doing",
-        "label": "Doing it"
-       },
-       {
-        "id": "snooze",
-        "label": "Snooze"
-       },
-       {
-        "id": "not_this",
-        "label": "Not this"
-       },
-       {
-        "id": "another",
-        "label": "Something else"
-       }
-      ],
-      "tasks": [
-       {
-        "gid": "4",
-        "name": "Dishes",
-        "minutes": 15,
-        "minutes_done": 0,
-        "due_on": "2026-12-26",
-        "first_due_on": "2026-12-26",
-        "url": "https://app.asana.com/0/0/4",
-        "blocked": false,
-        "can_start": true,
-        "at_home": true,
-        "self_running": true,
-        "subtasks": [],
-        "pick": {
-         "label": "Dishes",
-         "minutes": 15,
-         "subtask": null,
-         "block_minutes": null
-        }
-       }
-      ],
-      "changes": [],
-      "allow_text": false,
-      "reasons": [],
-      "created_at": "2026-12-26T17:00:20Z",
-      "expires_at": "2026-12-26T18:00:20Z"
-     },
-     {
-      "id": "7bdea050-2208-4513-a470-975dd54c6355",
+      "id": "9d7b36fa-aa42-467e-b0ef-5afd93170f44",
       "kind": "deadline",
       "status": "replaced",
       "session_id": null,
@@ -3536,11 +3543,11 @@
       "changes": [],
       "allow_text": false,
       "reasons": [],
-      "created_at": "2026-12-26T22:22:53Z",
-      "expires_at": "2026-12-27T22:22:53Z"
+      "created_at": "2026-12-26T22:23:05Z",
+      "expires_at": "2026-12-27T22:23:05Z"
      },
      {
-      "id": "a5cec293-6dfa-47cc-ae00-90c603d7be24",
+      "id": "c61706ca-d0a2-46fe-980d-272476d77480",
       "kind": "workflow",
       "status": "replaced",
       "session_id": null,
@@ -3564,11 +3571,11 @@
       "changes": [],
       "allow_text": false,
       "reasons": [],
-      "created_at": "2026-12-26T17:51:20Z",
+      "created_at": "2026-12-26T17:51:33Z",
       "expires_at": null
      },
      {
-      "id": "6b3b23ca-3c9f-4158-8c87-07328029fbb5",
+      "id": "4e88bb95-3988-42d4-8235-271a27b6e2b5",
       "kind": "morning",
       "status": "answered",
       "session_id": null,
@@ -3649,11 +3656,11 @@
       "changes": [],
       "allow_text": false,
       "reasons": [],
-      "created_at": "2026-12-27T16:22:54Z",
+      "created_at": "2026-12-27T16:23:06Z",
       "expires_at": "2026-12-28T05:00:00Z"
      },
      {
-      "id": "2346d87c-a4d8-4fd4-a3c3-1a595ae9f2de",
+      "id": "3f6c961d-7bfe-4e2f-bea7-388046c6e9fb",
       "kind": "notice",
       "status": "open",
       "session_id": null,
@@ -3669,11 +3676,11 @@
       "changes": [],
       "allow_text": false,
       "reasons": [],
-      "created_at": "2026-12-26T19:22:53Z",
+      "created_at": "2026-12-26T19:23:05Z",
       "expires_at": null
      },
      {
-      "id": "b01a16b2-fdf7-44af-bb5f-debfc0fa6657",
+      "id": "9a87ffe6-06f7-4846-a4b5-f500f5f33cb0",
       "kind": "tiny_task",
       "status": "answered",
       "session_id": null,
@@ -3714,11 +3721,11 @@
       "changes": [],
       "allow_text": false,
       "reasons": [],
-      "created_at": "2026-12-26T19:21:53Z",
-      "expires_at": "2026-12-26T20:21:53Z"
+      "created_at": "2026-12-26T19:22:05Z",
+      "expires_at": "2026-12-26T20:22:05Z"
      },
      {
-      "id": "c759e01f-f83f-4305-b0a3-4d6f1479eb60",
+      "id": "451bbb8e-7004-445b-9c39-a619e85f40bb",
       "kind": "blocked_by",
       "status": "answered",
       "session_id": null,
@@ -3775,14 +3782,14 @@
       "changes": [],
       "allow_text": true,
       "reasons": [],
-      "created_at": "2026-12-26T17:00:20Z",
-      "expires_at": "2026-12-26T17:01:20Z"
+      "created_at": "2026-12-26T17:00:33Z",
+      "expires_at": "2026-12-26T17:01:33Z"
      },
      {
-      "id": "611880e0-b327-4a71-b0f1-5d05bda5947b",
+      "id": "5439f412-0f7f-4ac5-94af-271ad235d4db",
       "kind": "how_long",
       "status": "answered",
-      "session_id": "efa82723-be7b-4d13-a225-07dca6cb8c0d",
+      "session_id": "4fac0f63-142a-4cd6-bcad-93ba7952e773",
       "alert": "normal",
       "text": "Playing A game. How long?",
       "options": [
@@ -3803,11 +3810,11 @@
       "changes": [],
       "allow_text": false,
       "reasons": [],
-      "created_at": "2026-12-26T17:51:51Z",
-      "expires_at": "2026-12-26T17:56:51Z"
+      "created_at": "2026-12-26T17:52:03Z",
+      "expires_at": "2026-12-26T17:57:03Z"
      },
      {
-      "id": "e8be6882-0b9d-469b-99a8-df930e46d710",
+      "id": "9d55fb36-3e20-49d8-ad0c-a559d041123c",
       "kind": "in_progress",
       "status": "answered",
       "session_id": null,
@@ -3855,14 +3862,14 @@
       "changes": [],
       "allow_text": false,
       "reasons": [],
-      "created_at": "2026-12-26T17:22:50Z",
-      "expires_at": "2026-12-26T18:37:50Z"
+      "created_at": "2026-12-26T17:23:03Z",
+      "expires_at": "2026-12-26T18:38:03Z"
      },
      {
-      "id": "e20d7001-7ca2-499b-b0d2-714ca9a77715",
+      "id": "91fb043e-2363-400c-92a3-21701710ce36",
       "kind": "after_blocker",
       "status": "answered",
-      "session_id": "efa82723-be7b-4d13-a225-07dca6cb8c0d",
+      "session_id": "4fac0f63-142a-4cd6-bcad-93ba7952e773",
       "alert": "normal",
       "text": "Dishes now, or in 1 or 2 hours?",
       "options": [
@@ -3883,14 +3890,14 @@
       "changes": [],
       "allow_text": false,
       "reasons": [],
-      "created_at": "2026-12-26T18:51:53Z",
-      "expires_at": "2026-12-26T19:51:53Z"
+      "created_at": "2026-12-26T18:52:05Z",
+      "expires_at": "2026-12-26T19:52:05Z"
      },
      {
-      "id": "f7bb753f-bd92-400d-9181-9526ff1f5d47",
+      "id": "3220c8d9-9e2f-4ae2-83a8-ead2267c05ed",
       "kind": "time_up",
       "status": "replaced",
-      "session_id": "efa82723-be7b-4d13-a225-07dca6cb8c0d",
+      "session_id": "4fac0f63-142a-4cd6-bcad-93ba7952e773",
       "alert": "ring",
       "text": "Pause for Dishes, then come back.",
       "options": [
@@ -3932,14 +3939,14 @@
       "changes": [],
       "allow_text": false,
       "reasons": [],
-      "created_at": "2026-12-26T17:51:51Z",
-      "expires_at": "2026-12-26T18:56:51Z"
+      "created_at": "2026-12-26T17:52:03Z",
+      "expires_at": "2026-12-26T18:57:03Z"
      },
      {
-      "id": "c8a80a92-1c0c-49a3-9b54-6accba23c9eb",
+      "id": "5daa85c9-2e15-481a-9851-9e87f60e6a3e",
       "kind": "pick_chore",
       "status": "answered",
-      "session_id": "efa82723-be7b-4d13-a225-07dca6cb8c0d",
+      "session_id": "4fac0f63-142a-4cd6-bcad-93ba7952e773",
       "alert": "normal",
       "text": "Which chore when it's time?",
       "options": [
@@ -3973,11 +3980,11 @@
       "changes": [],
       "allow_text": true,
       "reasons": [],
-      "created_at": "2026-12-26T17:51:51Z",
-      "expires_at": "2026-12-26T17:56:51Z"
+      "created_at": "2026-12-26T17:52:03Z",
+      "expires_at": "2026-12-26T17:57:03Z"
      },
      {
-      "id": "246586f1-9b90-46c9-b7c2-76203dab397c",
+      "id": "01625483-4cff-4e3d-9803-cfe58f20ac49",
       "kind": "timer",
       "status": "open",
       "session_id": null,
@@ -3993,7 +4000,7 @@
       "changes": [],
       "allow_text": false,
       "reasons": [],
-      "created_at": "2026-12-26T17:20:50Z",
+      "created_at": "2026-12-26T17:21:03Z",
       "expires_at": null
      }
     ]
@@ -4010,11 +4017,11 @@
     },
     "quiet_now": true,
     "nudges_today": 0,
-    "nudge_cap": 6,
+    "nudge_cap": 1000,
     "nudge_engine": "rules",
     "asana": {
      "on": true,
-     "last_sync": "2026-12-27T21:22:54Z",
+     "last_sync": "2026-12-28T03:53:06Z",
      "failures": 0
     },
     "pushes": "on",
@@ -4032,7 +4039,7 @@
       "part": "app",
       "device": "main",
       "version": 42,
-      "seen_at": "2026-12-26T17:00:20Z"
+      "seen_at": "2026-12-26T17:00:33Z"
      }
     ]
    }
@@ -4245,19 +4252,19 @@
     ],
     "adding": [
      {
-      "id": "c61c9bae-f739-4b37-9371-be72069c97da",
+      "id": "3d4d8770-9fb0-4a91-90bf-32318c15c23a",
       "name": "Sweep the porch",
       "minutes": 10
      },
      {
-      "id": "850b4489-2c0c-4f20-a7fe-72841beedc46",
+      "id": "6cc0b2d0-244b-42ff-a889-4d3547c2ebb6",
       "name": "Call the plumber",
       "minutes": null
      }
     ],
     "refused": [
      {
-      "id": "9ab1ff54-0d41-4376-a7de-ecb72e1d37f3",
+      "id": "11f15252-27c9-48ea-8ed5-01ee957cdaee",
       "name": "Mow the lawn",
       "minutes": 45
      }
@@ -4269,9 +4276,9 @@
    "status": 200,
    "reply": {
     "session": {
-     "id": "2fdf6e88-1adc-4ca4-ad16-ace6828e5aad",
+     "id": "87239dc0-eb16-46cd-a4b9-6de5c4d70c77",
      "kind": "video",
-     "started_at": "2026-12-28T19:22:55Z",
+     "started_at": "2026-12-28T19:23:07Z",
      "state": "playing",
      "heads_up_at": null,
      "ring_at": null,
@@ -4280,10 +4287,10 @@
      "snoozes_left": 0
     },
     "question": {
-     "id": "d8f50399-4ef3-428c-bae5-abf049b63750",
+     "id": "b4944b2b-37ed-4bb1-b9d9-5647e864b2ab",
      "kind": "how_long",
      "status": "open",
-     "session_id": "2fdf6e88-1adc-4ca4-ad16-ace6828e5aad",
+     "session_id": "87239dc0-eb16-46cd-a4b9-6de5c4d70c77",
      "alert": "normal",
      "text": "Watching youtube.com. How long?",
      "options": [
@@ -4304,8 +4311,8 @@
      "changes": [],
      "allow_text": false,
      "reasons": [],
-     "created_at": "2026-12-28T19:37:56Z",
-     "expires_at": "2026-12-28T19:42:56Z"
+     "created_at": "2026-12-28T19:38:07Z",
+     "expires_at": "2026-12-28T19:43:07Z"
     }
    }
   },
@@ -4324,7 +4331,7 @@
    "reply": {
     "session": null,
     "question": {
-     "id": "e8147b79-107f-4e14-892a-c45f4735720d",
+     "id": "4fc67cdd-c504-4bd3-af44-2914d80e1f5a",
      "kind": "deadline",
      "status": "open",
      "session_id": null,
@@ -4369,8 +4376,8 @@
      "changes": [],
      "allow_text": false,
      "reasons": [],
-     "created_at": "2026-12-27T20:22:54Z",
-     "expires_at": "2026-12-28T20:22:54Z"
+     "created_at": "2026-12-27T20:23:06Z",
+     "expires_at": "2026-12-28T20:23:06Z"
     }
    }
   },
@@ -4379,9 +4386,9 @@
    "status": 200,
    "reply": {
     "session": {
-     "id": "83686b6f-7783-4063-88ee-14ba2bbb9122",
+     "id": "e7149e65-2aa2-46e1-950f-10db60fa99fd",
      "kind": "video",
-     "started_at": "2026-12-28T19:37:56Z",
+     "started_at": "2026-12-28T19:38:07Z",
      "state": "playing",
      "heads_up_at": null,
      "ring_at": null,
@@ -4390,10 +4397,10 @@
      "snoozes_left": 0
     },
     "question": {
-     "id": "e1702aaa-b7c6-486c-860a-8891b82ba47f",
+     "id": "9c6b7710-ea08-4321-8863-153f505e9908",
      "kind": "how_long",
      "status": "open",
-     "session_id": "83686b6f-7783-4063-88ee-14ba2bbb9122",
+     "session_id": "e7149e65-2aa2-46e1-950f-10db60fa99fd",
      "alert": "normal",
      "text": "Watching youtube.com. How long?",
      "options": [
@@ -4414,8 +4421,8 @@
      "changes": [],
      "allow_text": false,
      "reasons": [],
-     "created_at": "2026-12-28T20:37:57Z",
-     "expires_at": "2026-12-28T20:42:57Z"
+     "created_at": "2026-12-28T20:38:08Z",
+     "expires_at": "2026-12-28T20:43:08Z"
     }
    }
   },
@@ -4425,13 +4432,13 @@
    "reply": {
     "status": "accepted",
     "session": {
-     "id": "83686b6f-7783-4063-88ee-14ba2bbb9122",
+     "id": "e7149e65-2aa2-46e1-950f-10db60fa99fd",
      "kind": "video",
-     "started_at": "2026-12-28T19:37:56Z",
+     "started_at": "2026-12-28T19:38:07Z",
      "state": "playing",
-     "heads_up_at": "2026-12-28T21:27:57Z",
-     "ring_at": "2026-12-28T21:37:57Z",
-     "ring_question_id": "0b4fa345-ad59-4b2b-91fd-cad928ee25b7",
+     "heads_up_at": "2026-12-28T21:28:08Z",
+     "ring_at": "2026-12-28T21:38:08Z",
+     "ring_question_id": "4f1542aa-a435-4780-a508-fdcff332080b",
      "chore": {
       "gid": "94",
       "name": "Pay rent"
@@ -4439,10 +4446,10 @@
      "snoozes_left": 2
     },
     "question": {
-     "id": "fef975f3-4d59-49e5-bcb8-3df3a1275a67",
+     "id": "8eaaa419-240d-485c-b0ee-57b12236fbdd",
      "kind": "pick_chore",
      "status": "open",
-     "session_id": "83686b6f-7783-4063-88ee-14ba2bbb9122",
+     "session_id": "e7149e65-2aa2-46e1-950f-10db60fa99fd",
      "alert": "normal",
      "text": "Which chore when it's time?",
      "options": [
@@ -4536,8 +4543,8 @@
      "changes": [],
      "allow_text": true,
      "reasons": [],
-     "created_at": "2026-12-28T20:37:57Z",
-     "expires_at": "2026-12-28T20:42:57Z"
+     "created_at": "2026-12-28T20:38:08Z",
+     "expires_at": "2026-12-28T20:43:08Z"
     }
    }
   },
@@ -4546,13 +4553,13 @@
    "status": 200,
    "reply": {
     "session": {
-     "id": "83686b6f-7783-4063-88ee-14ba2bbb9122",
+     "id": "e7149e65-2aa2-46e1-950f-10db60fa99fd",
      "kind": "video",
-     "started_at": "2026-12-28T19:37:56Z",
+     "started_at": "2026-12-28T19:38:07Z",
      "state": "playing",
-     "heads_up_at": "2026-12-28T21:27:57Z",
-     "ring_at": "2026-12-28T21:37:57Z",
-     "ring_question_id": "0b4fa345-ad59-4b2b-91fd-cad928ee25b7",
+     "heads_up_at": "2026-12-28T21:28:08Z",
+     "ring_at": "2026-12-28T21:38:08Z",
+     "ring_question_id": "4f1542aa-a435-4780-a508-fdcff332080b",
      "chore": {
       "gid": "94",
       "name": "Pay rent"
@@ -4560,10 +4567,10 @@
      "snoozes_left": 2
     },
     "question": {
-     "id": "fef975f3-4d59-49e5-bcb8-3df3a1275a67",
+     "id": "8eaaa419-240d-485c-b0ee-57b12236fbdd",
      "kind": "pick_chore",
      "status": "open",
-     "session_id": "83686b6f-7783-4063-88ee-14ba2bbb9122",
+     "session_id": "e7149e65-2aa2-46e1-950f-10db60fa99fd",
      "alert": "normal",
      "text": "Which chore when it's time?",
      "options": [
@@ -4657,8 +4664,8 @@
      "changes": [],
      "allow_text": true,
      "reasons": [],
-     "created_at": "2026-12-28T20:37:57Z",
-     "expires_at": "2026-12-28T20:42:57Z"
+     "created_at": "2026-12-28T20:38:08Z",
+     "expires_at": "2026-12-28T20:43:08Z"
     }
    }
   }
