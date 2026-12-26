@@ -775,7 +775,8 @@ class ConnectedTest {
                 screen.onActivity { a -> found = names.map { name -> a.window.decorView.all().firstOrNull { it.contentDescription == name } } }
                 return found
             }
-            eventually { null !in rows() }
+            eventually { null !in rows() && nudge.openChores().size == 3 }   // your list comes a moment before its chores
+            ShadowLooper.idleMainLooper()
             val before = rows()
             val reachedAt = nudge.assistant.state.value.reachedAt
             nudge.sync()
