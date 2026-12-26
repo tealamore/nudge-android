@@ -140,7 +140,7 @@
     <string name="engine_shadow">Simple rules, while it learns</string>
     <string name="engine_learned">What it has learned</string>
     <string name="status">Status</string>
-    <string name="status_nudges">Nudges today: %1$d of at most %2$d</string>
+    <string name="status_nudges">Nudges today: %1$d</string>
     <string name="status_quiet">Quiet hours right now</string>
     <string name="status_asana">Asana last copied: %1$s</string>
     <string name="status_asana_never">Asana hasn\'t been copied yet</string>
