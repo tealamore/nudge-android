@@ -116,10 +116,13 @@ class Home(
         synchronized(checking) {
             if (!state.value.isSet) return
             val home = place() ?: return forget()   // the phone can't open it any more, so it has to be set again
-            // In the background Android rarely looks anew, so a place from a while ago is good enough, but none from
-            // before you last left or came back.
-            val ago = state.value.since?.let { Duration.between(it, now()) }?.coerceIn(Duration.ZERO, RECENT) ?: Fence.NOW
-            if (watch(home)) near(home, ago)?.let { heard(it) }
+            if (!watch(home)) return
+            // A place from before you last left or came back says nothing about now.
+            val changed = state.value.since?.let { Duration.between(it, now()) }?.coerceAtLeast(Duration.ZERO) ?: RECENT
+            val atHome = near(home, minOf(changed, Fence.NOW))
+                // In the background Android rarely looks anew. Then one from a while ago is good enough.
+                ?: if (changed > Fence.NOW) near(home, minOf(changed, RECENT)) else null
+            if (atHome != null) heard(atHome)
         }
     }
 

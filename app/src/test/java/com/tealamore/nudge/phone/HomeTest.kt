@@ -120,18 +120,32 @@ class HomeTest {
 
     @Test
     fun `it makes do with a place from a while ago, but none from before you left`() {
+        fun looksBack(): List<Duration> = fence.asked.also { fence.asked.clear(); home.check() }.toList()
+        val now = Duration.ofSeconds(30)
         home.setHere()
-        assertEquals(Duration.ofSeconds(30), fence.ago)
+        val there = fence.here
+        fence.here = null   // it's in the background, and Android doesn't look anew
+        fence.recently = there
         pass(60)
-        home.check()
-        assertEquals(Duration.ofMinutes(10), fence.ago)
+        assertEquals(listOf(now, Duration.ofMinutes(10)), looksBack())
+        assertEquals("that's as good as looking", this.now, state.checkedAt)
         home.heard(false)
         pass(4)
+        assertEquals(listOf(now, Duration.ofMinutes(4)), looksBack())
+        home.heard(false)
+        this.now -= Duration.ofMinutes(60)   // the phone's clock was put back
+        assertEquals("nothing to go by", listOf(Duration.ZERO), looksBack())
+        assertTrue(state.isOut)
+    }
+
+    @Test
+    fun `where the phone is now counts for more than where it was`() {
+        home.setHere()
+        fence.recently = fence.here
+        fence.here = Place(13.0, -98.0)   // the watch missed that you left
+        pass(5)
         home.check()
-        assertEquals(Duration.ofMinutes(4), fence.ago)
-        now -= Duration.ofMinutes(60)   // the phone's clock was put back
-        home.check()
-        assertEquals(Duration.ZERO, fence.ago)
+        assertTrue(state.isOut)
     }
 
     @Test
