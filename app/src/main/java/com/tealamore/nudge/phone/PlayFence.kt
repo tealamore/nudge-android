@@ -17,6 +17,7 @@ import com.google.android.gms.location.LocationServices
 import com.google.android.gms.location.Priority
 import com.google.android.gms.tasks.Tasks
 import com.tealamore.nudge.NudgeApp
+import java.time.Duration
 import java.util.concurrent.ExecutionException
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.TimeoutException
@@ -34,11 +35,11 @@ class PlayFence(private val context: Context) : Fence {
     private fun granted(permission: String) = context.checkSelfPermission(permission) == PackageManager.PERMISSION_GRANTED
 
     @SuppressLint("MissingPermission")
-    override fun here(): Place? {
+    override fun here(ago: Duration): Place? {
         if (!precise) return null
         val request = CurrentLocationRequest.Builder()
             .setPriority(Priority.PRIORITY_HIGH_ACCURACY)
-            .setMaxUpdateAgeMillis(FRESH_MILLIS)
+            .setMaxUpdateAgeMillis(ago.toMillis())
             .setDurationMillis(TimeUnit.SECONDS.toMillis(LONGEST_LOOK))
             .build()
         val found = try {
@@ -95,7 +96,6 @@ class PlayFence(private val context: Context) : Fence {
 
         const val RADIUS_METERS = Home.NEAR_METERS.toFloat()
         const val NOTICE_WITHIN_MILLIS = 60_000
-        const val FRESH_MILLIS = 30_000L
         const val LONGEST_LOOK = 20L
     }
 }

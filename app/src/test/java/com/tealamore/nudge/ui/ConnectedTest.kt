@@ -550,7 +550,7 @@ class ConnectedTest {
         ActivityScenario.launch(MainActivity::class.java).use { screen ->
             eventually { out in screen.reads() }
             screen.onActivity { it.findViewById<View>(R.id.imHome).performClick() }
-            eventually { out !in screen.reads() && "\"at_home\":true" in fake.home.last() }
+            eventually { out !in screen.reads() && "\"at_home\":true" in fake.home.lastOrNull().orEmpty() }
             assertNull("the phone agrees", ShadowToast.getTextOfLatestToast())
             fence.here = null
             nudge.onFence(false)
@@ -567,7 +567,7 @@ class ConnectedTest {
         setHome()
         nudge.onFence(false)
         nudge.restore()
-        eventually { nudge.home.state.value.atHome == true && "\"at_home\":true" in fake.home.last() }
+        eventually { nudge.home.state.value.atHome == true && "\"at_home\":true" in fake.home.lastOrNull().orEmpty() }
     }
 
     @Test

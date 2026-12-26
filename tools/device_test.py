@@ -593,6 +593,7 @@ def starts_a_task_and_knows_whether_you_are_home():
             print(f"    Google's watch noticed after {time.time() - left:.0f} seconds", flush=True)
         else:   # an emulator lies still, and Google then looks less and less often
             print("    Google's watch said nothing for 3 minutes, so the app looks itself, as it does after an update", flush=True)
+            open_app()   # an emulator finds its place only for an app that's in front
             become_root()
             sh(f"am broadcast -a android.intent.action.MY_PACKAGE_REPLACED -n {APP}/com.tealamore.nudge.phone.RestartReceiver")
             stop_being_root()

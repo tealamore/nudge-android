@@ -51,8 +51,8 @@ interface Fence {
     /** Whether you allow the app to know where the phone is, also while it's closed. */
     val allowed: Boolean
 
-    /** Where the phone is now, or null when it can't tell well enough. Blocks. */
-    fun here(): Place?
+    /** Where the phone is, or was at most [ago], or null when it can't tell well enough. Blocks. */
+    fun here(ago: Duration = NOW): Place?
 
     /**
      * Says through [FenceReceiver] whether you're home: once now, and from then on when you leave or
@@ -61,6 +61,10 @@ interface Fence {
     fun watch(home: Place): Boolean
 
     fun stop()
+
+    companion object {
+        val NOW: Duration = Duration.ofSeconds(30)
+    }
 }
 
 /**
@@ -109,7 +113,10 @@ class Home(
         synchronized(checking) {
             if (!state.value.isSet) return
             val home = place() ?: return forget()   // the phone can't open it any more, so it has to be set again
-            if (watch(home)) near(home)?.let { heard(it) }
+            // In the background Android rarely looks anew, so a place from a while ago is good enough, but none from
+            // before you last left or came back.
+            val ago = state.value.since?.let { Duration.between(it, now()) }?.coerceIn(Duration.ZERO, RECENT) ?: Fence.NOW
+            if (watch(home)) near(home, ago)?.let { heard(it) }
         }
     }
 
@@ -122,15 +129,15 @@ class Home(
     /** You say you're home, and that counts. Returns whether the phone sees it too. Blocks. */
     fun correct(): Boolean {
         heard(true)
-        return place()?.let(::near) == true
+        return place()?.let { near(it, Fence.NOW) } == true
     }
 
     private fun watch(home: Place): Boolean =
         (fence().allowed && fence().watch(home)).also { if (!it) heard(null) }
 
     /** Whether the phone is at home now, or null when it's hard to say. */
-    private fun near(home: Place): Boolean? {
-        val meters = fence().here()?.metersTo(home) ?: return null
+    private fun near(home: Place, ago: Duration): Boolean? {
+        val meters = fence().here(ago)?.metersTo(home) ?: return null
         return if (meters <= NEAR_METERS) true else if (meters >= FAR_METERS) false else null
     }
 
@@ -160,5 +167,6 @@ class Home(
         const val NEAR_METERS = 150.0
         private const val FAR_METERS = 300.0
         private val OLD: Duration = Duration.ofMinutes(30)
+        private val RECENT: Duration = Duration.ofMinutes(10)
     }
 }

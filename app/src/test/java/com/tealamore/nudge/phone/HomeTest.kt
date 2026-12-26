@@ -118,6 +118,22 @@ class HomeTest {
     }
 
     @Test
+    fun `it makes do with a place from a while ago, but none from before you left`() {
+        home.setHere()
+        assertEquals(Duration.ofSeconds(30), fence.ago)
+        pass(60)
+        home.check()
+        assertEquals(Duration.ofMinutes(10), fence.ago)
+        home.heard(false)
+        pass(4)
+        home.check()
+        assertEquals(Duration.ofMinutes(4), fence.ago)
+        now -= Duration.ofMinutes(60)   // the phone's clock was put back
+        home.check()
+        assertEquals(Duration.ZERO, fence.ago)
+    }
+
+    @Test
     fun `how far it is, across the date line too`() {
         assertEquals(1112.0, Place(12.0, 10.0).metersTo(Place(12.01, 10.0)), 1.0)
         assertEquals(556.0, Place(60.0, 10.0).metersTo(Place(60.0, 10.01)), 1.0)
