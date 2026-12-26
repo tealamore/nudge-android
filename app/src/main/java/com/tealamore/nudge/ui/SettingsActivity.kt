@@ -81,7 +81,13 @@ class SettingsActivity : AppCompatActivity() {
         }
         binding.save.setOnClickListener { save() }
         binding.setHome.setOnClickListener { if (nudge.home.allowed) setHome() else askForLocation() }
-        binding.forgetHome.setOnClickListener { nudge.home.forget() }
+        binding.forgetHome.setOnClickListener {
+            binding.forgetHome.isEnabled = false
+            lifecycleScope.launch {
+                nudge.forgetHome().join()
+                binding.forgetHome.isEnabled = true
+            }
+        }
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) { nudge.home.state.collect(::showHome) }
         }

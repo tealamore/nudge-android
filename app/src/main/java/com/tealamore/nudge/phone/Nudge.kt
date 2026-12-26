@@ -242,6 +242,9 @@ class Nudge(
     /** You're home now. Returns whether the phone could tell where that is. */
     suspend fun setHome(): Boolean = withContext(Dispatchers.IO) { home.setHere() }
 
+    /** In the background, because it may have to wait for a check. It's done even if you leave the screen. */
+    fun forgetHome(): Job = background.launch { home.forget() }
+
     /** When you open the app. */
     fun checkHome(): Job = background.launch { home.checkIfOld() }
 

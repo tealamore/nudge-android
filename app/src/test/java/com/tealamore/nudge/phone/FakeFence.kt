@@ -8,6 +8,7 @@ class FakeFence(override var allowed: Boolean = true, var here: Place? = Place(1
     var last: Place? = null
     var fails = false
     var ago: Duration? = null
+    var whileWatching = {}
 
     override fun here(ago: Duration): Place? {
         this.ago = ago
@@ -16,6 +17,7 @@ class FakeFence(override var allowed: Boolean = true, var here: Place? = Place(1
 
     override fun watch(home: Place): Boolean {
         watched++
+        whileWatching()
         last = home
         return !fails
     }

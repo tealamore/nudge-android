@@ -617,7 +617,7 @@ class ConnectedTest {
             screen.onActivity { it.findViewById<View>(R.id.forgetHome).performClick() }
             eventually { "Not set" in screen.reads() && "Forget where home is" !in screen.reads() }
         }
-        assertEquals(listOf(WorkInfo.State.CANCELLED), planned())
+        eventually { planned() == listOf(WorkInfo.State.CANCELLED) }
         eventually { "\"at_home\":null" in fake.home.last() }
     }
 

@@ -98,10 +98,13 @@ class Home(
         }
     }
 
+    /** Waits for a check that's under way, so that it can't start a watch after this. Blocks. */
     fun forget() {
-        fence().stop()
-        vault().save(null)
-        change { HomeState(since = now()) }
+        synchronized(checking) {
+            fence().stop()
+            vault().save(null)
+            change { HomeState(since = now()) }
+        }
     }
 
     /**

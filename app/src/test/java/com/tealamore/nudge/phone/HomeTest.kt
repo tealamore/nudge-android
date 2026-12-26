@@ -15,6 +15,7 @@ import org.junit.rules.TemporaryFolder
 import java.io.File
 import java.time.Duration
 import java.time.Instant
+import kotlin.concurrent.thread
 
 /** Home or out, from what Android says about it, and where home is staying put. */
 class HomeTest {
@@ -209,6 +210,21 @@ class HomeTest {
         assertNull(home.news!!.whereabouts.atHome)
         home.heard(true)   // one that was on its way
         assertNull(state.atHome)
+    }
+
+    @Test
+    fun `forgetting it in the middle of a check leaves no watch behind`() {
+        home.setHere()
+        val forgetting = thread(start = false) { home.forget() }
+        fence.whileWatching = {
+            forgetting.start()
+            forgetting.join(200)   // it can't be done before the check is
+            assertTrue(state.isSet)
+        }
+        home.check()
+        forgetting.join()
+        assertNull(fence.last)
+        assertFalse(state.isSet)
     }
 
     @Test
