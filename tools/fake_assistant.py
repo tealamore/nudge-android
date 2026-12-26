@@ -30,6 +30,7 @@ def task(gid, name, minutes, first_due="2026-12-23", pick=None, blocked=False):
         "gid": gid, "name": name, "minutes": minutes, "minutes_done": 0, "due_on": "2026-12-23",
         "first_due_on": first_due, "url": f"https://app.asana.com/0/0/{gid}", "self_running": name == "Laundry", "subtasks": [],
         "pick": pick or {"label": name, "minutes": minutes, "subtask": None, "block_minutes": None}, "blocked": blocked,
+        "can_start": not blocked, "at_home": name == "Laundry",
     }
 
 
@@ -86,6 +87,8 @@ class FakeAssistant:
             {**task("106", "Hang the shelf", 45, first_due="2026-12-20", blocked=True), "pick": None},
         ]
         self.added = {}
+        self.started = []
+        self.home = []
         self.session = None
         self.ask(nudge())
 
@@ -122,10 +125,10 @@ class FakeAssistant:
             started = not self.workflows
             if started:
                 self.workflows.append({"id": "7", "kind": "laundry", "text": "Washing",
-                                       "due_at": now(plus=2400), "question_id": None})
+                                       "due_at": now(plus=2400), "waits_for_you": False, "question_id": None})
             return 200, {"started": started, "workflow": self.workflows[0]}
         if (method, path) == ("POST", "/v1/timers"):
-            timer = {"id": body["id"], "label": body["label"], "due_at": now(plus=body["minutes"] * 60)}
+            timer = {"id": body["id"], "label": body["label"], "due_at": now(plus=body["minutes"] * 60), "waits_for_you": False}
             return 200, {"timer": self.timers.setdefault(body["id"], timer)}
         if method == "DELETE" and len(parts) == 3 and parts[1] == "timers":
             return (204, None) if self.timers.pop(parts[2], None) else error(409, "too_late")
@@ -133,7 +136,7 @@ class FakeAssistant:
             return 200, {"rest_until": None, "quiet_hours": {"start": "22:30", "end": "08:30"}, "quiet_now": False,
                          "nudges_today": 0, "nudge_cap": 6, "nudge_engine": "rules",
                          "asana": {"on": True, "last_sync": now(), "failures": 0}, "weather_updated_at": None,
-                         "updates": "on", "pushes": "on", "versions": [
+                         "updates": "on", "pushes": "on", "at_home": None, "versions": [
                              {"part": "assistant", "device": None, "version": 1, "seen_at": None}]}
         if method == "GET" and path.startswith("/v1/updates/app?have="):
             if not self.build or self.build[0] <= int(path.split("=")[1]):
@@ -155,6 +158,12 @@ class FakeAssistant:
                     self.others.append({**new, "pick": None})
                 print("added:", json.dumps(body), flush=True)
             return 200, {"status": "added"}
+        if (method, path) == ("POST", "/v1/starts"):
+            return self.start(body)
+        if (method, path) == ("PUT", "/v1/home"):
+            self.home.append(body)
+            print("home:", json.dumps(body), flush=True)
+            return 204, None
         if (method, path) == ("PUT", "/v1/device"):
             self.devices.append(body["push_token"])
             return 204, None
@@ -171,6 +180,23 @@ class FakeAssistant:
             print("undone:", parts[2], flush=True)
             return 200, {"status": "undone"}
         return error(404, "no_such_path")
+
+    def start(self, body):
+        if body["id"] not in self.questions:
+            part = (body["task_gid"], body["subtask"])
+            found = [t for t in self.tasks + self.others if (t["gid"], (t["pick"] or {}).get("subtask")) == part]
+            if not found:
+                return error(409, "not_started")
+            for asked in self.questions.values():
+                if asked["status"] == "open" and asked["kind"] in ("nudge", "blocked_by", "in_progress"):
+                    asked["status"] = "replaced"
+            self.started.append(body)
+            print("started:", json.dumps(body), flush=True)
+            name = (found[0]["pick"] or {"label": found[0]["name"]})["label"]
+            self.ask(question("in_progress", f"Doing: {name}", [
+                ("completed", "Done"), ("stop", "Stop for now"), ("running", "It's running")],
+                id=body["id"], alert="silent", tasks=found))
+        return 200, {"question": self.questions[body["id"]]}
 
     def answer(self, question_id, body):
         asked = self.questions.get(question_id)

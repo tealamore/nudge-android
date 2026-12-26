@@ -10,6 +10,11 @@
     <uses-permission android:name="android.permission.VIBRATE" />
     <!-- Sets the alarm again after a restart. -->
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <!-- To know whether you're home, once you've said where that is in Settings. The place never leaves the phone. -->
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_BACKGROUND_LOCATION" />
+    <uses-feature android:name="android.hardware.location.gps" android:required="false" />
     <!-- Only to update itself. You still allow it once, as a source of apps. -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <uses-permission android:name="android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION" />
@@ -62,6 +67,10 @@
 
         <receiver
             android:name=".phone.AnswerReceiver"
+            android:exported="false" />
+
+        <receiver
+            android:name=".phone.FenceReceiver"
             android:exported="false" />
 
         <receiver

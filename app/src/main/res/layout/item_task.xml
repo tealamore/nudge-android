@@ -26,12 +26,21 @@
             android:textAppearance="?attr/textAppearanceBodyMedium" />
     </LinearLayout>
 
+    <!-- For one that you did without starting it first. -->
     <com.google.android.material.button.MaterialButton
-        android:id="@+id/complete"
+        android:id="@+id/tick"
+        style="@style/Widget.Material3.Button.TextButton"
+        android:layout_width="56dp"
+        android:layout_height="wrap_content"
+        android:minHeight="56dp"
+        android:text="@string/tick" />
+
+    <com.google.android.material.button.MaterialButton
+        android:id="@+id/action"
         style="@style/Widget.Material3.Button.TonalButton"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:layout_marginStart="8dp"
+        android:layout_marginStart="4dp"
         android:minHeight="56dp"
         android:text="@string/complete" />
 </LinearLayout>

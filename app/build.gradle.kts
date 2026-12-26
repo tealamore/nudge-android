@@ -74,6 +74,7 @@ dependencies {
     implementation(libs.okhttp)
     implementation(libs.androidx.work.runtime)
     implementation(libs.firebase.messaging)
+    implementation(libs.play.services.location)
 
     testImplementation(libs.junit)
     testImplementation(libs.robolectric)

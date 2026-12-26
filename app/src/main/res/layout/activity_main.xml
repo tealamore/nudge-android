@@ -53,6 +53,31 @@
                     android:layout_height="wrap_content"
                     android:orientation="vertical" />
 
+                <!-- Only while the phone thinks you're out, so a wrong one can be put right. -->
+                <LinearLayout
+                    android:id="@+id/outBar"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal"
+                    android:visibility="gone">
+
+                    <TextView
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:text="@string/you_are_out"
+                        android:textAppearance="?attr/textAppearanceBodyMedium" />
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/imHome"
+                        style="@style/Widget.Material3.Button.TextButton"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:minHeight="48dp"
+                        android:text="@string/im_home" />
+                </LinearLayout>
+
                 <TextView
                     android:id="@+id/link"
                     android:layout_width="match_parent"

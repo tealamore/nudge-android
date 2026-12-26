@@ -50,6 +50,9 @@
     <string name="problem_sound">Your phone\'s alarm sound is set to none, so breaks won\'t make a sound.</string>
     <string name="problem_volume">Your alarm volume is at zero, so breaks won\'t make a sound.</string>
 
+    <string name="problem_home">Nudge can\'t tell whether you\'re home. Under Permissions, set Location to Allow all the time, with Use precise location on.</string>
+    <string name="problem_location">Nudge can\'t tell whether you\'re home. Turn on Location, and Location Accuracy under Location services.</string>
+
     <string name="use_typed">Use what I typed</string>
     <string name="part_of_task">%1$s: %2$s</string>
     <string name="type_a_chore">Or type one</string>
@@ -87,6 +90,16 @@
     <string name="no_tasks">Nothing left on today\'s list.</string>
     <string name="complete">Complete</string>
     <string name="complete_task">Complete %1$s</string>
+    <string name="tick" translatable="false">✓</string>
+    <string name="start_task">Start %1$s</string>
+    <string name="done">Done</string>
+    <string name="done_with_task">Done with %1$s</string>
+    <string name="doing_it">doing it now</string>
+    <string name="you_are_out">You\'re out, so what\'s done at home isn\'t suggested.</string>
+    <string name="im_home">I\'m home</string>
+    <string name="home_disagrees">OK, you\'re home. The phone doesn\'t see it. If that keeps happening, set home again in Settings.</string>
+    <string name="for_when_home">for when you\'re home</string>
+    <string name="not_started">Your assistant couldn\'t start %1$s. It may be off your list by now.</string>
     <string name="completed_task">Completed: %1$s</string>
     <string name="not_completed">Your assistant didn\'t record %1$s as completed. Try it again from your list.</string>
     <string name="not_found">Your assistant couldn\'t find %1$s, so it isn\'t completed. It may have another name on your list now.</string>
@@ -98,6 +111,7 @@
 
     <string name="running_now">Running now</string>
     <string name="running_until">%1$s, until %2$s</string>
+    <string name="done_once_home">%1$s, done. Goes off once you\'re home</string>
     <string name="running_waits">%1$s, waiting for you</string>
     <string name="laundry">Laundry</string>
     <string name="start_laundry">Start laundry</string>
@@ -179,6 +193,23 @@
     <string name="address_not_private">The address has to start with https. Anything else would show your key to other people on the network.</string>
     <string name="key_missing">Type the key for the app</string>
     <string name="key_wrong">A key has no spaces or special letters</string>
+
+    <string name="home">Home</string>
+    <string name="home_note">Say where home is, and what\'s done at home isn\'t suggested while you\'re out. The place stays on this phone. Your assistant only hears whether you\'re home.</string>
+    <string name="home_unset">Not set</string>
+    <string name="home_in">Home is set, and you\'re there.</string>
+    <string name="home_out">Home is set, and you\'re out.</string>
+    <string name="home_unknown">Home is set, but the phone can\'t tell whether you\'re there. Turn on Location, and Location Accuracy under Location services.</string>
+    <string name="home_looking">Looking for where you are…</string>
+    <string name="home_not_found">The phone can\'t tell well enough where you are. Turn on Location and Wi-Fi, and try again near a window.</string>
+    <string name="home_not_allowed">Nudge can only tell with your precise location, allowed all the time. You can change that in the phone\'s settings for this app.</string>
+    <string name="home_set">I\'m home now</string>
+    <string name="home_move">Home is where I am now</string>
+    <string name="home_forget">Forget where home is</string>
+    <string name="home_ask_title">Nudge needs your location</string>
+    <string name="home_ask">Android asks twice: first allow your precise location while using the app, and then choose Allow all the time. That\'s only to notice when you leave home and come back, while the app is closed.</string>
+    <string name="next">Next</string>
+    <string name="open_settings">Open settings</string>
 
     <string name="break_timer">Break timer</string>
     <string name="in_minutes">For breaks that this phone plans by itself. All in minutes.</string>
