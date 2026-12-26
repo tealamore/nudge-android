@@ -109,7 +109,7 @@ class HomeTest {
         home.check()
         assertTrue(state.isOut)
         assertEquals("it couldn't tell, so there's nothing new", now - Duration.ofMinutes(180), home.news!!.checkedAt)
-        fence.here = Place(12.347, -98.765432)   // 150 meters, where the watch could say either
+        fence.here = Place(12.3475, -98.765432)   // 200 meters, where the watch could say either
         home.check()
         assertTrue(state.isOut)
         fence.here = Place(12.346, -98.765432)

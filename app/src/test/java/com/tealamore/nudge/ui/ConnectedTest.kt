@@ -544,6 +544,7 @@ class ConnectedTest {
         setHome()
         nudge.onFence(false)
         val out = "You're out, so what's done at home isn't suggested."
+        ShadowToast.reset()   // "Saved", from connecting
         ActivityScenario.launch(MainActivity::class.java).use { screen ->
             eventually { out in screen.reads() }
             screen.onActivity { it.findViewById<View>(R.id.imHome).performClick() }
