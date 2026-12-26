@@ -67,7 +67,7 @@ class FakeAssistant : AutoCloseable {
         {"rest_until": null, "quiet_hours": {"start": "22:30", "end": "08:30"}, "quiet_now": false,
          "nudges_today": 2, "nudge_cap": 6, "nudge_engine": "shadow",
          "asana": {"on": true, "last_sync": "2026-12-24T01:00:00Z", "failures": 0}, "weather_updated_at": null,
-         "updates": "on", "pushes": "on", "versions": [
+         "updates": "on", "pushes": "on", "at_home": null, "versions": [
             {"part": "assistant", "device": null, "version": 40, "seen_at": null},
             {"part": "app", "device": "main", "version": 41, "seen_at": "2026-12-24T00:50:00Z"},
             {"part": "watcher", "device": "laptop", "version": 38, "seen_at": "2026-12-24T00:55:00Z"},

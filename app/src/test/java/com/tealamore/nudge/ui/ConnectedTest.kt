@@ -555,6 +555,7 @@ class ConnectedTest {
     fun `where home is isn't in a file, a log or a call`() {
         connect()
         setHome()
+        eventually { fake.home.size == 1 }
         nudge.onFence(false)
         eventually { fake.home.size == 2 }
         val secret = listOf("12.34", "98.76")

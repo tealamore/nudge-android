@@ -94,6 +94,10 @@ def main():
     # A day at noon, so nothing is held back for quiet hours.
     home = it.now()
     it.later(((17 - home.hour) % 24) * 60 - home.minute)
+    # That can be the next day, and yesterday's tasks aren't suggested any more.
+    today = it.now().date().isoformat()
+    it.send("PUT", "/_dev/asana", {"tasks": [
+        {"gid": task["gid"], "due_on": today} for task in it.send("GET", "/_dev", key=None)[1]["asana_tasks"]]}, key=None)
     it.record("GET /v1/updates/app", "GET", "/v1/updates/app?have=41")
     it.record("GET /v1/updates/app", "GET", "/v1/updates/app?have=42")
     it.record("GET /v1/status", "GET", "/v1/status")
@@ -139,6 +143,24 @@ def main():
     it.later(2)
     it.record("DELETE /v1/completions/{id}", "DELETE", f"/v1/completions/{completion['id']}")
     it.record("POST /v1/completions", "POST", "/v1/completions", {**completion, "id": str(uuid.uuid4())})
+
+    # Home or out, and a task you start by yourself, until it asks whether you're still on it.
+    for at_home in (True, False, None):
+        it.record("PUT /v1/home", "PUT", "/v1/home", {"at_home": at_home, "since": text(it.now())})
+
+    def start(gid, pick):
+        return it.record("POST /v1/starts", "POST", "/v1/starts", {
+            "id": str(uuid.uuid4()), "task_gid": gid, "subtask": pick["subtask"], "block_minutes": pick["block_minutes"],
+            "started_at": text(it.now())}).get("question")
+
+    short = min((t for t in it.send("GET", "/v1/tasks")[1]["tasks"] if t["can_start"]), key=lambda t: t["pick"]["minutes"])
+    doing = start(short["gid"], short["pick"])
+    start("404", {"subtask": None, "block_minutes": None})
+    it.later(short["pick"]["minutes"] * 1.5 + 6)
+    (still,) = [q for q in it.send("GET", "/v1/questions?status=open")[1]["questions"] if q["kind"] == "in_progress"]
+    assert still["id"] != doing["id"], "It didn't ask whether you're still on it."
+    it.record("GET /v1/questions/{id}", "GET", f"/v1/questions/{still['id']}")
+    answer(it, answer(it, still, "going")["question"], "stop")
 
     # A game, from "How long?" to the ring and what's in the way.
     run, since = str(uuid.uuid4()), it.now()
