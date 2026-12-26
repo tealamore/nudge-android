@@ -7,12 +7,15 @@ class FakeFence(override var allowed: Boolean = true, var here: Place? = Place(1
     var watched = 0
     var last: Place? = null
     var fails = false
-    var ago: Duration? = null
+    val asked = mutableListOf<Duration>()
+
+    /** What Android still knows from a while ago, when it's something else. */
+    var recently: Place? = null
     var whileWatching = {}
 
     override fun here(ago: Duration): Place? {
-        this.ago = ago
-        return here
+        asked += ago
+        return if (ago > Fence.NOW) recently ?: here else here
     }
 
     override fun watch(home: Place): Boolean {
