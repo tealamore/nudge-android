@@ -7,6 +7,8 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.util.Log
+import com.google.android.gms.common.api.ApiException
 import com.google.android.gms.location.CurrentLocationRequest
 import com.google.android.gms.location.Geofence
 import com.google.android.gms.location.GeofencingEvent
@@ -66,8 +68,11 @@ class PlayFence(private val context: Context) : Fence {
             .setInitialTrigger(GeofencingRequest.INITIAL_TRIGGER_ENTER or GeofencingRequest.INITIAL_TRIGGER_EXIT)
             .addGeofence(around)
             .build()
-        // Location is off, say, or Play services is missing.
-        LocationServices.getGeofencingClient(context).addGeofences(request, intent()).addOnFailureListener { onFailure() }
+        LocationServices.getGeofencingClient(context).addGeofences(request, intent()).addOnFailureListener {
+            // Location is off, say, or Google's part of it. The number says which, and nothing about where.
+            Log.w("Nudge", "Nothing watches whether you're home: ${(it as? ApiException)?.statusCode ?: it.javaClass.simpleName}")
+            onFailure()
+        }
     }
 
     override fun stop() {

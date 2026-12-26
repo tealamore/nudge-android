@@ -62,7 +62,10 @@ enum class Problem(@StringRes val message: Int) {
                 val home = NudgeApp.nudge(context).home
                 if (home.state.value.isSet) {
                     if (!home.allowed) add(HOME_NOT_ALLOWED)
-                    else if (!context.getSystemService(LocationManager::class.java).isLocationEnabled) add(LOCATION_OFF)
+                    // Location can be on without Google's Location Accuracy, and then nothing watches.
+                    else if (home.state.value.atHome == null || !context.getSystemService(LocationManager::class.java).isLocationEnabled) {
+                        add(LOCATION_OFF)
+                    }
                 }
             }
         }

@@ -177,12 +177,13 @@ class StartingTest {
         fake.session = Session("g1", "game", SessionState.PLAYING, ringAt = now + Duration.ofMinutes(20), ringQuestionId = "ring-1", snoozesLeft = 2)
         assistant.sync()
         assertNotNull(state.nextRing)
-        fake.dropNext = 1
+        fake.dropNext = 1000
         assistant.start("s1", gym)
         assertEquals("Paused for Gym", doing.single().text)
         assertNull(state.nextRing)
         assertTrue(assistant.sync())
         assertNull(state.nextRing)
+        fake.dropNext = 0
         assistant.sync()
         assertEquals(SessionState.PAUSED, state.session?.state)
         assertNull(state.nextRing)
@@ -242,10 +243,11 @@ class StartingTest {
 
     @Test
     fun `it's told once it can be reached, and another assistant hears it anew`() {
-        fake.dropNext = 1
+        fake.dropNext = 1000
         home = news(false)
         assertTrue(assistant.sync())
         assertTrue(assistant.homeIsNews && fake.home.isEmpty())
+        fake.dropNext = 0
         assistant.sync()
         assertEquals(1, fake.home.size)
         assistant.forget()

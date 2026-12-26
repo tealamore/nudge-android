@@ -5,6 +5,7 @@ import android.app.AlarmManager
 import android.app.Notification
 import android.app.NotificationManager
 import android.content.Intent
+import android.location.LocationManager
 import android.util.Log
 import android.os.SystemClock
 import android.view.MotionEvent
@@ -555,6 +556,7 @@ class ConnectedTest {
     fun `where home is isn't in a file, a log or a call`() {
         connect()
         setHome()
+        eventually { fake.home.size == 1 }
         nudge.onFence(false)
         eventually { fake.home.size == 2 }
         val secret = listOf("12.34", "98.76")
@@ -602,6 +604,16 @@ class ConnectedTest {
         fence.allowed = false
         ActivityScenario.launch(MainActivity::class.java).use { screen ->
             eventually { screen.reads().any { it.startsWith("Nudge can't tell whether you're home. Under Permissions") } }
+        }
+        fence.allowed = true
+        app.getSystemService(LocationManager::class.java).let { shadowOf(it).setLocationEnabled(true) }
+        ActivityScenario.launch(MainActivity::class.java).use { screen ->
+            assertFalse("all is well", screen.reads().any { "whether you're home" in it })
+        }
+        fence.fails = true   // Google's Location Accuracy is off
+        nudge.home.check()
+        ActivityScenario.launch(MainActivity::class.java).use { screen ->
+            eventually { screen.reads().any { it.startsWith("Nudge can't tell whether you're home. Turn on Location") } }
         }
     }
 
