@@ -116,15 +116,26 @@ class Home(
         synchronized(checking) {
             if (!state.value.isSet) return
             val home = place() ?: return forget()   // the phone can't open it any more, so it has to be set again
-            if (!watch(home)) return
-            // A place from before you last left or came back says nothing about now.
-            val changed = state.value.since?.let { Duration.between(it, now()) }?.coerceAtLeast(Duration.ZERO) ?: RECENT
-            val atHome = near(home, minOf(changed, Fence.NOW))
-                // In the background Android rarely looks anew. Then one from a while ago is good enough.
-                ?: if (changed > Fence.NOW) near(home, minOf(changed, RECENT)) else null
-            if (atHome != null) heard(atHome)
+            // In the background Android rarely looks anew. Then a place from a while ago is good enough.
+            if (watch(home) && !look(home, Fence.NOW)) look(home, RECENT)
         }
     }
+
+    /**
+     * Goes by where the phone was at most [ago], but not by a place from before anyone last said whether you're home.
+     * Returns whether there's no need to look further back. Blocks.
+     */
+    private fun look(home: Place, ago: Duration): Boolean {
+        val since = state.value.since
+        val atHome = near(home, minOf(ago, quiet()))
+        // It can take a while. If Android's watch, or you, said meanwhile that you left or came back, that's newer.
+        if (atHome != null) heard(atHome) { it.since == since }
+        return atHome != null || quiet() <= ago
+    }
+
+    /** How long nobody has said whether you're home. */
+    private fun quiet(): Duration =
+        state.value.run { checkedAt ?: since }?.let { Duration.between(it, now()) }?.coerceAtLeast(Duration.ZERO) ?: RECENT
 
     /** When you open the app, if it's been a while or the phone couldn't tell. Blocks. */
     fun checkIfOld() {
@@ -147,10 +158,13 @@ class Home(
         return if (meters <= NEAR_METERS) true else if (meters >= FAR_METERS) false else null
     }
 
-    /** Android says that you're home, or out, or that it can't tell any more. */
-    fun heard(atHome: Boolean?) {
+    /** Android says that you're home, or out, or that it can't tell any more. It only counts while [asLongAs] holds. */
+    fun heard(atHome: Boolean?, asLongAs: (HomeState) -> Boolean = { true }) {
         if (!state.value.isSet) return
-        change { it.copy(atHome = atHome, since = if (it.atHome == atHome) it.since else now(), checkedAt = now()) }
+        change {
+            if (!asLongAs(it)) it
+            else it.copy(atHome = atHome, since = if (it.atHome == atHome) it.since else now(), checkedAt = now())
+        }
     }
 
     private fun place(): Place? {
@@ -161,6 +175,7 @@ class Home(
     @Synchronized
     private fun change(edit: (HomeState) -> HomeState) {
         val after = edit(_state.value)
+        if (after == _state.value) return
         saved.write(after)
         _state.value = after
         onChange()

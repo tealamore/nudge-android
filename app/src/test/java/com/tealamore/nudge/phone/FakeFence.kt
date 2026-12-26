@@ -12,9 +12,11 @@ class FakeFence(override var allowed: Boolean = true, var here: Place? = Place(1
     /** What Android still knows from a while ago, when it's something else. */
     var recently: Place? = null
     var whileWatching = {}
+    var whileLooking = {}
 
     override fun here(ago: Duration): Place? {
         asked += ago
+        whileLooking()
         return if (ago > Fence.NOW) recently ?: here else here
     }
 

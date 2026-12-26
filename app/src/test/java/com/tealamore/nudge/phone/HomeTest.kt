@@ -139,6 +139,47 @@ class HomeTest {
     }
 
     @Test
+    fun `a watch that says you're home during a look isn't put right by where you were`() {
+        home.setHere()
+        home.heard(false)
+        pass(180)
+        fence.recently = Place(13.0, -98.0)   // where you were a few minutes ago
+        fence.asked.clear()
+        for (found in listOf(null, Place(13.0, -98.0))) {   // the look finds nothing new, or is slower than the watch
+            fence.here = found
+            fence.whileLooking = {
+                fence.whileLooking = {}
+                pass(1)
+                home.heard(true)
+            }
+            home.check()
+            assertFalse(state.isOut)
+            assertEquals("no need to look back", 1, fence.asked.size)
+            fence.asked.clear()
+            pass(5)
+            home.heard(false)
+            pass(180)
+        }
+    }
+
+    @Test
+    fun `when the watch only repeats itself, the look counts, but not an older place`() {
+        home.setHere()
+        val there = fence.here
+        home.heard(false)
+        pass(180)
+        fence.whileLooking = { home.heard(false) }
+        fence.here = null
+        fence.recently = there
+        home.check()
+        assertTrue(state.isOut)
+        pass(180)
+        fence.here = there
+        home.check()
+        assertFalse(state.isOut)
+    }
+
+    @Test
     fun `where the phone is now counts for more than where it was`() {
         home.setHere()
         fence.recently = fence.here
