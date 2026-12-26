@@ -26,11 +26,13 @@ import com.tealamore.nudge.assistant.FakeAssistant
 import com.tealamore.nudge.assistant.Link
 import com.tealamore.nudge.assistant.TestSealer
 import com.tealamore.nudge.assistant.nextRing
+import com.tealamore.nudge.contract.HouseTimer
 import com.tealamore.nudge.contract.Pick
 import com.tealamore.nudge.contract.Session
 import com.tealamore.nudge.contract.SessionChore
 import com.tealamore.nudge.contract.SessionState
 import com.tealamore.nudge.contract.Task
+import com.tealamore.nudge.contract.Workflow
 import com.tealamore.nudge.phone.AlarmReceiver
 import com.tealamore.nudge.phone.Alarms
 import com.tealamore.nudge.phone.AnswerReceiver
@@ -1126,6 +1128,20 @@ class ConnectedTest {
         }
         listOf("http://app.asana.com/1", "https://app.asana.com.evil.example/1", "https://x@app.asana.com/1", "javascript:1", null)
             .forEach { assertNull(it, AsanaLink.of(it)) }
+    }
+
+    @Test
+    fun `what finished while you're out says that it goes off once you're home`() {
+        val done = Instant.now().minusSeconds(600)
+        fake.workflows += Workflow("7", "laundry", "Washing", done, waitsForYou = true)
+        fake.timers["t1"] = HouseTimer("t1", "Water", done, waitsForYou = true)
+        fake.timers["t2"] = HouseTimer("t2", "Parking", done.plusSeconds(1200))
+        connect()
+        ActivityScenario.launch(MainActivity::class.java).use { screen ->
+            eventually { "Washing, done. Goes off once you're home" in screen.reads() }
+            assertTrue("Water, done. Goes off once you're home" in screen.reads())
+            assertTrue(screen.reads().any { it.startsWith("Parking, until") })
+        }
     }
 
     @Test

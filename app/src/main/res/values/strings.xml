@@ -111,6 +111,7 @@
 
     <string name="running_now">Running now</string>
     <string name="running_until">%1$s, until %2$s</string>
+    <string name="done_once_home">%1$s, done. Goes off once you\'re home</string>
     <string name="running_waits">%1$s, waiting for you</string>
     <string name="laundry">Laundry</string>
     <string name="start_laundry">Start laundry</string>

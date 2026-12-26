@@ -339,18 +339,22 @@ data class Device(val pushToken: String, val appVersion: String, val kinds: List
 @Serializable
 data class QuestionList(@Serializable(with = ReadableList::class) val questions: List<Question>)
 
-/** A chore that's going by itself. [dueAt] is null while it waits for the answer to [questionId]. */
+/**
+ * A chore that's going by itself. [dueAt] is null while it waits for the answer to [questionId].
+ * [waitsForYou] is one that's done, and goes off once you're home.
+ */
 @Serializable
 data class Workflow(
     val id: String,
     val kind: String,
     val text: String,
     val dueAt: Time? = null,
-    val questionId: String? = null
+    val questionId: String? = null,
+    val waitsForYou: Boolean = false
 )
 
 @Serializable
-data class HouseTimer(val id: String, val label: String, val dueAt: Time)
+data class HouseTimer(val id: String, val label: String, val dueAt: Time, val waitsForYou: Boolean = false)
 
 @Serializable
 data class Activity(
