@@ -101,11 +101,16 @@ def tap(text, wait=20):
 
 
 def type_into(node_text, value):
-    # With the keyboard up there's little room, so it may have to be scrolled to.
-    for _ in range(4):
+    # It may have to be scrolled to, and with the keyboard up there's hardly any room for that.
+    width, height = map(int, re.findall(r"(\d+)x(\d+)", sh("wm size"))[-1])
+    for _ in range(6):
         if any(node_text in (n.get("text"), n.get("content-desc"), n.get("hint")) for n in nodes()):
             break
-        sh("input swipe 540 900 540 500 300")
+        if "mInputShown=true" in sh("dumpsys input_method"):
+            sh("input keyevent KEYCODE_BACK")   # only puts the keyboard away
+            time.sleep(1)
+        else:
+            sh(f"input swipe {width // 2} {height * 6 // 10} {width // 2} {height * 4 // 10} 400")
     tap(node_text)
     sh("input keyevent KEYCODE_MOVE_END " + "KEYCODE_DEL " * 5)
     sh(f"input text '{value}'")
