@@ -583,6 +583,7 @@ def starts_a_task_and_knows_whether_you_are_home():
         find("Home is set, and you're there.", 60)
         picture("9d-home")
         wait_until(lambda: [h["at_home"] for h in fake.home][-1:] == [True], 10, "the assistant hears that you're home")
+        sh("input keyevent KEYCODE_BACK")   # to the list
         sh("input keyevent KEYCODE_HOME")
         adb("emu", "geo", "fix", "-98.4795", "39.9283")   # 14 km from there
         left, noticed = time.time(), False
