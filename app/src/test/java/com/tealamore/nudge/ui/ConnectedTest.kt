@@ -516,6 +516,8 @@ class ConnectedTest {
         assertTrue("${screen.reads()}", "Not set" in screen.reads())
         screen.onActivity { it.findViewById<View>(R.id.setHome).performClick() }
         eventually { "Home is set, and you're there." in screen.reads() }
+        // It can be tapped again once the phone watches too.
+        eventually { var done = false; screen.onActivity { done = it.findViewById<View>(R.id.setHome).isEnabled }; done }
     }
 
     @Test
