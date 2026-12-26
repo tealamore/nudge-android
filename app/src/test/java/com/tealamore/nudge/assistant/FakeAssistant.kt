@@ -8,6 +8,8 @@ import com.tealamore.nudge.contract.ContractJson
 import com.tealamore.nudge.contract.Current
 import com.tealamore.nudge.contract.Device
 import com.tealamore.nudge.contract.HouseTimer
+import com.tealamore.nudge.contract.Kind
+import com.tealamore.nudge.contract.NewStart
 import com.tealamore.nudge.contract.NewTask
 import com.tealamore.nudge.contract.NewTimer
 import com.tealamore.nudge.contract.Option
@@ -15,6 +17,8 @@ import com.tealamore.nudge.contract.Pick
 import com.tealamore.nudge.contract.Question
 import com.tealamore.nudge.contract.QuestionList
 import com.tealamore.nudge.contract.Session
+import com.tealamore.nudge.contract.SessionState
+import com.tealamore.nudge.contract.StartReply
 import com.tealamore.nudge.contract.Task
 import com.tealamore.nudge.contract.TaskList
 import com.tealamore.nudge.contract.TimerReply
@@ -75,6 +79,15 @@ class FakeAssistant : AutoCloseable {
 
     /** An assistant from before the task list existed. */
     var hasTaskCalls = true
+
+    /** What you started by yourself, by the id the phone gave it. */
+    val started = linkedMapOf<String, NewStart>()
+
+    /** What it was told about whether you're home, exactly as it came. */
+    val home = mutableListOf<String>()
+
+    /** An assistant from before both of those. */
+    var knowsHomeAndStarts = true
 
     /** What Asana was asked to add, by the id the phone gave it. */
     val added = linkedMapOf<String, NewTask>()
@@ -196,6 +209,11 @@ class FakeAssistant : AutoCloseable {
             }
             path.size == 3 && path[1] == "timers" && hasReminders ->
                 if (timers.remove(path[2]) == null) error(409, "too_late") else MockResponse().setResponseCode(204)
+            request.path == "/v1/starts" && knowsHomeAndStarts -> start(request)
+            request.path == "/v1/home" && knowsHomeAndStarts -> {
+                home += request.body.readUtf8()
+                MockResponse().setResponseCode(204)
+            }
             request.path == "/v1/tasks" && request.method == "POST" -> if (canAdd) add(request) else error(405, "wrong_method")
             request.path == "/v1/tasks" ->
                 json(ContractJson.encodeToString(TaskList.serializer(), TaskList(day, tasks, others, adding.values.toList(), refused.values.toList())))
@@ -278,6 +296,31 @@ class FakeAssistant : AutoCloseable {
         if (task.pick == null) others = others + task else tasks = tasks + task
     }
 
+    /** Whatever else it asks about a chore makes way, and a game is paused for it. */
+    private fun start(request: RecordedRequest): MockResponse {
+        val start = ContractJson.decodeFromString(NewStart.serializer(), request.body.readUtf8())
+        val again = questions[start.id]
+        if (again == null) {
+            val task = (tasks + others).firstOrNull {
+                it.gid == start.taskGid && it.pick?.subtask == start.subtask && it.pick?.blockMinutes == start.blockMinutes
+            } ?: return error(409, "not_started")
+            started[start.id] = start
+            questions.replaceAll { _, q -> if (q.status == "open" && q.kind != "deadline") q.copy(status = "replaced") else q }
+            session = session?.copy(state = SessionState.PAUSED, ringAt = null)
+            questions[start.id] = Question(
+                start.id, Kind.IN_PROGRESS, alert = "silent", sessionId = session?.id, text = "Doing: ${task.name}",
+                options = listOf(Option("completed", "Done"), Option("stop", "Stop for now"), Option("running", "It's running")),
+                tasks = listOf(task), createdAt = start.startedAt
+            )
+        }
+        if (loseNextReply) {
+            loseNextReply = false
+            dropNext = 10
+            return MockResponse().setSocketPolicy(SocketPolicy.DISCONNECT_AFTER_REQUEST)
+        }
+        return json(ContractJson.encodeToString(StartReply.serializer(), StartReply(questions.getValue(start.id))))
+    }
+
     private fun complete(request: RecordedRequest): MockResponse {
         val completion = ContractJson.decodeFromString(Completion.serializer(), request.body.readUtf8())
         val again = completion.id in completed
@@ -313,6 +356,7 @@ class FakeAssistant : AutoCloseable {
             val open = question.status == "open"
             if (open) {
                 questions[id] = question.copy(status = "answered")
+                if (answer.option == "completed") tasks = tasks.filterNot { it.gid == question.tasks.firstOrNull()?.gid }
                 answers += id to answer
                 onAnswer()
             }
