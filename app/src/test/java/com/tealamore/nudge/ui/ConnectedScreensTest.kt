@@ -25,6 +25,7 @@ import com.tealamore.nudge.contract.SessionChore
 import com.tealamore.nudge.contract.SessionState
 import com.tealamore.nudge.contract.Task
 import com.tealamore.nudge.contract.Workflow
+import com.tealamore.nudge.phone.FakeFence
 import com.tealamore.nudge.phone.FakePushAddress
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
@@ -70,6 +71,7 @@ class ConnectedScreensTest {
         fake.undoUntil = Instant.now().plusSeconds(30).toString()
         app.sealer = TestSealer()
         app.pushAddress = FakePushAddress()
+        app.fence = FakeFence()
         WorkManagerTestInitHelper.initializeTestWorkManager(app)
         fake.day = today
         fake.tasks = listOf(
@@ -148,6 +150,24 @@ class ConnectedScreensTest {
         app.nudge.sync()
         eventually { assistant.notAdded != null && assistant.link == Link.OK }
         ActivityScenario.launch(MainActivity::class.java).use { it.save("added-kept-here") }
+    }
+
+    @Test
+    fun startingATask() {
+        fake.tasks = fake.tasks.mapIndexed { i, task -> task.copy(canStart = true, atHome = i == 0) }
+        connect()
+        eventually { assistant.list != null }
+        app.nudge.start(fake.tasks[1])
+        eventually { fake.started.isNotEmpty() && assistant.unsent.isEmpty() }
+        ActivityScenario.launch(MainActivity::class.java).use { it.save("start-1-doing") }
+        ActivityScenario.launch(SettingsActivity::class.java).use { screen ->
+            screen.onActivity { it.findViewById<View>(R.id.setHome).performClick() }
+            eventually { app.nudge.home.state.value.isSet }
+            screen.save("start-2-home-set")
+        }
+        app.nudge.onFence(false)
+        eventually { fake.home.size == 2 }
+        ActivityScenario.launch(MainActivity::class.java).use { it.save("start-3-out") }
     }
 
     @Test

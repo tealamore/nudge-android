@@ -94,6 +94,10 @@ def main():
     # A day at noon, so nothing is held back for quiet hours.
     home = it.now()
     it.later(((17 - home.hour) % 24) * 60 - home.minute)
+    # That can be the next day, and yesterday's tasks aren't suggested any more.
+    today = it.now().date().isoformat()
+    it.send("PUT", "/_dev/asana", {"tasks": [
+        {"gid": task["gid"], "due_on": today} for task in it.send("GET", "/_dev", key=None)[1]["asana_tasks"]]}, key=None)
     it.record("GET /v1/updates/app", "GET", "/v1/updates/app?have=41")
     it.record("GET /v1/updates/app", "GET", "/v1/updates/app?have=42")
     it.record("GET /v1/status", "GET", "/v1/status")
@@ -139,6 +143,27 @@ def main():
     it.later(2)
     it.record("DELETE /v1/completions/{id}", "DELETE", f"/v1/completions/{completion['id']}")
     it.record("POST /v1/completions", "POST", "/v1/completions", {**completion, "id": str(uuid.uuid4())})
+
+    # Home or out, and a task you start by yourself, until it asks whether you're still on it.
+    for at_home in (True, False, None):
+        it.record("PUT /v1/home", "PUT", "/v1/home", {"at_home": at_home, "since": text(it.now())})
+
+    def start(gid, pick):
+        return it.record("POST /v1/starts", "POST", "/v1/starts", {
+            "id": str(uuid.uuid4()), "task_gid": gid, "subtask": pick["subtask"], "block_minutes": pick["block_minutes"],
+            "started_at": text(it.now())}).get("question")
+
+    ready = [t for t in it.send("GET", "/v1/tasks")[1]["tasks"] if t["can_start"]]
+    part = next(t for t in ready if t["pick"]["subtask"])
+    answer(it, start(part["gid"], part["pick"]), "stop")
+    short = min(ready, key=lambda t: t["pick"]["minutes"])
+    doing = start(short["gid"], short["pick"])
+    start("404", {"subtask": None, "block_minutes": None})
+    it.later(short["pick"]["minutes"] * 1.5 + 6)
+    (still,) = [q for q in it.send("GET", "/v1/questions?status=open")[1]["questions"] if q["kind"] == "in_progress"]
+    assert still["id"] != doing["id"], "It didn't ask whether you're still on it."
+    it.record("GET /v1/questions/{id}", "GET", f"/v1/questions/{still['id']}")
+    answer(it, answer(it, still, "going")["question"], "stop")
 
     # A game, from "How long?" to the ring and what's in the way.
     run, since = str(uuid.uuid4()), it.now()
@@ -199,7 +224,8 @@ def main():
     # A day and a half with far too much to do, for the kinds that come at their own time.
     day = (it.now() + timedelta(days=1)).date().isoformat()
     it.send("PUT", "/_dev/asana", {"tasks": [
-        {"gid": str(100 + n), "name": f"Big job {n} (180)", "due_on": day} for n in range(6)]}, key=None)
+        {"gid": str(100 + n), "name": f"Big job {n} (180)", "due_on": day} for n in range(6)]
+        + [{"gid": "95", "name": "Return the library books (20)", "due_on": day, "due_at": f"{day}T21:00:00.000Z"}]}, key=None)
     seen, asked = it.seen, False
     for _ in range(80):
         it.later(30)
@@ -220,6 +246,8 @@ def main():
         {"gid": "92", "name": "Hang the shelf (45)", "notes": "Blocked: yes", "due_on": before.isoformat()},
         {"gid": "93", "name": "Call mom", "due_on": today.isoformat()},
         {"gid": "94", "name": "Pay rent (10)", "due_on": before.isoformat()}]}, key=None)
+    # Moved to today: what's still past due isn't listed at all.
+    it.send("PUT", "/_dev/asana", {"tasks": [{"gid": gid, "due_on": today.isoformat()} for gid in ("92", "94")]}, key=None)
     it.record("GET /v1/tasks", "GET", "/v1/tasks")
 
     # Adding a task: Asana takes it, refuses it, and can't be reached.
