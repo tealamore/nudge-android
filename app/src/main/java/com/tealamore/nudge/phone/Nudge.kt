@@ -272,7 +272,7 @@ class Nudge(
     @Synchronized
     fun restore() {
         change { it }
-        background.launch { home.check() }
+        if (home.state.value.isSet) HomeWorker.checkNow(context)
         updater.clean()
         notifications.showAgain(_state.value)
         notifications.updateAssistant(emptyList(), assistant.state.value.questions)

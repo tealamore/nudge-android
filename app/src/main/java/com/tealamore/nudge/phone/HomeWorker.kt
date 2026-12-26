@@ -2,6 +2,7 @@ package com.tealamore.nudge.phone
 
 import android.content.Context
 import androidx.work.ExistingPeriodicWorkPolicy
+import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.Worker
@@ -22,6 +23,11 @@ class HomeWorker(context: Context, params: WorkerParameters) : Worker(context, p
 
     companion object {
         const val NAME = "home"
+
+        /** After a restart. Looking can take longer than Android gives a receiver. */
+        fun checkNow(context: Context) {
+            WorkManager.getInstance(context).enqueue(OneTimeWorkRequestBuilder<HomeWorker>().build())
+        }
 
         fun schedule(context: Context, wanted: Boolean) {
             val work = WorkManager.getInstance(context)
