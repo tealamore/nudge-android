@@ -115,6 +115,9 @@
     <string name="reminds_again">%1$s Reminds you again at %2$s</string>
     <string name="done_once_home">%1$s, done. Goes off once you\'re home</string>
     <string name="running_waits">%1$s, waiting for you</string>
+    <string name="asks_you">%1$s Waiting for you</string>
+    <string name="update_load">Update</string>
+    <string name="update_this_load">Update: %1$s</string>
     <string name="laundry">Laundry</string>
     <string name="start_laundry">Start laundry</string>
     <string name="laundry_started">Laundry started. You\'ll hear when it\'s time to move it.</string>

@@ -10,6 +10,7 @@ import com.tealamore.nudge.contract.Device
 import com.tealamore.nudge.contract.HouseTimer
 import com.tealamore.nudge.contract.Kind
 import com.tealamore.nudge.contract.NewStart
+import com.tealamore.nudge.contract.LoadReply
 import com.tealamore.nudge.contract.NewTask
 import com.tealamore.nudge.contract.NewTimer
 import com.tealamore.nudge.contract.Option
@@ -200,6 +201,7 @@ class FakeAssistant : AutoCloseable {
             request.path == "/v1/activity" && hasReminders ->
                 json(ContractJson.encodeToString(Activity.serializer(), Activity(workflows, timers.values.toList())))
             request.path == "/v1/workflows" && hasReminders -> startLaundry()
+            path.size == 4 && path[1] == "workflows" && path[3] == "ask" -> askAbout(path[2])
             request.path == "/v1/timers" && hasReminders -> {
                 val asked = ContractJson.decodeFromString(NewTimer.serializer(), request.body.readUtf8())
                 val timer = timers.getOrPut(asked.id) {
@@ -256,9 +258,18 @@ class FakeAssistant : AutoCloseable {
     }
 
     private fun startLaundry(): MockResponse {
-        val going = workflows.firstOrNull()
-        val load = going ?: Workflow("7", "laundry", "Washing", Instant.parse("2026-12-24T01:40:00Z")).also { workflows += it }
-        return json(ContractJson.encodeToString(WorkflowReply.serializer(), WorkflowReply(going == null, load)))
+        val inTheWasher = workflows.firstOrNull { it.text.startsWith("Wash") }
+        val load = inTheWasher ?: Workflow("${7 + workflows.size}", "laundry", "Washing", Instant.parse("2026-12-24T01:40:00Z"), canAsk = true)
+            .also { workflows += it }
+        return json(ContractJson.encodeToString(WorkflowReply.serializer(), WorkflowReply(inTheWasher == null, load)))
+    }
+
+    /** One question for each load, however often you ask. */
+    private fun askAbout(load: String): MockResponse {
+        if (workflows.none { it.id == load }) return error(404, "not_found")
+        val id = "load-$load"
+        if (id !in questions) ask(id, "workflow", "put_away", "Dismiss")
+        return json(ContractJson.encodeToString(LoadReply.serializer(), LoadReply(questions.getValue(id))))
     }
 
     private fun add(request: RecordedRequest): MockResponse {

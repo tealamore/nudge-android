@@ -45,6 +45,12 @@ def question(kind, text, options, **more):
     }
 
 
+def load(id, text, seconds):
+    """A load of laundry that goes by itself for this long."""
+    return {"id": id, "kind": "laundry", "text": text, "due_at": now(plus=seconds), "waits_for_you": False,
+            "question_id": None, "can_ask": True}
+
+
 def nudge():
     return question(
         "nudge", "Nothing crossed off since 6:30. Study for 30 minutes?",
@@ -125,11 +131,16 @@ class FakeAssistant:
         if (method, path) == ("GET", "/v1/activity"):
             return 200, {"workflows": self.workflows, "timers": list(self.timers.values())}
         if (method, path) == ("POST", "/v1/workflows"):
-            started = not self.workflows
-            if started:
-                self.workflows.append({"id": "7", "kind": "laundry", "text": "Washing",
-                                       "due_at": now(plus=2400), "waits_for_you": False, "question_id": None})
-            return 200, {"started": started, "workflow": self.workflows[0]}
+            washing = [w for w in self.workflows if w["text"] == "Washing"]
+            if not washing:
+                self.workflows.append(load(str(7 + len(self.workflows)), "Washing", 2400))
+            return 200, {"started": not washing, "workflow": (washing or self.workflows)[-1]}
+        if method == "POST" and len(parts) == 4 and parts[1] == "workflows" and parts[3] == "ask":
+            if parts[2] not in [w["id"] for w in self.workflows]:
+                return error(404, "not_found")
+            early = question("workflow", "Is the laundry put away?", [("put_away", "Put away")])
+            self.ask(early)
+            return 200, {"question": early}
         if (method, path) == ("POST", "/v1/timers"):
             timer = {"id": body["id"], "label": body["label"], "due_at": now(plus=body["minutes"] * 60), "waits_for_you": False}
             return 200, {"timer": self.timers.setdefault(body["id"], timer)}

@@ -343,7 +343,8 @@ data class QuestionList(@Serializable(with = ReadableList::class) val questions:
 
 /**
  * A chore that's going by itself. [dueAt] is null while it waits for the answer to [questionId].
- * [waitsForYou] is one that's done, and goes off once you're home.
+ * [waitsForYou] is one that's done, and goes off once you're home. [canAsk] is an assistant that lets you
+ * say how far it is before it asks.
  */
 @Serializable
 data class Workflow(
@@ -352,7 +353,8 @@ data class Workflow(
     val text: String,
     val dueAt: Time? = null,
     val questionId: String? = null,
-    val waitsForYou: Boolean = false
+    val waitsForYou: Boolean = false,
+    val canAsk: Boolean = false
 )
 
 @Serializable
@@ -367,7 +369,7 @@ data class Activity(
 @Serializable
 data class StartWorkflow(val kind: String)
 
-/** [started] is false when a load was already going, and [workflow] is then that one. */
+/** [started] is false when the washer isn't free, and [workflow] is then the load that's in it. */
 @Serializable
 data class WorkflowReply(val started: Boolean, val workflow: Workflow)
 
@@ -376,6 +378,9 @@ data class NewTimer(val id: String, val minutes: Int, val label: String)
 
 @Serializable
 data class TimerReply(val timer: HouseTimer)
+
+@Serializable
+data class LoadReply(val question: Question)
 
 /** Something to do right now, or null when nothing fits. */
 @Serializable
