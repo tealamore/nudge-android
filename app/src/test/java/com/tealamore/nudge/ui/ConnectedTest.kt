@@ -921,7 +921,7 @@ class ConnectedTest {
         fake.ask("old", "notice", "ok")
         connect()
         ActivityScenario.launch(HouseActivity::class.java).use { screen ->
-            eventually { screen.reads().any { it.startsWith("Nudges today: 2 of at most 6") } }
+            eventually { screen.reads().any { it.lines().first() == "Nudges today: 2" } }
             assertTrue("From 10:30 PM" in screen.reads())
             eventually { "Question old" in screen.reads() }
             screen.tap("Rest for 2 hours")

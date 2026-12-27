@@ -387,7 +387,6 @@ data class HouseStatus(
     val quietHours: QuietHours,
     val quietNow: Boolean = false,
     val nudgesToday: Int = 0,
-    val nudgeCap: Int = 0,
     val nudgeEngine: String = "",
     val asana: AsanaStatus = AsanaStatus(),
     val weatherUpdatedAt: Time? = null,

@@ -123,7 +123,7 @@ class HouseActivity : AppCompatActivity() {
         // Shows what the assistant has, also when it turned a change down.
         binding.engines.children.forEach { (it as RadioButton).isChecked = it.tag == now.nudgeEngine }
         binding.status.text = listOfNotNull(
-            getString(R.string.status_nudges, now.nudgesToday, now.nudgeCap),
+            getString(R.string.status_nudges, now.nudgesToday),
             getString(R.string.status_quiet).takeIf { now.quietNow },
             if (!now.asana.on) getString(R.string.status_asana_off)
             else now.asana.lastSync?.let { getString(R.string.status_asana, day(it)) } ?: getString(R.string.status_asana_never),
