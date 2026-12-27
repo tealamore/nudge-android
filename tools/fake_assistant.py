@@ -125,10 +125,10 @@ class FakeAssistant:
             started = not self.workflows
             if started:
                 self.workflows.append({"id": "7", "kind": "laundry", "text": "Washing",
-                                       "due_at": now(plus=2400), "question_id": None})
+                                       "due_at": now(plus=2400), "waits_for_you": False, "question_id": None})
             return 200, {"started": started, "workflow": self.workflows[0]}
         if (method, path) == ("POST", "/v1/timers"):
-            timer = {"id": body["id"], "label": body["label"], "due_at": now(plus=body["minutes"] * 60)}
+            timer = {"id": body["id"], "label": body["label"], "due_at": now(plus=body["minutes"] * 60), "waits_for_you": False}
             return 200, {"timer": self.timers.setdefault(body["id"], timer)}
         if method == "DELETE" and len(parts) == 3 and parts[1] == "timers":
             return (204, None) if self.timers.pop(parts[2], None) else error(409, "too_late")

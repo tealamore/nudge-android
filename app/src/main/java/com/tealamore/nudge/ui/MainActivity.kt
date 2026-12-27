@@ -314,20 +314,23 @@ class MainActivity : SteadyActivity() {
         fill(binding.running, activity to DateFormat.is24HourFormat(this)) {
             activity.workflows.forEach { load ->
                 val row = ItemChoreBinding.inflate(layoutInflater, binding.running, true)
-                row.name.text = load.dueAt?.let { getString(R.string.running_until, load.text, clock(it)) }
+                row.name.text = load.dueAt?.let { going(load.text, it, load.waitsForYou) }
                     ?: getString(R.string.running_waits, load.text)
                 // Its question is at the top.
                 row.remove.isVisible = false
             }
             activity.timers.forEach { timer ->
                 val row = ItemChoreBinding.inflate(layoutInflater, binding.running, true)
-                row.name.text = getString(R.string.running_until, timer.label, clock(timer.dueAt))
+                row.name.text = going(timer.label, timer.dueAt, timer.waitsForYou)
                 row.remove.setText(R.string.cancel)
                 row.remove.contentDescription = getString(R.string.cancel_timer, timer.label)
                 row.remove.onTap(binding.running) { now({ it.cancelTimer(timer.id) }) { getString(R.string.timer_cancelled) } }
             }
         }
     }
+
+    private fun going(name: String, dueAt: Instant, waitsForYou: Boolean) =
+        if (waitsForYou) getString(R.string.done_once_home, name) else getString(R.string.running_until, name, clock(dueAt))
 
     private fun imHome() {
         lifecycleScope.launch {
