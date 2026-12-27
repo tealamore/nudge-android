@@ -124,6 +124,10 @@ def main():
 
     it.record("POST /v1/workflows", "POST", "/v1/workflows", {"kind": "laundry"})
     it.record("POST /v1/workflows", "POST", "/v1/workflows", {"kind": "laundry"})
+    load = it.record("GET /v1/activity", "GET", "/v1/activity")["workflows"][0]["id"]
+    early = it.record("POST /v1/workflows/{id}/ask", "POST", f"/v1/workflows/{load}/ask", {})["question"]
+    answer(it, early, "dismiss")
+    it.record("POST /v1/workflows/{id}/ask", "POST", "/v1/workflows/999/ask", {})
     timers = [str(uuid.uuid4()) for _ in range(2)]
     for id in timers:
         it.record("POST /v1/timers", "POST", "/v1/timers", {"id": id, "minutes": 20, "label": "Water"})

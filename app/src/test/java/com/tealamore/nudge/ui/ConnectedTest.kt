@@ -1157,6 +1157,62 @@ class ConnectedTest {
         }
     }
 
+    /** The question that a tap opened. */
+    private fun opened(): String? = shadowOf(app).peekNextStartedActivity()?.extras?.getString("question_id")
+
+    @Test
+    fun `a new load starts while the last one waits to be put away, and each can be updated`() {
+        fake.workflows += Workflow("7", "laundry", "Waiting to be put away", Instant.now().plusSeconds(7200), canAsk = true)
+        connect()
+        ActivityScenario.launch(MainActivity::class.java).use { screen ->
+            eventually { screen.reads().any { it.startsWith("Waiting to be put away, until") } }
+            screen.tap("Start laundry")
+            eventually { screen.reads().any { it.startsWith("Washing, until") } }
+            assertEquals("Laundry started. You'll hear when it's time to move it.", ShadowToast.getTextOfLatestToast())
+            assertEquals(2, screen.reads().count { it == "Update" })
+            screen.touchNext("Update: Waiting to be put away")
+            eventually { opened() == "load-7" }
+        }
+        fake.onAnswer = { fake.workflows.removeAt(0) }
+        ActivityScenario.launch<QuestionActivity>(QuestionActivity.intent(app, "load-7")).use { it.tap("put_away") }
+        ActivityScenario.launch(MainActivity::class.java).use { screen ->
+            eventually { screen.reads().count { it == "Update" } == 1 }
+            assertFalse(screen.reads().any { it.startsWith("Waiting to be put away") })
+        }
+    }
+
+    @Test
+    fun `Start laundry with the washer in use asks about the load that's in it`() {
+        fake.workflows += Workflow("7", "laundry", "Washer's done.", questionId = "load-7", canAsk = true)
+        fake.ask("load-7", "workflow", "dryer", "Dismiss")
+        connect()
+        ActivityScenario.launch(MainActivity::class.java).use { screen ->
+            eventually { "Washer's done. Waiting for you" in screen.reads() }
+            screen.tap("Start laundry")
+            eventually { opened() == "load-7" }
+            assertEquals(1, fake.workflows.size)
+        }
+    }
+
+    @Test
+    fun `an older assistant only says that a load is going, and a load that's gone changes nothing`() {
+        fake.workflows += Workflow("7", "laundry", "Washing", Instant.now().plusSeconds(1800))
+        connect()
+        ActivityScenario.launch(MainActivity::class.java).use { screen ->
+            eventually { screen.reads().any { it.startsWith("Washing, until") } }
+            assertFalse("Update" in screen.reads())
+            screen.tap("Start laundry")
+            eventually { ShadowToast.getTextOfLatestToast() == "A load is already going: Washing" }
+            fake.workflows[0] = fake.workflows[0].copy(canAsk = true)
+            nudge.assistant.sync()
+            eventually { "Update" in screen.reads() }
+            fake.workflows.clear()
+            screen.touchNext("Update: Washing")
+            eventually { ShadowToast.getTextOfLatestToast() == "Your assistant didn't accept that." }
+            eventually { screen.reads().none { it.startsWith("Washing") } }
+        }
+    }
+
     @Test
     fun `starting laundry shows it running, and with the PC off it says nothing was started`() {
         connect()

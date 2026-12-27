@@ -13,6 +13,7 @@ import com.tealamore.nudge.contract.ErrorReply
 import com.tealamore.nudge.contract.FreeReply
 import com.tealamore.nudge.contract.HouseStatus
 import com.tealamore.nudge.contract.HouseTimer
+import com.tealamore.nudge.contract.LoadReply
 import com.tealamore.nudge.contract.NewStart
 import com.tealamore.nudge.contract.NewTask
 import com.tealamore.nudge.contract.NewTaskReply
@@ -116,6 +117,10 @@ class AssistantClient(http: OkHttpClient, private val address: HttpUrl, private 
 
     fun startLaundry(): WorkflowReply =
         call(WorkflowReply.serializer(), "workflows", "POST", body(StartWorkflow.serializer(), StartWorkflow("laundry")))
+
+    /** What there is to say about a load now. Throws [Rejected] when it's put away already. */
+    fun askAboutLoad(id: String): Question =
+        call(LoadReply.serializer(), "workflows/${segment(id)}/ask", "POST", NOTHING).question
 
     /** The same id never starts a second timer. */
     fun startTimer(timer: NewTimer): HouseTimer =

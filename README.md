@@ -72,11 +72,11 @@ Your chores for the day then come from the assistant. **Start** says that you're
 
 What you add in the app goes to Asana too, due on the day it gets there. Until then it says "not in Asana yet". With no minutes, it's on your list but a break never asks for it. To change or delete it, tap it and do that in Asana. Chores you added before connecting stay under **Only on this phone**, and come back the next day as before. If your assistant can't add something, because it's an older version or Asana refuses, the app says so and keeps it there. If you take the address out, what still waits moves there too.
 
-The reminders come through the app too: moving laundry along, deadlines, timers, the morning list and plain messages. Each is a notification of its own, with its own buttons. **Start laundry** and **Set a timer** are on the main screen, and what's running shows there with the time it's due. A task opens in Asana when you tap it.
+The reminders come through the app too: moving laundry along, deadlines, timers, the morning list and plain messages. Each is a notification of its own, with its own buttons. **Start laundry** and **Set a timer** are on the main screen, and what's running shows there with the time it's due. **Update** beside a load says what you did with it, without waiting for its reminder. A new load can start as soon as the washer is free, also while the last one is in the dryer or waits to be put away. A task opens in Asana when you tap it.
 
 **I'm free** asks for something that fits right now. **Your assistant** at the top opens its own switches: rest, quiet hours, what decides on a nudge, its status, and the last 50 messages. Pull the main screen down to copy Asana again.
 
-**Dismiss** is on every question. It closes it without an answer: nothing counts as done, moved or turned down, and nothing else is asked in its place. The task stays on your list. Laundry stays where it was, and your assistant reminds you once more 2 hours later. In a game, the next break is 90 minutes away.
+**Dismiss** is on every question. It closes it without an answer: nothing counts as done, moved or turned down, and nothing else is asked in its place. The task stays on your list. Laundry stays where it was, and your assistant reminds you once more 2 hours later. In a game, the next break is 90 minutes away. Dismiss the app's own "How long will you play?", without the assistant, and nothing rings for that game.
 
 ### Home
 

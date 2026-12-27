@@ -32,6 +32,7 @@ import com.tealamore.nudge.contract.NewTimer
 import com.tealamore.nudge.contract.Opt
 import com.tealamore.nudge.contract.SessionState
 import com.tealamore.nudge.contract.Task
+import com.tealamore.nudge.contract.Workflow
 import com.tealamore.nudge.contract.label
 import com.tealamore.nudge.contract.lateSince
 import com.tealamore.nudge.databinding.ActivityMainBinding
@@ -315,9 +316,11 @@ class MainActivity : SteadyActivity() {
             activity.workflows.forEach { load ->
                 val row = ItemChoreBinding.inflate(layoutInflater, binding.running, true)
                 row.name.text = load.dueAt?.let { going(load.text, it, load.waitsForYou) }
-                    ?: getString(R.string.running_waits, load.text)
-                // Its question is at the top.
-                row.remove.isVisible = false
+                    ?: getString(if (load.text.endsWith(".")) R.string.asks_you else R.string.running_waits, load.text)
+                row.remove.isVisible = load.canAsk
+                row.remove.setText(R.string.update_load)
+                row.remove.contentDescription = getString(R.string.update_this_load, load.text)
+                row.remove.onTap(binding.running) { askAbout(load) }
             }
             activity.timers.forEach { timer ->
                 val row = ItemChoreBinding.inflate(layoutInflater, binding.running, true)
@@ -360,9 +363,20 @@ class MainActivity : SteadyActivity() {
         }
     }
 
+    /** The washer may be free by now: then it asks where the last load went, rather than only saying no. */
     private fun startLaundry() = now({ it.startLaundry() }) { reply ->
-        if (reply.started) getString(R.string.laundry_started)
-        else getString(R.string.laundry_already, reply.workflow.text)
+        when {
+            reply.started -> getString(R.string.laundry_started)
+            reply.workflow.canAsk && reply.workflow.questionId != null -> null.also { askAbout(reply.workflow) }
+            else -> getString(R.string.laundry_already, reply.workflow.text)
+        }
+    }
+
+    /** You did something with it before the reminder came. */
+    private fun askAbout(load: Workflow) = now({ it.askAboutLoad(load.id) }) { question ->
+        nudge.assistant.add(question)
+        openQuestion(question.id)
+        null
     }
 
     private fun askForTimer() {

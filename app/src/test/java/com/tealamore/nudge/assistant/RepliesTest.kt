@@ -20,6 +20,7 @@ import com.tealamore.nudge.contract.StartReply
 import com.tealamore.nudge.contract.TaskList
 import com.tealamore.nudge.contract.TimerReply
 import com.tealamore.nudge.contract.Update
+import com.tealamore.nudge.contract.LoadReply
 import com.tealamore.nudge.contract.WorkflowReply
 import com.tealamore.nudge.contract.Workflow
 import kotlinx.serialization.KSerializer
@@ -74,6 +75,7 @@ class RepliesTest {
         "PUT /v1/device" to null,
         "GET /v1/activity" to Activity.serializer(),
         "POST /v1/workflows" to WorkflowReply.serializer(),
+        "POST /v1/workflows/{id}/ask" to LoadReply.serializer(),
         "POST /v1/timers" to TimerReply.serializer(),
         "DELETE /v1/timers/{id}" to null,
         "POST /v1/free" to FreeReply.serializer(),
@@ -160,7 +162,7 @@ class RepliesTest {
             Task("103", "Gym", 60, dueOn = "2026-12-23", firstDueOn = "2026-12-21", pick = Pick("Gym", 60), url = "https://app.asana.com/0/0/103", canStart = true)
         )
         others = listOf(Task("105", "Call mom", dueOn = "2026-12-23", firstDueOn = "2026-12-23", url = "https://app.asana.com/0/0/105"))
-        workflows += Workflow("7", "laundry", "Washing", Instant.parse("2026-12-24T01:40:00Z"))
+        workflows += Workflow("7", "laundry", "Washing", Instant.parse("2026-12-24T01:40:00Z"), canAsk = true)
         val gym = tasks.last()
         val done = """{"id": "c1", "task_gid": "${gym.gid}", "completed_at": "2026-12-24T01:00:00Z"}"""
         val new = { id: String -> """{"id": "$id", "name": "Vacuum", "minutes": 15}""" }
@@ -186,6 +188,8 @@ class RepliesTest {
             send("PUT /v1/device", """{"push_token": "token", "app_version": "1.0.7"}"""),
             send("GET /v1/activity"),
             send("POST /v1/workflows", """{"kind": "laundry"}"""),
+            send("POST /v1/workflows/{id}/ask", "{}", "/v1/workflows/7/ask"),
+            send("POST /v1/workflows/{id}/ask", "{}", "/v1/workflows/8/ask"),
             send("POST /v1/timers", timer),
             send("GET /v1/activity"),
             send("DELETE /v1/timers/{id}", path = "/v1/timers/t1"),
