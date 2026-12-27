@@ -452,6 +452,17 @@ def asks_what_the_assistant_asks():
         open_app()
         find("Connected to your assistant. Pushes aren't set up in this build, so it can't nudge you, and its reminders wait here until you open the app.")
         assert fake.answers == ["not_this", "hungry"], fake.answers
+        # The way out of "What's blocking you?", back to the main screen with nothing left to answer.
+        fake.ask(fake_assistant.blocked_by())
+        sh("input keyevent KEYCODE_HOME")
+        open_app()
+        tap("Answer")
+        find("What's blocking you?")
+        picture("7b-can-be-dismissed")
+        tap("Dismiss")
+        wait_until(lambda: fake.answers[-1] == "dismiss", 10, "the assistant hears that it's dismissed")
+        find("I'm starting to play")
+        assert "What's blocking you?" not in texts() and not notification_showing("What's blocking you?"), texts()
     finally:
         server.shutdown()
         server.server_close()
@@ -642,9 +653,10 @@ def shows_laundry_and_timers():
         find("I'm starting to play")
         for count in (1, 2):
             tap("Answer")
-            tap("Completed" if "Library books are due at 5 PM" in texts() else "In the dryer")
+            tap("Completed" if "Library books are due at 5 PM" in texts() else "Dismiss")
             wait_until(lambda: len(fake.answers) == count, 10, "the answer arrives")
             find("I'm starting to play")
+        assert sorted(fake.answers) == ["completed", "dismiss"] and "Answer" not in texts(), (fake.answers, texts())
     finally:
         stop()
 

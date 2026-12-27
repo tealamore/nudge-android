@@ -75,6 +75,7 @@ class BreakRules(
         if (question == null || question.id != questionId) return state
         if (question.options.none { it.id == answer.option }) return state
         val now = answer.answeredAt
+        if (answer.option == Opt.DISMISS) return dismissed(state, question, now)
         val chosen = if (question.kind == Kind.PICK_CHORE || answer.option == Opt.OTHER) {
             chosenChore(state, answer) ?: return state
         } else {
@@ -92,6 +93,20 @@ class BreakRules(
             Kind.TINY_TASK -> onTinyTask(logged, question, answer.option, now)
             Kind.IN_PROGRESS -> onInProgress(logged, question, answer.option, now)
             else -> logged
+        }
+    }
+
+    /**
+     * You closed it. That isn't an answer: no chore counts as done or turned down, and nothing is
+     * asked in its place. The next break is a while away, and the same chore waits for it.
+     */
+    private fun dismissed(state: BreakState, question: Question, now: Instant): BreakState {
+        val closed = log(state, question, Opt.DISMISS, now).copy(question = null, note = null)
+            .withSession { it.copy(unanswered = 0) }
+        return when (question.kind) {
+            Kind.HOW_LONG -> stop(closed)
+            Kind.TIME_UP, Kind.BLOCKED_BY, Kind.AFTER_BLOCKER, Kind.IN_PROGRESS -> nextBreak(closed, now)
+            else -> closed
         }
     }
 
@@ -356,7 +371,8 @@ class BreakRules(
             Option(settings.shortPlayMinutes.toString(), length(settings.shortPlayMinutes)),
             Option(settings.longPlayMinutes.toString(), length(settings.longPlayMinutes)),
             Option(Opt.STOPPED, "I've stopped").takeIf { afterChore },
-            Option(Opt.NO_PLAN, "No plan")
+            Option(Opt.NO_PLAN, "No plan"),
+            DISMISS
         ).distinctBy { it.id },
         createdAt = now,
         expiresAt = if (afterChore) now + minutes(settings.sameSessionMinutes) else null
@@ -370,7 +386,7 @@ class BreakRules(
             sessionId = state.session?.id,
             alert = Alert.SILENT,
             text = if (open.isEmpty()) "What should the break be for?" else "Which chore for the break?",
-            options = listOf(Option(Opt.TASK, "Use what I typed")),
+            options = listOf(Option(Opt.TASK, "Use what I typed"), DISMISS),
             tasks = open.take(SHORT_LIST).map(::asTask),
             allowText = true,
             createdAt = now
@@ -390,7 +406,8 @@ class BreakRules(
                 Option(Opt.DOING, "Doing it"),
                 snooze?.let { Option(Opt.SNOOZE, "Snooze $it min") },
                 Option(Opt.NOT_THIS, "Not this"),
-                Option(Opt.STOPPED, "I've stopped playing")
+                Option(Opt.STOPPED, "I've stopped playing"),
+                DISMISS
             ),
             tasks = listOfNotNull(session.chore).map(::asTask),
             createdAt = now,
@@ -408,7 +425,8 @@ class BreakRules(
             Option(Opt.HUNGRY, "I'm hungry"),
             Option(Opt.TIRED, "I'm tired"),
             Option(Opt.OTHER, "Another chore first"),
-            Option(Opt.NOT_TODAY, "Not today")
+            Option(Opt.NOT_TODAY, "Not today"),
+            DISMISS
         ),
         tasks = order.open(state, now).filter { it.id != session.chore?.id }.take(SHORT_LIST).map(::asTask),
         allowText = true,
@@ -421,7 +439,7 @@ class BreakRules(
         kind = Kind.AFTER_BLOCKER,
         sessionId = session.id,
         text = "${chore.name}: now, or in 1 or 2 hours?",
-        options = listOf(Option(Opt.NOW, "Now"), Option("60", "In 1 hour"), Option("120", "In 2 hours")),
+        options = listOf(Option(Opt.NOW, "Now"), Option("60", "In 1 hour"), Option("120", "In 2 hours"), DISMISS),
         tasks = listOf(asTask(chore)),
         createdAt = now,
         expiresAt = now + minutes(settings.sameSessionMinutes)
@@ -432,7 +450,7 @@ class BreakRules(
         kind = Kind.TINY_TASK,
         alert = Alert.SILENT,
         text = "Resting is fine. If you'd still like to do something small: ${chore.name}",
-        options = listOf(Option(Opt.DOING, "Doing it"), Option(Opt.NO, "No, resting")),
+        options = listOf(Option(Opt.DOING, "Doing it"), DISMISS),
         tasks = listOf(asTask(chore)),
         createdAt = now,
         expiresAt = now + minutes(settings.sameSessionMinutes)
@@ -451,10 +469,11 @@ class BreakRules(
                 listOf(
                     Option(Opt.COMPLETED, "Completed"),
                     Option(Opt.STOP, "Stop for now"),
-                    Option(Opt.RUNNING, "It's running")
+                    Option(Opt.RUNNING, "It's running"),
+                    DISMISS
                 )
             } else {
-                listOf(Option(Opt.DONE, "Done"), Option(Opt.STOP, "Stop for now"))
+                listOf(Option(Opt.DONE, "Done"), Option(Opt.STOP, "Stop for now"), DISMISS)
             },
             tasks = listOfNotNull(chore).map(::asTask),
             createdAt = now,
@@ -487,6 +506,9 @@ class BreakRules(
         private const val HEADS_UP = " minutes left, find a place to save."
 
         private const val TASK = "task"
+
+        /** The way out of every question. */
+        val DISMISS = Option(Opt.DISMISS, "Dismiss")
 
         /** The id of the chore that stands for this task from the assistant's list. */
         fun idOf(task: Task) = listOfNotNull(TASK, task.gid, task.pick?.subtask, task.pick?.blockMinutes).joinToString(":")

@@ -33,6 +33,7 @@ import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import org.junit.After
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -179,6 +180,7 @@ class ConnectedScreensTest {
             app.nudge.sync()
             eventually { assistant.questions.singleOrNull()?.id == question.id }
             ActivityScenario.launch<QuestionActivity>(QuestionActivity.intent(app, question.id)).use {
+                assertTrue("no way out of ${question.text}", "Dismiss" in it.reads())
                 it.save("asked-${question.kind}-$number")
             }
         }

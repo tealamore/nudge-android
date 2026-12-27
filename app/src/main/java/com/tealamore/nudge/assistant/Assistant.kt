@@ -1,5 +1,6 @@
 package com.tealamore.nudge.assistant
 
+import com.tealamore.nudge.breaks.BreakRules
 import com.tealamore.nudge.contract.Activity
 import com.tealamore.nudge.contract.Alert
 import com.tealamore.nudge.contract.Answer
@@ -239,7 +240,7 @@ class Assistant(
             sessionId = pausedIn,
             alert = Alert.SILENT,
             text = if (pausedIn == null) "Doing: ${task.label}" else "Paused for ${task.label}",
-            options = listOf(Option(Opt.COMPLETED, "Done"), Option(Opt.STOP, "Stop for now"), Option(Opt.RUNNING, "It's running")),
+            options = listOf(Option(Opt.COMPLETED, "Done"), Option(Opt.STOP, "Stop for now"), Option(Opt.RUNNING, "It's running"), BreakRules.DISMISS),
             tasks = listOf(task),
             createdAt = now()
         )

@@ -1145,6 +1145,19 @@ class ConnectedTest {
     }
 
     @Test
+    fun `a washer you dismissed is still there, with when it reminds you again`() {
+        fake.workflows += Workflow("7", "laundry", "Washer's done.", questionId = "washer")
+        fake.ask("washer", "workflow", "dryer", "snooze", "Dismiss")
+        fake.onAnswer = { fake.workflows[0] = fake.workflows[0].copy(dueAt = Instant.now().plusSeconds(7200), questionId = null) }
+        connect()
+        ActivityScenario.launch<QuestionActivity>(QuestionActivity.intent(app, "washer")).use { it.tap("Dismiss") }
+        ActivityScenario.launch(MainActivity::class.java).use { screen ->
+            eventually { screen.reads().any { it.startsWith("Washer's done. Reminds you again at") } }
+            assertTrue(nudge.assistant.state.value.questions.isEmpty())
+        }
+    }
+
+    @Test
     fun `starting laundry shows it running, and with the PC off it says nothing was started`() {
         connect()
         ActivityScenario.launch(MainActivity::class.java).use { screen ->
