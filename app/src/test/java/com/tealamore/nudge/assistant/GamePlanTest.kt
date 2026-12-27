@@ -88,7 +88,7 @@ class GamePlanTest {
         assertEquals("ring-1", ring.id)
         assertEquals(Alert.RING, ring.alert)
         assertEquals("Pause for Laundry, then come back.", ring.text)
-        assertEquals(listOf(Opt.DOING, Opt.SNOOZE, Opt.STOPPED), ring.options.map { it.id })
+        assertEquals(listOf(Opt.DOING, Opt.SNOOZE, Opt.STOPPED, Opt.DISMISS), ring.options.map { it.id })
         assertNull("only once", state.nextRing)
         assertEquals(1, state.questions.size)
     }
@@ -209,7 +209,7 @@ class GamePlanTest {
         tap(Opt.SNOOZE)
         assertEquals(start.after(80), state.nextRing)
         at(80)
-        assertEquals(listOf(Opt.DOING, Opt.STOPPED), ring!!.options.map { it.id })
+        assertEquals(listOf(Opt.DOING, Opt.STOPPED, Opt.DISMISS), ring!!.options.map { it.id })
         tap(Opt.DOING)
         assertNull(state.nextRing)
         assertEquals(SessionState.PAUSED, state.session?.state)
@@ -219,6 +219,20 @@ class GamePlanTest {
         assertEquals("only the answer that still counts", listOf(Opt.DOING), fake.answers.map { it.second.option })
         assertEquals(start.after(80), fake.answers.single().second.answeredAt)
         assertFalse(fake.dropNext > 0)
+    }
+
+    @Test
+    fun `a ring dismissed with the PC off stays off, and the assistant hears of it`() {
+        pcOff()
+        at(60)
+        tap(Opt.DISMISS)
+        assertNull(ring)
+        assertNull(state.nextRing)
+        at(200)
+        assertNull(ring)
+        askTimeUp()
+        pcBack()
+        assertEquals(listOf(Opt.DISMISS), fake.answers.map { it.second.option })
     }
 
     @Test

@@ -135,6 +135,8 @@ object Opt {
     const val UNDO = "undo"
     const val KEEP = "keep"
     const val BUMP = "bump"
+    /** On every question. It closes it, and says nothing about the chore. */
+    const val DISMISS = "dismiss"
 }
 
 object SessionState {
@@ -203,7 +205,7 @@ data class Change(
     val to: String? = null
 )
 
-/** Anything the app asks or tells you, with the buttons to answer it in [options]. A plain message is one too, with just an OK button. */
+/** Anything the app asks or tells you, with the buttons to answer it in [options]. A plain message is one too, with just a Dismiss button. */
 @Serializable
 data class Question(
     val id: String,

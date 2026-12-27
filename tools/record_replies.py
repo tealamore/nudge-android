@@ -210,6 +210,9 @@ def main():
     tiny = answer(it, answer(it, free, "not_this")["question"], "tired")["question"]
     if tiny:
         answer(it, tiny, "no")
+    # Closing one without an answer. Nothing follows from it.
+    free = it.send("POST", "/v1/free", {})[1]["question"]
+    assert answer(it, answer(it, free, "not_this")["question"], "dismiss")["question"] is None
 
     # Asana refuses something you completed, so it says so.
     left = it.send("GET", "/v1/tasks")[1]["tasks"][0]

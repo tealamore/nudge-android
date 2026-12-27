@@ -116,7 +116,7 @@ class GamePlan(
         return when (question.kind) {
             Kind.HOW_LONG -> {
                 val length = answer.option.toIntOrNull()
-                if (session == null || (length == null && answer.option != Opt.NO_PLAN)) return state
+                if (session == null || (length == null && answer.option !in listOf(Opt.NO_PLAN, Opt.DISMISS))) return state
                 val ringAt = at + BreakRules.minutes(length ?: settings.checkInMinutes)
                 val headsUp = length != null && length > settings.headsUpMinutes
                 state.withRing(ringAt, null, snoozesLeft = settings.snoozes.size)
@@ -189,7 +189,8 @@ class GamePlan(
             options = listOfNotNull(
                 Option(Opt.DOING, "Doing it"),
                 Option(Opt.SNOOZE, "Snooze").takeIf { session.snoozesLeft > 0 },
-                Option(Opt.STOPPED, "I've stopped")
+                Option(Opt.STOPPED, "I've stopped"),
+                BreakRules.DISMISS
             ),
             createdAt = now,
             expiresAt = now + BreakRules.minutes(settings.longestRingMinutes)

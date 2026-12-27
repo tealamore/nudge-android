@@ -87,7 +87,18 @@ class RepliesTest {
     @Test
     fun `every call and every kind of question was recorded`() {
         assertEquals(types.keys, recorded.map { it.call }.toSet())
-        assertEquals(emptyList<String>(), Kind.SHOWN - buildSet { recorded.forEach { addKinds(it.body) } })
+        assertEquals(emptyList<String>(), Kind.SHOWN - buildList { recorded.forEach { addQuestions(it.body) } }.map { it.text("kind") }.toSet())
+    }
+
+    /** The phone's own questions are in BreakRulesTest and GamePlanTest. */
+    @Test
+    fun `every question can be dismissed`() {
+        val questions = buildList { recorded.forEach { addQuestions(it.body) } }
+        for (question in questions) {
+            val labels = question.getValue("options").jsonArray.map { it.jsonObject.text("label") }
+            assertEquals(question.text("text"), 1, labels.count { it == "Dismiss" })
+        }
+        assertTrue(questions.size > Kind.SHOWN.size)
     }
 
     @Test
@@ -99,12 +110,12 @@ class RepliesTest {
         assertEquals("the app waits for something that's never sent", emptySet<String>(), missing - sent)
     }
 
-    /** The kinds of the questions in a reply. Only a question has both a kind and options. */
-    private fun MutableSet<String>.addKinds(from: JsonElement) {
-        if (from is JsonArray) from.forEach { addKinds(it) }
+    /** The questions in a reply. Only a question has options. */
+    private fun MutableList<JsonObject>.addQuestions(from: JsonElement) {
+        if (from is JsonArray) from.forEach { addQuestions(it) }
         if (from is JsonObject) {
-            if ("options" in from) add(from.text("kind"))
-            from.values.forEach { addKinds(it) }
+            if ("options" in from) add(from)
+            from.values.forEach { addQuestions(it) }
         }
     }
 

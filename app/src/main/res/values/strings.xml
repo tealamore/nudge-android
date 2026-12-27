@@ -111,6 +111,8 @@
 
     <string name="running_now">Running now</string>
     <string name="running_until">%1$s, until %2$s</string>
+    <!-- %1$s is a whole sentence, like "Washer's done." -->
+    <string name="reminds_again">%1$s Reminds you again at %2$s</string>
     <string name="done_once_home">%1$s, done. Goes off once you\'re home</string>
     <string name="running_waits">%1$s, waiting for you</string>
     <string name="laundry">Laundry</string>

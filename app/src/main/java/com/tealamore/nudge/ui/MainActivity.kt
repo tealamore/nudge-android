@@ -329,8 +329,12 @@ class MainActivity : SteadyActivity() {
         }
     }
 
-    private fun going(name: String, dueAt: Instant, waitsForYou: Boolean) =
-        if (waitsForYou) getString(R.string.done_once_home, name) else getString(R.string.running_until, name, clock(dueAt))
+    private fun going(name: String, dueAt: Instant, waitsForYou: Boolean) = when {
+        waitsForYou -> getString(R.string.done_once_home, name)
+        // "Washer's done.", snoozed or dismissed: only a step that waits for you is a sentence.
+        name.endsWith(".") -> getString(R.string.reminds_again, name, clock(dueAt))
+        else -> getString(R.string.running_until, name, clock(dueAt))
+    }
 
     private fun imHome() {
         lifecycleScope.launch {

@@ -2,6 +2,7 @@ package com.tealamore.nudge.ui
 
 import com.tealamore.nudge.R
 import com.tealamore.nudge.contract.Alert
+import com.tealamore.nudge.breaks.BreakRules
 import com.tealamore.nudge.contract.Change
 import com.tealamore.nudge.contract.Kind
 import com.tealamore.nudge.contract.Opt
@@ -53,7 +54,7 @@ object Examples {
         )
         Kind.TINY_TASK -> question(
             kind, "Resting is fine. If you'd still like to do something small: Take out the bins",
-            Opt.DOING to "Doing it", Opt.NO to "No, resting"
+            Opt.DOING to "Doing it"
         )
         Kind.IN_PROGRESS -> question(
             kind, "Paused for: Laundry",
@@ -83,6 +84,6 @@ object Examples {
         id = "example-$kind",
         kind = kind,
         text = text,
-        options = options.map { (id, label) -> Option(id, label) }
+        options = options.map { (id, label) -> Option(id, label) } + BreakRules.DISMISS
     )
 }

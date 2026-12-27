@@ -35,6 +35,9 @@ def task(gid, name, minutes, first_due="2026-12-23", pick=None, blocked=False):
 
 
 def question(kind, text, options, **more):
+    """Like the assistant, it adds a way out to every question."""
+    if "Dismiss" not in dict(options).values():
+        options = [*options, ("dismiss", "Dismiss")]
     return {
         "id": str(uuid.uuid4()), "kind": kind, "status": "open", "session_id": None, "alert": "normal",
         "text": text, "options": [{"id": i, "label": label} for i, label in options], "tasks": [], "changes": [],

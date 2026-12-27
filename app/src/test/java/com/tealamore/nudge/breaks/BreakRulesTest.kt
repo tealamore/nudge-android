@@ -120,7 +120,7 @@ class BreakRulesTest {
         pass(60)
         assertRinging("Call the vet")
         tap(Opt.DOING)
-        assertEquals(listOf(Opt.DONE, Opt.STOP), question.options.map { it.id })
+        assertEquals(listOf(Opt.DONE, Opt.STOP, Opt.DISMISS), question.options.map { it.id })
     }
 
     @Test
@@ -271,10 +271,10 @@ class BreakRulesTest {
         assertAsking(Kind.BLOCKED_BY)
         tap(Opt.SHOWER)
         assertEquals("Shower first. Then: Laundry", question.text)
-        assertEquals(listOf(Opt.DONE, Opt.STOP), question.options.map { it.id })
+        assertEquals(listOf(Opt.DONE, Opt.STOP, Opt.DISMISS), question.options.map { it.id })
         tap(Opt.DONE)
         assertAsking(Kind.AFTER_BLOCKER)
-        assertEquals(listOf(Opt.NOW, "60", "120"), question.options.map { it.id })
+        assertEquals(listOf(Opt.NOW, "60", "120", Opt.DISMISS), question.options.map { it.id })
         tap(Opt.NOW)
         assertEquals("Paused for: Laundry", question.text)
     }
@@ -314,7 +314,7 @@ class BreakRulesTest {
         tap(Opt.TIRED)
         assertAsking(Kind.TINY_TASK)
         assertEquals("Take out the bins", question.tasks.single().name)
-        tap(Opt.NO)
+        tap(Opt.DISMISS)
         assertNull(state.question)
         assertNull(rules.nextTickAt(state))
     }
@@ -541,21 +541,80 @@ class BreakRulesTest {
     @Test
     fun `whatever is tapped and whenever, it never gets stuck or rings in the past`() {
         val random = java.util.Random(7)
-        repeat(300) {
+        val asked = mutableSetOf<String>()
+        repeat(1500) {
             now = Instant.parse("2026-12-24T01:00:00Z")
             state = rules.start(BreakState(chores = state.chores.map { it.copy(hiddenUntil = null) }), now)
             repeat(60) {
                 val options = state.question?.options.orEmpty()
+                // Whatever is asked, now or in a version to come, there's a way out of it.
+                state.question?.let { asked += it.kind; assertEquals(it.text, 1, options.count { o -> o.label == "Dismiss" }) }
                 if (options.isNotEmpty() && random.nextInt(3) > 0) {
                     val option = options[random.nextInt(options.size)].id
                     val text = if (random.nextBoolean()) "Vacuum" else null
                     state = rules.answer(state, question.id, Answer("a", option, text = text, answeredAt = now))
                 }
-                pass(random.nextInt(100).toLong())
+                // Often right away or just when it's due: a ring and "What's blocking you?" are over in minutes.
+                when (random.nextInt(4)) {
+                    0 -> pass(random.nextInt(100).toLong())
+                    1 -> rules.nextTickAt(state)?.let { now = it; pass(0) }
+                }
                 rules.nextTickAt(state)?.let { next -> assertTrue("$next is not after $now", next > now) }
                 if (state.session != null) assertNotNull("a session with nothing left to happen", rules.nextTickAt(state))
             }
         }
+        assertEquals(
+            setOf(Kind.HOW_LONG, Kind.PICK_CHORE, Kind.TIME_UP, Kind.BLOCKED_BY, Kind.AFTER_BLOCKER, Kind.TINY_TASK, Kind.IN_PROGRESS),
+            asked
+        )
+    }
+
+    /** Taps to each question of a break, and back to the game when it's dismissed. */
+    @Test
+    fun `dismissing a break's question keeps the chore for the next one`() {
+        val ways = mapOf(
+            Kind.TIME_UP to listOf(),
+            Kind.IN_PROGRESS to listOf(Opt.DOING),
+            Kind.BLOCKED_BY to listOf(Opt.NOT_THIS),
+            Kind.AFTER_BLOCKER to listOf(Opt.NOT_THIS, Opt.SHOWER, Opt.DONE)
+        ).toList() + (Kind.IN_PROGRESS to listOf(Opt.NOT_THIS, Opt.SHOWER))
+        for ((kind, taps) in ways) {
+            playFor()
+            pass(60)
+            taps.forEach { tap(it) }
+            assertAsking(kind)
+            val chores = state.chores
+            tap(Opt.DISMISS)
+            assertNull("nothing is asked in its place", state.question)
+            assertNull(state.note)
+            assertEquals("nothing is done or turned down", chores, state.chores)
+            pass(89)
+            assertNull(kind, state.question)
+            pass(1)
+            assertRinging("Laundry")
+            assertTrue("it can ask what's blocking you again", question.options.any { it.id == Opt.SNOOZE })
+            tap(Opt.NOT_THIS)
+            assertAsking(Kind.BLOCKED_BY)
+            state = BreakState(chores = state.chores)
+        }
+    }
+
+    @Test
+    fun `dismissing how long means you aren't playing after all`() {
+        state = rules.start(state, now)
+        tap(Opt.DISMISS)
+        assertNull(state.session)
+        assertNull(state.question)
+        assertNull(rules.nextTickAt(state))
+    }
+
+    @Test
+    fun `dismissing which chore keeps the first one and the time`() {
+        playFor()
+        tap(Opt.DISMISS)
+        assertNull(state.question)
+        pass(60)
+        assertRinging("Laundry")
     }
 
     @Test

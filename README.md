@@ -76,6 +76,8 @@ The reminders come through the app too: moving laundry along, deadlines, timers,
 
 **I'm free** asks for something that fits right now. **Your assistant** at the top opens its own switches: rest, quiet hours, what decides on a nudge, its status, and the last 50 messages. Pull the main screen down to copy Asana again.
 
+**Dismiss** is on every question. It closes it without an answer: nothing counts as done, moved or turned down, and nothing else is asked in its place. The task stays on your list. Laundry stays where it was, and your assistant reminds you once more 2 hours later. In a game, the next break is 90 minutes away.
+
 ### Home
 
 Under **Settings > Home**, tap **I'm home now** while you're there. From then on, what's done at home isn't suggested while you're out, and is marked "for when you're home" on your list. Your assistant's README says which tasks those are, and how to mark one.
