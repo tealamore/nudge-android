@@ -68,7 +68,7 @@ Yours to do, with the assistant already running on the PC:
 
 If the assistant moves to a server, only the address changes. With no way to reach it, the app saves your answers and what you add, and sends them in order once it's back. A break it planned for a game still rings, because the phone has an alarm of its own for that.
 
-Your chores for the day then come from the assistant. **Complete** marks one as done, with **Undo** for 30 seconds before Asana hears about it. Blocked tasks and ones with no time estimate are on the list too, so you can complete them, but a break never asks for one.
+Your chores for the day then come from the assistant. **Start** says that you're doing one, so nothing else nudges you meanwhile, and it turns into **Done**. If you take much longer than planned, your assistant asks whether you're still on it. The **✓** beside it is for one you've done already. Either way there's an **Undo** for 30 seconds before Asana hears about it. Blocked tasks can only be completed. They and ones with no time estimate are on the list too, but a break never asks for one.
 
 What you add in the app goes to Asana too, due on the day it gets there. Until then it says "not in Asana yet". With no minutes, it's on your list but a break never asks for it. To change or delete it, tap it and do that in Asana. Chores you added before connecting stay under **Only on this phone**, and come back the next day as before. If your assistant can't add something, because it's an older version or Asana refuses, the app says so and keeps it there. If you take the address out, what still waits moves there too.
 
@@ -76,13 +76,23 @@ The reminders come through the app too: moving laundry along, deadlines, timers,
 
 **I'm free** asks for something that fits right now. **Your assistant** at the top opens its own switches: rest, quiet hours, what decides on a nudge, its status, and the last 50 messages. Pull the main screen down to copy Asana again.
 
+### Home
+
+Under **Settings > Home**, tap **I'm home now** while you're there. From then on, what's done at home isn't suggested while you're out, and is marked "for when you're home" on your list. Your assistant's README says which tasks those are, and how to mark one.
+
+Android asks for your location twice: first the precise one, while you use the app, and then **Allow all the time**, because leaving and coming back happen while the app is closed. Google Play services does the watching for all your apps together, so this hardly uses any battery. It usually notices within a few minutes. With location off, or if the phone can't tell for another reason, everything is suggested as usual.
+
+While it thinks you're out, the app says so at the top, with **I'm home** for when that's wrong. It also looks again every few hours, and when you open the app.
+
+Your assistant hears "home" or "out", since when, and nothing more. **Forget where home is** ends it.
+
 ### Updates
 
 The app looks for a new version once a day and when you open it, and installs it from your assistant. It waits while a break is ringing or due within 15 minutes, and while you're using the app. Android may ask you to allow Nudge as a source of apps the first time, and shows a silent notification when it needs a tap. **Pause updates**, under **Your assistant**, holds everything where it is.
 
 ### Pushes
 
-Your list, **Complete**, laundry, timers and **I'm free** work without this. For the assistant to ask or remind you by itself, it has to be able to wake your phone. Until then it doesn't nudge you, ask how long you'll play or watch, or send the morning list, and its reminders wait in the app until you open it. The app's own break timer still rings.
+Your list, **Start** and **Done**, laundry, timers and **I'm free** work without this. For the assistant to ask or remind you by itself, it has to be able to wake your phone. Until then it doesn't nudge you, ask how long you'll play or watch, or send the morning list, and its reminders wait in the app until you open it. The app's own break timer still rings.
 
 These are yours too, because the project belongs to your Google account:
 
@@ -115,6 +125,7 @@ A push isn't trusted with anything: whatever it says, the app asks the assistant
 
 - The app only talks to the address in Settings, and only over https. It doesn't follow redirects, so the key can't be sent elsewhere.
 - The key is encrypted with one that can't leave the phone (Android Keystore). It's never shown again, logged or put in a screenshot.
+- Where home is stays on the phone, encrypted the same way. It's never shown, logged or sent, and neither is where you are. Without **I'm home now**, the app doesn't ask for your location at all.
 - Nothing is backed up or copied to a new phone.
 - An update only installs if it's exactly the build that the assistant offered, it's newer, and it's signed with your key. Android checks the key itself.
 - Other apps can only open the main screen. They can't answer a question or set off an alarm.

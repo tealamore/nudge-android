@@ -13,7 +13,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 private const val LONGEST_HOLD = 8_000L
 
 /** Android may stop the app once a receiver returns, so this holds on while [work] is under way. */
-private fun BroadcastReceiver.stayFor(work: Job) {
+internal fun BroadcastReceiver.stayFor(work: Job) {
     val hold: BroadcastReceiver.PendingResult? = goAsync()
     CoroutineScope(Dispatchers.Default).launch {
         withTimeoutOrNull(LONGEST_HOLD) { work.join() }

@@ -61,6 +61,14 @@ class BreakRules(
         if (state.session == null || state.question?.kind == Kind.IN_PROGRESS) state
         else state.copy(session = null, question = null, note = null)
 
+    /** You start a task from your list by yourself, so the break is now. */
+    fun pauseFor(state: BreakState, task: Task, now: Instant): BreakState {
+        val chore = state.chores.firstOrNull { it.id == idOf(task) } ?: Chore(idOf(task), task.label, task.pick?.minutes ?: task.minutes, task = task)
+        val paused = state.copy(note = null)
+            .withSession { it.copy(chore = chore, waiting = null, ringAt = null, headsUpAt = null, unanswered = 0) }
+        return paused.copy(question = inProgress(paused, chore, now))
+    }
+
     /** Applies an answer. An answer to an old question changes nothing, so a double tap is safe. */
     fun answer(state: BreakState, questionId: String, answer: Answer): BreakState {
         val question = state.question
@@ -108,7 +116,7 @@ class BreakRules(
     fun withTasks(state: BreakState, tasks: List<Task>): BreakState {
         val before = state.chores.associateBy { it.id }
         val listed = tasks.map { task ->
-            val id = listOfNotNull(TASK, task.gid, task.pick?.subtask, task.pick?.blockMinutes).joinToString(":")
+            val id = idOf(task)
             Chore(
                 id = id,
                 name = task.label,
@@ -479,6 +487,9 @@ class BreakRules(
         private const val HEADS_UP = " minutes left, find a place to save."
 
         private const val TASK = "task"
+
+        /** The id of the chore that stands for this task from the assistant's list. */
+        fun idOf(task: Task) = listOfNotNull(TASK, task.gid, task.pick?.subtask, task.pick?.blockMinutes).joinToString(":")
 
         /** Whether a chore with this id stands for a task from the assistant's list. */
         fun isTask(choreId: String) = choreId.startsWith("$TASK:")

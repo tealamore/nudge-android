@@ -5,6 +5,7 @@ import android.app.AlarmManager
 import android.app.Notification
 import android.app.NotificationManager
 import android.content.Intent
+import android.location.LocationManager
 import android.util.Log
 import android.os.SystemClock
 import android.view.MotionEvent
@@ -33,7 +34,9 @@ import com.tealamore.nudge.contract.Task
 import com.tealamore.nudge.phone.AlarmReceiver
 import com.tealamore.nudge.phone.Alarms
 import com.tealamore.nudge.phone.AnswerReceiver
+import com.tealamore.nudge.phone.FakeFence
 import com.tealamore.nudge.phone.FakePushAddress
+import com.tealamore.nudge.phone.HomeWorker
 import com.tealamore.nudge.phone.Notifications
 import com.tealamore.nudge.phone.SendWorker
 import com.tealamore.nudge.phone.hideSensitive
@@ -50,6 +53,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.shadows.ShadowAlarmManager
+import org.robolectric.shadows.ShadowDialog
 import org.robolectric.shadows.ShadowLog
 import org.robolectric.shadows.ShadowLooper
 import org.robolectric.shadows.ShadowSystemClock
@@ -68,6 +72,7 @@ class ConnectedTest {
     private val notifications = app.getSystemService(NotificationManager::class.java)
     private val fake = FakeAssistant()
     private val pushes = FakePushAddress()
+    private val fence = FakeFence()
     private val nudge get() = app.nudge
     private val asked get() = nudge.assistant.state.value.questions.firstOrNull()
 
@@ -77,6 +82,7 @@ class ConnectedTest {
         hideSensitive(app, true)
         app.sealer = TestSealer()
         app.pushAddress = pushes
+        app.fence = fence
         WorkManagerTestInitHelper.initializeTestWorkManager(app)
     }
 
@@ -419,6 +425,242 @@ class ConnectedTest {
         }
     }
 
+    // ---- Starting a task ----
+
+    private fun ActivityScenario<MainActivity>.touchNext(name: String) {
+        ShadowSystemClock.advanceBy(Duration.ofSeconds(1))
+        touch(name)
+    }
+
+    @Test
+    fun `Start on a task, and Done when it's finished`() {
+        fake.tasks = listOf(gym.copy(canStart = true), study.copy(canStart = true))
+        fake.undoUntil = Instant.now().plusSeconds(30).toString()
+        connect()
+        ActivityScenario.launch(MainActivity::class.java).use { screen ->
+            eventually { screen.reads().count { it == "Start" } == 2 }
+            assertFalse("Complete" in screen.reads())
+            screen.touchNext("Start study")
+            // The second tap of two lands on Done, which mustn't finish it.
+            screen.touch("Done with study")
+            eventually { fake.started.size == 1 && nudge.assistant.state.value.unsent.isEmpty() }
+            val seen = screen.reads()
+            assertTrue("$seen", "Research, doing it now" in seen && "Done" in seen && seen.count { it == "Start" } == 1)
+            assertTrue(fake.completed.isEmpty() && fake.answers.isEmpty())
+            val note = nudge.assistant.state.value.questions.single()
+            assertEquals("a quiet note stays up meanwhile", Notifications.SILENT_CHANNEL, shown(note.id)!!.channelId)
+            screen.touchNext("Done with study")
+            eventually { fake.answers.isNotEmpty() && "Completed: study" in screen.reads() }
+            assertEquals("completed", fake.answers.single().second.option)
+            assertFalse("study, 30 min" in screen.reads())
+            assertNull(shown(note.id))
+        }
+    }
+
+    @Test
+    fun `one that's done already is ticked without starting it`() {
+        fake.tasks = listOf(gym.copy(canStart = true))
+        fake.others = listOf(study.copy(gid = "9", blocked = true))
+        connect()
+        ActivityScenario.launch(MainActivity::class.java).use { screen ->
+            eventually { "Start" in screen.reads() }
+            assertEquals("a blocked one can't be started", 1, screen.reads().count { it == "Complete" })
+            screen.touchNext("Complete Gym")
+            eventually { fake.completed.size == 1 }
+            assertTrue(fake.started.isEmpty())
+        }
+    }
+
+    @Test
+    fun `started with the PC off, it's sent once it's back, and one that's gone says so`() {
+        fake.tasks = listOf(gym.copy(canStart = true))
+        connect()
+        ActivityScenario.launch(MainActivity::class.java).use { screen ->
+            eventually { "Start" in screen.reads() }
+            fake.dropNext = 1000
+            screen.touchNext("Start Gym")
+            eventually { nudge.assistant.state.value.link == Link.UNREACHABLE }
+            assertTrue("${screen.reads()}", "Done" in screen.reads() && "Doing: Gym" in screen.reads())
+            assertEquals(ListenableWorker.Result.retry(), work())
+            fake.tasks = emptyList()
+            fake.dropNext = 0
+            assertEquals(ListenableWorker.Result.success(), work())
+            eventually { screen.reads().any { it.startsWith("Your assistant couldn't start Gym") } }
+            assertFalse("Doing: Gym" in screen.reads())
+        }
+    }
+
+    @Test
+    fun `while the phone's own timer runs, starting one is the break`() {
+        fake.tasks = listOf(gym.copy(canStart = true), study.copy(canStart = true))
+        connect()
+        nudge.startPlaying()
+        nudge.answer(nudge.state.value.question!!.id, "60")
+        ActivityScenario.launch(MainActivity::class.java).use { screen ->
+            eventually { "Start" in screen.reads() }
+            screen.touchNext("Start study")
+            assertEquals("Paused for: study", nudge.state.value.question?.text)
+            assertNull(nudge.state.value.session?.ringAt)
+            assertTrue("${screen.reads()}", "Research, doing it now" in screen.reads())
+            screen.touchNext("Done with study")
+            eventually { fake.completed.size == 1 }
+            assertEquals("study (30x2)", fake.completed.values.single().subtask)
+            assertEquals("how_long", nudge.state.value.question?.kind)
+            assertTrue(fake.started.isEmpty())
+        }
+    }
+
+    // ---- Home or out ----
+
+    private fun setHome() = ActivityScenario.launch(SettingsActivity::class.java).use { screen ->
+        assertTrue("${screen.reads()}", "Not set" in screen.reads())
+        screen.onActivity { it.findViewById<View>(R.id.setHome).performClick() }
+        eventually { "Home is set, and you're there." in screen.reads() }
+        // It can be tapped again once the phone watches too.
+        eventually { var done = false; screen.onActivity { done = it.findViewById<View>(R.id.setHome).isEnabled }; done }
+    }
+
+    @Test
+    fun `out of the house, what's done at home says so and no break asks for it`() {
+        fake.tasks = listOf(gym, study.copy(atHome = true, canStart = true))
+        connect()
+        setHome()
+        eventually { fake.home.size == 1 }
+        assertTrue("\"at_home\":true" in fake.home.single())
+        eventually { nudge.openChores().size == 2 }
+        nudge.onFence(false)
+        eventually { fake.home.size == 2 }
+        assertTrue("\"at_home\":false" in fake.home.last())
+        assertEquals(listOf("Gym"), nudge.openChores().map { it.name })
+        ActivityScenario.launch(MainActivity::class.java).use { screen ->
+            eventually { "Research, for when you're home" in screen.reads() }
+            assertTrue("it can still be started by hand", "Start" in screen.reads())
+            nudge.onFence(true)
+            eventually { "Research" in screen.reads() && nudge.openChores().size == 2 }
+        }
+    }
+
+    @Test
+    fun `when it's wrong about you being out, you can say so`() {
+        connect()
+        setHome()
+        nudge.onFence(false)
+        val out = "You're out, so what's done at home isn't suggested."
+        ShadowToast.reset()   // "Saved", from connecting
+        ActivityScenario.launch(MainActivity::class.java).use { screen ->
+            eventually { out in screen.reads() }
+            screen.onActivity { it.findViewById<View>(R.id.imHome).performClick() }
+            eventually { out !in screen.reads() && "\"at_home\":true" in fake.home.lastOrNull().orEmpty() }
+            assertNull("the phone agrees", ShadowToast.getTextOfLatestToast())
+            fence.here = null
+            nudge.onFence(false)
+            eventually { out in screen.reads() }
+            screen.onActivity { it.findViewById<View>(R.id.imHome).performClick() }
+            eventually { out !in screen.reads() && ShadowToast.getTextOfLatestToast() != null }
+            assertTrue("set home again in Settings" in ShadowToast.getTextOfLatestToast())
+        }
+    }
+
+    @Test
+    fun `it looks again after a restart and every few hours, so an old out doesn't stay`() {
+        connect()
+        setHome()
+        nudge.onFence(false)
+        nudge.restore()
+        eventually { nudge.home.state.value.atHome == true && "\"at_home\":true" in fake.home.lastOrNull().orEmpty() }
+    }
+
+    @Test
+    fun `leaving with no signal is told later by itself`() {
+        connect()
+        setHome()
+        eventually { fake.home.size == 1 }
+        fake.dropNext = 1000
+        nudge.onFence(false)
+        eventually { nudge.assistant.state.value.link == Link.UNREACHABLE }
+        assertEquals(ListenableWorker.Result.retry(), work())
+        fake.dropNext = 0
+        assertEquals(ListenableWorker.Result.success(), work())
+        assertTrue("\"at_home\":false" in fake.home.single { "true" !in it })
+    }
+
+    @Test
+    fun `where home is isn't in a file, a log or a call`() {
+        connect()
+        setHome()
+        eventually { fake.home.size == 1 }
+        nudge.onFence(false)
+        eventually { fake.home.size == 2 }
+        val secret = listOf("12.34", "98.76")
+        app.filesDir.walk().filter { it.isFile }.forEach { file ->
+            val text = String(file.readBytes(), Charsets.ISO_8859_1)
+            assertTrue(file.name, secret.none { it in text })
+        }
+        assertTrue(ShadowLog.getLogs().none { log -> secret.any { it in "${log.msg}" } })
+        repeat(fake.server.requestCount) {
+            val request = fake.server.takeRequest()
+            assertTrue(secret.none { it in "${request.requestLine} ${request.headers}" })
+        }
+        assertTrue(fake.home.all { it.length < 70 })
+    }
+
+    @Test
+    fun `it's looked at every few hours until you make it forget`() {
+        connect()
+        setHome()
+        fun planned() = WorkManager.getInstance(app).getWorkInfosForUniqueWork(HomeWorker.NAME).get().map { it.state }
+        assertEquals(listOf(WorkInfo.State.ENQUEUED), planned())
+        val before = fence.watched
+        assertEquals(ListenableWorker.Result.success(), TestWorkerBuilder.from(app, HomeWorker::class.java, Executors.newSingleThreadExecutor()).build().doWork())
+        assertEquals(before + 1, fence.watched)
+        ActivityScenario.launch(SettingsActivity::class.java).use { screen ->
+            screen.onActivity { it.findViewById<View>(R.id.forgetHome).performClick() }
+            eventually { "Not set" in screen.reads() && "Forget where home is" !in screen.reads() }
+        }
+        eventually { planned() == listOf(WorkInfo.State.CANCELLED) }
+        eventually { "\"at_home\":null" in fake.home.last() }
+    }
+
+    @Test
+    fun `without the permission it explains first, and later says what's wrong`() {
+        connect()
+        fence.allowed = false
+        ActivityScenario.launch(SettingsActivity::class.java).use { screen ->
+            screen.onActivity { it.findViewById<View>(R.id.setHome).performClick() }
+            ShadowLooper.idleMainLooper()
+            assertTrue(ShadowDialog.getLatestDialog().isShowing)
+            assertFalse(nudge.home.state.value.isSet)
+        }
+        fence.allowed = true
+        setHome()
+        fence.allowed = false
+        ActivityScenario.launch(MainActivity::class.java).use { screen ->
+            eventually { screen.reads().any { it.startsWith("Nudge can't tell whether you're home. Under Permissions") } }
+        }
+        fence.allowed = true
+        app.getSystemService(LocationManager::class.java).let { shadowOf(it).setLocationEnabled(true) }
+        ActivityScenario.launch(MainActivity::class.java).use { screen ->
+            assertFalse("all is well", screen.reads().any { "whether you're home" in it })
+        }
+        fence.fails = true   // Google's Location Accuracy is off
+        nudge.home.check()
+        ActivityScenario.launch(MainActivity::class.java).use { screen ->
+            eventually { screen.reads().any { it.startsWith("Nudge can't tell whether you're home. Turn on Location") } }
+        }
+    }
+
+    @Test
+    fun `a phone that can't find itself says what to do`() {
+        connect()
+        fence.here = null
+        ActivityScenario.launch(SettingsActivity::class.java).use { screen ->
+            screen.onActivity { it.findViewById<View>(R.id.setHome).performClick() }
+            eventually { screen.reads().any { it.startsWith("The phone can't tell well enough where you are") } }
+            screen.onActivity { assertTrue(it.findViewById<View>(R.id.setHome).isEnabled) }
+        }
+        assertTrue(fake.home.isEmpty())
+    }
+
     // ---- Adding a task ----
 
     private fun ActivityScenario<MainActivity>.add(name: String, minutes: String = "") = onActivity {
@@ -531,7 +773,8 @@ class ConnectedTest {
                 screen.onActivity { a -> found = names.map { name -> a.window.decorView.all().firstOrNull { it.contentDescription == name } } }
                 return found
             }
-            eventually { null !in rows() }
+            eventually { null !in rows() && nudge.openChores().size == 3 }   // your list comes a moment before its chores
+            ShadowLooper.idleMainLooper()
             val before = rows()
             val reachedAt = nudge.assistant.state.value.reachedAt
             nudge.sync()

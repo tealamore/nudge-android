@@ -7,14 +7,19 @@ import com.tealamore.nudge.contract.Completion
 import com.tealamore.nudge.contract.Current
 import com.tealamore.nudge.contract.Device
 import com.tealamore.nudge.contract.Kind
+import com.tealamore.nudge.contract.NewStart
 import com.tealamore.nudge.contract.NewTask
 import com.tealamore.nudge.contract.Opt
+import com.tealamore.nudge.contract.Option
 import com.tealamore.nudge.contract.Question
 import com.tealamore.nudge.contract.QuietHours
 import com.tealamore.nudge.contract.Session
+import com.tealamore.nudge.contract.SessionState
 import com.tealamore.nudge.contract.Task
 import com.tealamore.nudge.contract.TaskList
 import com.tealamore.nudge.contract.Time
+import com.tealamore.nudge.contract.Whereabouts
+import com.tealamore.nudge.contract.isSame
 import com.tealamore.nudge.contract.label
 import com.tealamore.nudge.data.JsonFile
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -59,6 +64,10 @@ data class AssistantState(
     val notCompleted: String? = null,
     /** That was because the assistant doesn't know it by this name any more. */
     val notFound: Boolean = false,
+    /** The assistant couldn't start this one, because it's off its list by now, say. */
+    val notStarted: String? = null,
+    /** What the assistant last heard about whether you're home. */
+    val toldHome: HomeNews? = null,
     /** The assistant couldn't add this to Asana, so it's a chore on this phone. */
     val notAdded: String? = null,
     /** The ones like that which its list still names, so that one you removed doesn't come back. */
@@ -81,6 +90,10 @@ data class AssistantState(
         get() = (list?.adding.orEmpty() + unsent.filterIsInstance<SavedTask>().map { it.task }).distinctBy { it.id }
 
     fun question(id: String?): Question? = questions.firstOrNull { it.id == id }
+
+    /** The question that waits until you're done with this task, if you're doing it. */
+    fun doing(task: Task): Question? =
+        questions.firstOrNull { it.kind == Kind.IN_PROGRESS && it.tasks.firstOrNull()?.isSame(task) == true }
 
     fun isQuiet(at: Instant, zone: ZoneId = ZoneId.systemDefault()) =
         (restUntil != null && at < restUntil) || quietHours?.holds(at.atZone(zone).toLocalTime()) == true
@@ -121,6 +134,16 @@ data class SavedTask(val task: NewTask) : Unsent {
     override val id get() = task.id
 }
 
+@Serializable
+@SerialName("start")
+data class SavedStart(val start: NewStart, val name: String) : Unsent {
+    override val id get() = start.id
+}
+
+/** Whether you're home, and when the phone last made sure of it. */
+@Serializable
+data class HomeNews(val whereabouts: Whereabouts, val checkedAt: Time)
+
 /** [until] is null while the completion hasn't reached the assistant, because then there's no hurry. */
 @Serializable
 data class Undo(val completionId: String, val name: String, val until: Time? = null)
@@ -136,6 +159,8 @@ class Assistant(
     /** The phone's push address, or null when there is none. */
     private val device: () -> Device? = { null },
     private val gamePlan: () -> GamePlan = { GamePlan() },
+    /** Null until you've said where home is. */
+    private val home: () -> HomeNews? = { null },
     private val onChange: (before: AssistantState, after: AssistantState) -> Unit = { _, _ -> },
     /** Keeps something you added on the phone, because it can't go to Asana. The same one can come twice. */
     private val keepHere: (NewTask) -> Unit = {},
@@ -162,6 +187,7 @@ class Assistant(
         val waiting = state.unsent.filterNot { it is SavedAnswer && it.questionId == questionId }
         gamePlan().answered(state, question, answer).copy(
             questions = state.questions - question,
+            list = if (task == null) state.list else state.list?.without(task),
             next = null,
             // Snoozed with no signal and rung again, the same question gets a second answer. Only that one still counts.
             unsent = waiting + SavedAnswer(questionId, answer, task?.let { completion(answer.answerId, it, answer.answeredAt) }),
@@ -169,6 +195,7 @@ class Assistant(
             undo = if (answer.option == Opt.COMPLETED) Undo(answer.answerId, question.tasks.firstOrNull()?.label ?: question.text) else state.undo,
             tooLate = null,
             notCompleted = null,
+            notStarted = null,
             notAdded = null,
             notTaken = false,
             sending = true
@@ -184,13 +211,59 @@ class Assistant(
         }
         state.copy(
             unsent = state.unsent + completion,
-            list = state.list?.let { it.copy(tasks = it.tasks - task, others = it.others - task) },
+            list = state.list?.without(task),
             undo = Undo(id, task.label),
             tooLate = null,
             notCompleted = null,
+            notStarted = null,
             notAdded = null,
             notTaken = false
         )
+    }
+
+    private fun TaskList.without(done: Task) =
+        copy(tasks = tasks.filterNot { it.isSame(done) }, others = others.filterNot { it.isSame(done) })
+
+    /**
+     * You start a task without being asked. From then on it's the same as "Doing it": what the
+     * assistant was asking makes way, and so does another task you were doing. With the PC off the
+     * phone keeps the question itself. Call [sync] to send it.
+     */
+    fun start(id: String, task: Task) = update { state ->
+        if (state.doing(task) != null) return@update state   // a second tap
+        val started = gamePlan().started(state)
+        val pausedIn = started.session?.takeIf { it.state == SessionState.PAUSED }?.id
+        val doing = Question(
+            id = id,
+            kind = Kind.IN_PROGRESS,
+            sessionId = pausedIn,
+            alert = Alert.SILENT,
+            text = if (pausedIn == null) "Doing: ${task.label}" else "Paused for ${task.label}",
+            options = listOf(Option(Opt.COMPLETED, "Done"), Option(Opt.STOP, "Stop for now"), Option(Opt.RUNNING, "It's running")),
+            tasks = listOf(task),
+            createdAt = now()
+        )
+        started.copy(
+            questions = state.questions.filterNot { it.kind in MAKES_WAY } + doing,
+            next = null,
+            unsent = state.unsent + SavedStart(NewStart(id, task.gid, task.pick?.subtask, task.pick?.blockMinutes, now()), task.label),
+            notStarted = null
+        )
+    }
+
+    /** Whether the assistant should hear again whether you're home. */
+    val homeIsNews: Boolean
+        get() {
+            val news = home() ?: return false
+            val told = state.value.toldHome ?: return true
+            return news.whereabouts != told.whereabouts || Duration.between(told.checkedAt, news.checkedAt) >= TELL_HOME_AGAIN
+        }
+
+    private fun tellHome(client: AssistantClient) {
+        val news = home()
+        if (news == null || !homeIsNews) return
+        client.home(news.whereabouts)
+        update { it.copy(toldHome = news) }
     }
 
     /** Something new for Asana. Call [sync] to send it. */
@@ -296,6 +369,7 @@ class Assistant(
         }
         try {
             sendAll(client)
+            optional { tellHome(client) }
             synchronized(this) { added = emptySet() }
             val current = client.current()
             show(current, openQuestions(client) ?: listOfNotNull(current.question))
@@ -373,6 +447,7 @@ class Assistant(
                         if (reply.status in COMPLETED) startUndoTime(next.id, reply.undoUntil)
                         else couldNotComplete(next.id, next.name, notFound = reply.status == NOT_FOUND)
                     }
+                    is SavedStart -> client.start(next.start)
                     is SavedUndo -> client.undo(next.completionId)
                     is SavedTask -> {
                         client.add(next.task)
@@ -388,6 +463,11 @@ class Assistant(
                 if (next is SavedAnswer && e.status != 404) update { it.copy(notTaken = true) }
                 if (next is SavedUndo && e.code == AssistantClient.TOO_LATE) update { it.copy(tooLate = next.name) }
                 if (next is SavedTask) keep(next.task)
+                // Unless you're done with it already: what you did still counts.
+                if (next is SavedStart) update { state ->
+                    val open = state.question(next.id)
+                    state.copy(questions = state.questions - listOfNotNull(open).toSet(), notStarted = open?.let { next.name })
+                }
                 if (next !is SavedUndo) startUndoTime(next.id, null)
             }
             update { state -> state.copy(unsent = state.unsent.filterNot { it.id == next.id }) }
@@ -417,8 +497,9 @@ class Assistant(
     private fun show(current: Current, open: List<Question>) = update { state ->
         // Answered while this was on its way, so what it says is already old.
         val answered = state.unsent.filterIsInstance<SavedAnswer>().map { it.questionId }
+        val starting = state.unsent.filterIsInstance<SavedStart>().map { it.id }
         val early = gamePlan().isEarly(state, current.session)
-        val kept = added + listOfNotNull(gamePlan().stillRings(state, current.session), early)
+        val kept = added + starting + listOfNotNull(gamePlan().stillRings(state, current.session), early)
         val questions = (open + state.questions.filter { it.id in kept }).distinctBy { it.id }
         val shown = state.copy(
             link = Link.OK,
@@ -428,7 +509,7 @@ class Assistant(
             // From here on its list says when the ring is over.
             plan = if (open.any { it.id == early }) state.plan.copy(early = null) else state.plan
         )
-        if (answered.isEmpty()) gamePlan().told(shown, current.session) else shown
+        if (answered.isEmpty() && starting.isEmpty()) gamePlan().told(shown, current.session) else shown
     }
 
     private fun show(list: TaskList) {
@@ -437,7 +518,7 @@ class Assistant(
         update { state ->
             val kept = state.kept.intersect(list.refused.map { it.id }.toSet())
             // Something was completed or undone while this was on its way. The next sync has it right.
-            if (state.unsent.any { it is SavedCompletion || it is SavedUndo }) state.copy(kept = kept)
+            if (state.unsent.any { it is SavedCompletion || it is SavedUndo || (it is SavedAnswer && it.completes != null) }) state.copy(kept = kept)
             else state.copy(list = list, kept = kept)
         }
     }
@@ -467,6 +548,14 @@ class Assistant(
     private companion object {
         /** Quietest first. One this version doesn't know counts as the quietest. */
         val LOUDNESS = listOf(Alert.SILENT, Alert.NORMAL, Alert.RING)
+
+        /** These go once you start something else, the same as with the assistant. */
+        val MAKES_WAY = setOf(
+            Kind.HOW_LONG, Kind.PICK_CHORE, Kind.TIME_UP, Kind.NUDGE, Kind.BLOCKED_BY, Kind.AFTER_BLOCKER, Kind.TINY_TASK, Kind.IN_PROGRESS
+        )
+
+        /** Often enough that the assistant, which waits 12 hours, can tell a quiet phone from one that's gone. */
+        val TELL_HOME_AGAIN: Duration = Duration.ofHours(2)
 
         /** The reply to an answer whose question isn't open any more. */
         const val IGNORED = "ignored"

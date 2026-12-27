@@ -56,6 +56,7 @@ class Nudge(
     sealer: () -> Sealer,
     private val pushAddress: () -> PushAddress,
     buildNumber: () -> Int = { Updater.TEST_COPY },
+    fence: () -> Fence = { PlayFence(context) },
     inUse: () -> Boolean = { false },
     private val now: () -> Instant
 ) {
@@ -65,6 +66,7 @@ class Nudge(
     private val savedAssistant =
         JsonFile(File(context.filesDir, "assistant.json"), AssistantState.serializer()) { AssistantState() }
     private val vault by lazy { KeyVault(File(context.filesDir, "assistant.key"), sealer()) }
+    private val place by lazy { KeyVault(File(context.filesDir, "home.place"), sealer()) }
     private val http by lazy { AssistantClient.http() }
     private val alarms = Alarms(context)
     private val background = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -78,16 +80,29 @@ class Nudge(
     @Volatile
     private var checking: Job? = null
 
+    /** Telling the assistant whether you're home. */
+    @Volatile
+    private var telling: Job? = null
+
     private val _state = MutableStateFlow(savedState.read())
 
     /** The phone's own break timer. */
     val state: StateFlow<BreakState> = _state.asStateFlow()
+
+    val home = Home(
+        saved = JsonFile(File(context.filesDir, "home.json"), HomeState.serializer()) { HomeState() },
+        vault = { place },
+        fence = fence,
+        now = now,
+        onChange = ::onHomeChange
+    )
 
     val assistant = Assistant(
         saved = savedAssistant,
         now = now,
         device = { pushAddress().get()?.let { Device(it, BuildConfig.VERSION_NAME) } },
         gamePlan = { GamePlan(settings.breaks) },
+        home = { home.news },
         onChange = ::onAssistantChange,
         keepHere = ::keepHere,
         client = ::client
@@ -151,6 +166,19 @@ class Nudge(
         return (state.value.chores + listOfNotNull(session?.chore, session?.waiting)).firstOrNull { it.id == choreId }?.task
     }
 
+    /**
+     * You start a task from your list, without being asked. While the phone's own timer runs, that's
+     * the break. Otherwise the assistant hears of it, and leaves you alone until you're done.
+     */
+    fun start(task: Task) {
+        if (_state.value.session != null) change { rules.pauseFor(it, task, now()) }
+        else {
+            assistant.start(newId(), task)
+            SendWorker.schedule(context)
+            sync()
+        }
+    }
+
     /** Marks a task from your list as completed. The assistant tells Asana after 30 seconds. */
     fun complete(task: Task): Job {
         assistant.complete(newId(), task)
@@ -185,10 +213,43 @@ class Nudge(
         // Now it's known what the plain "Time for a check-in" was about.
         if (before.link != Link.OK && after.link == Link.OK) notifications.clearPlainCheckIn()
         if (before.plan.note != after.plan.note) notifications.showPlanNote(after)
-        if (before.list != after.list) change { rules.withTasks(it, after.list?.tasks.orEmpty()) }
+        if (before.list != after.list) change { rules.withTasks(it, tasksForABreak(after)) }
         else if (after.runsBreaks && _state.value.session != null) change { it }
         else setAlarms()
     }
+
+    /** While you're out, a break doesn't ask for what's done at home. The assistant's own suggestions don't either. */
+    private fun tasksForABreak(assistant: AssistantState) =
+        assistant.list?.tasks.orEmpty().filterNot { it.atHome && home.state.value.isOut }
+
+    /** Tells the assistant too, if it should know. Later, when it can't be reached. */
+    private fun onHomeChange() {
+        change { rules.withTasks(it, tasksForABreak(assistant.state.value)) }
+        HomeWorker.schedule(context, wanted = home.state.value.isSet)
+        telling = null
+        if (assistant.homeIsNews) {
+            SendWorker.schedule(context)
+            telling = sync()
+        }
+    }
+
+    /** Android says whether you're home. Returns the telling, for a caller that has to wait for it. */
+    fun onFence(atHome: Boolean?): Job? {
+        home.heard(atHome)
+        return telling
+    }
+
+    /** You're home now. Returns whether the phone could tell where that is. */
+    suspend fun setHome(): Boolean = withContext(Dispatchers.IO) { home.setHere() }
+
+    /** In the background, because it may have to wait for a check. It's done even if you leave the screen. */
+    fun forgetHome(): Job = background.launch { home.forget() }
+
+    /** When you open the app. */
+    fun checkHome(): Job = background.launch { home.checkIfOld() }
+
+    /** You're home, whatever the phone thinks. Returns whether it sees that too. */
+    suspend fun correctHome(): Boolean = withContext(Dispatchers.IO) { home.correct() }
 
     /** Sends saved answers and asks the assistant what's current. */
     fun sync(opened: Boolean = false): Job = background.launch { assistant.sync(opened) }
@@ -214,6 +275,7 @@ class Nudge(
     @Synchronized
     fun restore() {
         change { it }
+        if (home.state.value.isSet) HomeWorker.checkNow(context)
         updater.clean()
         notifications.showAgain(_state.value)
         notifications.updateAssistant(emptyList(), assistant.state.value.questions)

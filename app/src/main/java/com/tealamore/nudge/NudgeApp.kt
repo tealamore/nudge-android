@@ -7,8 +7,10 @@ import android.os.Bundle
 import androidx.annotation.VisibleForTesting
 import com.tealamore.nudge.assistant.Sealer
 import com.tealamore.nudge.phone.AndroidKeystoreSealer
+import com.tealamore.nudge.phone.Fence
 import com.tealamore.nudge.phone.FirebasePushAddress
 import com.tealamore.nudge.phone.Nudge
+import com.tealamore.nudge.phone.PlayFence
 import com.tealamore.nudge.phone.PushAddress
 import java.time.Instant
 
@@ -26,6 +28,10 @@ class NudgeApp : Application() {
     @VisibleForTesting
     var pushAddress: PushAddress = FirebasePushAddress(this)
 
+    /** And this, because tests are nowhere. */
+    @VisibleForTesting
+    var fence: Fence = PlayFence(this)
+
     /** And this, to be a build that can update itself. */
     @VisibleForTesting
     var buildNumber: Int = BuildConfig.VERSION_CODE
@@ -34,7 +40,7 @@ class NudgeApp : Application() {
     private var visible = 0
 
     val nudge: Nudge by lazy {
-        Nudge(this, { sealer }, { pushAddress }, { buildNumber }, inUse = { visible > 0 }) { now() }
+        Nudge(this, { sealer }, { pushAddress }, { buildNumber }, { fence }, inUse = { visible > 0 }) { now() }
     }
 
     override fun onCreate() {

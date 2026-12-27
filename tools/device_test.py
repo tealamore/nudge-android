@@ -101,6 +101,16 @@ def tap(text, wait=20):
 
 
 def type_into(node_text, value):
+    # It may have to be scrolled to, and with the keyboard up there's hardly any room for that.
+    width, height = map(int, re.findall(r"(\d+)x(\d+)", sh("wm size"))[-1])
+    for _ in range(6):
+        if any(node_text in (n.get("text"), n.get("content-desc"), n.get("hint")) for n in nodes()):
+            break
+        if "mInputShown=true" in sh("dumpsys input_method"):
+            sh("input keyevent KEYCODE_BACK")   # only puts the keyboard away
+            time.sleep(1)
+        else:
+            sh(f"input swipe {width // 2} {height * 6 // 10} {width // 2} {height * 4 // 10} 400")
     tap(node_text)
     sh("input keyevent KEYCODE_MOVE_END " + "KEYCODE_DEL " * 5)
     sh(f"input text '{value}'")
@@ -541,6 +551,64 @@ def completes_undoes_and_takes_a_push():
         stop_being_root()
 
 
+def starts_a_task_and_knows_whether_you_are_home():
+    """Start and Done on the list, and then Google Play services itself saying that you're home, and later that you're out."""
+    fake, stop = fake_assistant.serve(PORT, KEY)
+    fake.questions.clear()
+    try:
+        connect()
+        tap("Start study")
+        wait_until(lambda: [s["subtask"] for s in fake.started] == ["study (30x2)"], 10, "the start reaches the assistant")
+        find("Research, doing it now")
+        wait_until(lambda: notification_showing("Doing: study"), 10, "a quiet note stays up")
+        picture("9c-started")
+        tap("Done with study")
+        wait_until(lambda: fake.answers == ["completed"], 10, "Done reaches the assistant")
+
+        for permission in ("ACCESS_COARSE_LOCATION", "ACCESS_FINE_LOCATION", "ACCESS_BACKGROUND_LOCATION"):
+            sh(f"pm grant {APP} android.permission.{permission}")
+        # Google's Location Accuracy, which a phone's owner turns on in its settings. Without it nothing watches.
+        become_root()
+        sh("content insert --uri content://com.google.settings/partner --bind name:s:network_location_opt_in --bind value:s:1")
+        stop_being_root()
+        sh("cmd location set-location-enabled false")
+        sh("cmd location set-location-enabled true")
+        time.sleep(3)
+        adb("emu", "geo", "fix", "-98.5795", "39.8283")   # a field in Kansas
+        open_app()
+        tap("Settings")
+        tap("I'm home now")
+        time.sleep(5)
+        print("   ", sh("logcat -d -s Nudge | tail -3").strip(), sh("dumpsys location | grep -m5 -i provider", check=False).strip(), flush=True)
+        find("Home is set, and you're there.", 60)
+        picture("9d-home")
+        wait_until(lambda: [h["at_home"] for h in fake.home][-1:] == [True], 10, "the assistant hears that you're home")
+        sh("input keyevent KEYCODE_BACK")   # to the list
+        sh("input keyevent KEYCODE_HOME")
+        adb("emu", "geo", "fix", "-98.4795", "39.9283")   # 14 km from there
+        left, noticed = time.time(), False
+        while not noticed and time.time() - left < 180:
+            time.sleep(5)
+            noticed = fake.home[-1]["at_home"] is False
+        if noticed:
+            print(f"    Google's watch noticed after {time.time() - left:.0f} seconds", flush=True)
+        else:   # an emulator lies still, and Google then looks less and less often
+            print("    Google's watch said nothing for 3 minutes, so the app looks itself, as it does after an update", flush=True)
+            open_app()   # an emulator finds its place only for an app that's in front
+            become_root()
+            sh(f"am broadcast -a android.intent.action.MY_PACKAGE_REPLACED -n {APP}/com.tealamore.nudge.phone.RestartReceiver")
+            stop_being_root()
+            wait_until(lambda: fake.home[-1]["at_home"] is False, 90, "the app sees that you left")
+        assert all(set(h) == {"at_home", "since"} for h in fake.home), fake.home
+        open_app()
+        find("You're out, so what's done at home isn't suggested.")
+        find("for when you're home")
+        picture("9e-out")
+        assert "39.8" not in adb("logcat", "-d", f"--pid={sh('pidof ' + APP).strip()}"), "The place is in the log"
+    finally:
+        stop()
+
+
 def shows_laundry_and_timers():
     """The washer finishes while the phone is locked, and a timer is set and cancelled."""
     fake, stop = fake_assistant.serve(PORT, KEY)
@@ -681,6 +749,7 @@ TESTS = [
     asks_what_the_assistant_asks,
     rings_for_the_assistants_plan_with_the_pc_off,
     completes_undoes_and_takes_a_push,
+    starts_a_task_and_knows_whether_you_are_home,
     shows_laundry_and_timers,
     updates_itself,
     keeps_the_key_to_itself,
