@@ -201,7 +201,7 @@ class NudgeTest {
         playUntilTold()
         assertEquals("Time for a check-in", shown(Notifications.QUESTION)!!.title())
         assertNull(shown(Notifications.QUESTION)!!.actions)
-        assertFalse(shown(Notifications.QUESTION)!!.extras.toString().contains("Laundry"))
+        assertFalse(shown(Notifications.QUESTION)!!.extras.toString().contains("laundry", ignoreCase = true))
         tap("doing")
         assertEquals("Time for a check-in", shown(Notifications.QUESTION)!!.title())
 
@@ -215,7 +215,7 @@ class NudgeTest {
         val public = shown(Notifications.QUESTION)!!.publicVersion
         assertEquals(Notification.VISIBILITY_PRIVATE, shown(Notifications.QUESTION)!!.visibility)
         assertEquals("Time for a check-in", public.extras.getCharSequence(Notification.EXTRA_TITLE).toString())
-        assertFalse(public.extras.toString().contains("Laundry"))
+        assertFalse(public.extras.toString().contains("laundry", ignoreCase = true))
     }
 
     @Test

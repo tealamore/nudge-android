@@ -604,9 +604,9 @@ class TasksTest {
         fake.ask("plants", "timer", "ok", "snooze", "dismiss")
         assistant.sync()
         assistant.answer("laundry", Answer("a1", "hang", answeredAt = now))
-        assertEquals(listOf("deadline"), open)
+        assertEquals(listOf("plants"), open)
         assistant.sync()
-        assertEquals(listOf("deadline"), open)
+        assertEquals(listOf("plants"), open)
         assertEquals("hang", fake.answers.single().second.option)
     }
 
@@ -644,7 +644,7 @@ class TasksTest {
     fun `the assistant hears which kinds this version can show`() {
         device = Device("token-1", "1.0")
         assistant.sync()
-        assertTrue(fake.devices.single().kinds.containsAll(listOf("workflow", "deadline", "timer", "brief", "notice", "nudge")))
+        assertTrue(fake.devices.single().kinds.containsAll(listOf("nudge", "in_progress", "workflow", "timer", "notice")))
     }
 
     @Test

@@ -97,7 +97,7 @@ class ScreensTest {
         shadowOf(app.getSystemService(KeyguardManager::class.java)).setKeyguardLocked(true)
         questionScreen().use { screen ->
             val texts = screen.reads()
-            assertFalse(texts.any { "Laundry" in it })
+            assertFalse(texts.any { it.contains("laundry", ignoreCase = true) })
             assertTrue(texts.any { it.startsWith("Time for a check-in") })
             assertTrue("Doing it" in texts)
             screen.tap("Doing it")
@@ -111,7 +111,7 @@ class ScreensTest {
         nudge.saveSettings(nudge.settings.copy(showOnLockScreen = true))
         play()
         shadowOf(app.getSystemService(KeyguardManager::class.java)).setKeyguardLocked(true)
-        questionScreen().use { screen -> assertTrue(screen.reads().any { "Laundry" in it }) }
+        questionScreen().use { screen -> assertTrue(screen.reads().any { it.contains("laundry", ignoreCase = true) }) }
     }
 
     @Test
