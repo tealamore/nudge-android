@@ -22,6 +22,7 @@ import com.tealamore.nudge.contract.Question
 import com.tealamore.nudge.contract.QuestionList
 import com.tealamore.nudge.contract.RestReply
 import com.tealamore.nudge.contract.RestRequest
+import com.tealamore.nudge.contract.Riding
 import com.tealamore.nudge.contract.SettingsRequest
 import com.tealamore.nudge.contract.StartReply
 import com.tealamore.nudge.contract.StartWorkflow
@@ -96,6 +97,8 @@ class AssistantClient(http: OkHttpClient, private val address: HttpUrl, private 
     fun start(start: NewStart): StartReply = call(StartReply.serializer(), "starts", "POST", body(NewStart.serializer(), start))
 
     fun home(whereabouts: Whereabouts) = send("home", "PUT", body(Whereabouts.serializer(), whereabouts)) { }
+
+    fun ride(riding: Riding) = send("ride", "PUT", body(Riding.serializer(), riding)) { }
 
     fun complete(completion: Completion): CompletionReply = call(
         CompletionReply.serializer(),

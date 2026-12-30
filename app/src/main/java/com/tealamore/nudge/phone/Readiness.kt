@@ -13,7 +13,7 @@ import androidx.annotation.StringRes
 import com.tealamore.nudge.NudgeApp
 import com.tealamore.nudge.R
 
-/** Something on the phone that would keep a break from ringing, or the app from knowing whether you're home, and where to change it. */
+/** Something on the phone that would keep a break from ringing, or the app from knowing whether you're home or in a car, and where to change it. */
 enum class Problem(@StringRes val message: Int) {
     NOTIFICATIONS_OFF(R.string.problem_notifications),
     RING_CHANNEL_OFF(R.string.problem_ring_channel),
@@ -22,7 +22,8 @@ enum class Problem(@StringRes val message: Int) {
     ALARM_VOLUME_ZERO(R.string.problem_volume),
     ALARM_SOUND_NONE(R.string.problem_sound),
     HOME_NOT_ALLOWED(R.string.problem_home),
-    LOCATION_OFF(R.string.problem_location);
+    LOCATION_OFF(R.string.problem_location),
+    RIDE_NOT_ALLOWED(R.string.problem_ride);
 
     fun fix(context: Context): Intent {
         val app = Uri.fromParts("package", context.packageName, null)
@@ -35,7 +36,7 @@ enum class Problem(@StringRes val message: Int) {
             ALARMS_OFF -> Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, app)
             FULL_SCREEN_OFF -> Intent(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT, app)
             ALARM_VOLUME_ZERO, ALARM_SOUND_NONE -> Intent(Settings.ACTION_SOUND_SETTINGS)
-            HOME_NOT_ALLOWED -> Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, app)
+            HOME_NOT_ALLOWED, RIDE_NOT_ALLOWED -> Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, app)
             LOCATION_OFF -> Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS)
         }
     }
@@ -67,6 +68,8 @@ enum class Problem(@StringRes val message: Int) {
                         add(LOCATION_OFF)
                     }
                 }
+                val ride = NudgeApp.nudge(context).ride
+                if (ride.state.value.isOn && !ride.allowed) add(RIDE_NOT_ALLOWED)
             }
         }
 

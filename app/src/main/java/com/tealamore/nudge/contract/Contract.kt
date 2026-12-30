@@ -320,6 +320,10 @@ data class StartReply(val question: Question)
 @Serializable
 data class Whereabouts(val atHome: Boolean?, val since: Time)
 
+/** Whether you're in a moving car, bus or train. */
+@Serializable
+data class Riding(val riding: Boolean, val since: Time)
+
 /** Completes a whole task, one [subtask], or one block of [blockMinutes]. */
 @Serializable
 data class Completion(

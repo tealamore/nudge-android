@@ -107,8 +107,12 @@ class MainActivity : SteadyActivity() {
                 nudge.home.state.map { it.atHome }.distinctUntilChanged().collect { showProblems() }
             }
         }
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.STARTED) { nudge.ride.state.collect { binding.rideBar.isVisible = it.riding } }
+        }
         binding.undo.onTap(binding.undoBar) { nudge.undo() }
         binding.imHome.onTap(binding.outBar) { imHome() }
+        binding.notDriving.onTap(binding.rideBar) { nudge.ride.stopped() }
         binding.free.onTap(binding.houseButtons) { free() }
         binding.refresh.setOnRefreshListener { copyAsana() }
         binding.startLaundry.onTap(binding.houseButtons) { startLaundry() }

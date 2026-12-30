@@ -620,6 +620,28 @@ def starts_a_task_and_knows_whether_you_are_home():
         stop()
 
 
+def keeps_quiet_in_the_car_once_you_allow_it():
+    """Android's own question, and Google Play services taking the watch. Nothing here can make an emulator ride."""
+    open_app()
+    tap("Settings")
+    for _ in range(6):
+        if "Keep quiet in the car" in texts():
+            break
+        sh("input swipe 500 1600 500 900 400")
+    tap("Keep quiet in the car")
+    allow = next(t for t in ("Allow", "ALLOW") if t in texts())
+    picture("9f-ride-asks")
+    tap(allow)
+    find("Don't keep quiet in the car", 40)
+    assert '"watched":true' in sh(f"run-as {APP} cat files/ride.json").replace(" ", "")
+    picture("9g-ride-on")
+    sh(f"pm revoke {APP} android.permission.ACTIVITY_RECOGNITION")
+    time.sleep(1)
+    open_app()
+    find("Nudge can't tell whether you're in the car. Under Permissions, allow Physical activity.")
+    sh(f"pm grant {APP} android.permission.ACTIVITY_RECOGNITION")
+
+
 def shows_laundry_and_timers():
     """The washer finishes while the phone is locked, and a timer is set and cancelled."""
     fake, stop = fake_assistant.serve(PORT, KEY)
@@ -776,6 +798,7 @@ TESTS = [
     rings_for_the_assistants_plan_with_the_pc_off,
     completes_undoes_and_takes_a_push,
     starts_a_task_and_knows_whether_you_are_home,
+    keeps_quiet_in_the_car_once_you_allow_it,
     shows_laundry_and_timers,
     updates_itself,
     keeps_the_key_to_itself,

@@ -152,6 +152,10 @@ def main():
     for at_home in (True, False, None):
         it.record("PUT /v1/home", "PUT", "/v1/home", {"at_home": at_home, "since": text(it.now())})
 
+    for riding in (True, False):
+        it.record("PUT /v1/ride", "PUT", "/v1/ride", {"riding": riding, "since": text(it.now())})
+    it.later(11)   # it's quiet for 10 minutes after a ride
+
     def start(gid, pick):
         return it.record("POST /v1/starts", "POST", "/v1/starts", {
             "id": str(uuid.uuid4()), "task_gid": gid, "subtask": pick["subtask"], "block_minutes": pick["block_minutes"],

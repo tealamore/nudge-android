@@ -29,9 +29,10 @@ import com.tealamore.nudge.databinding.ItemNumberBinding
 import com.tealamore.nudge.phone.HomeState
 import com.tealamore.nudge.phone.Nudge
 import com.tealamore.nudge.phone.Notifications
+import com.tealamore.nudge.phone.RideState
 import kotlinx.coroutines.launch
 
-/** The assistant's address and key, where home is, every number the break timer uses, and an example of each question. */
+/** The assistant's address and key, where home is, the car, every number the break timer uses, and an example of each question. */
 class SettingsActivity : AppCompatActivity() {
 
     private lateinit var binding: ActivitySettingsBinding
@@ -41,10 +42,14 @@ class SettingsActivity : AppCompatActivity() {
     private val askWhileInUse = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { granted ->
         if (granted[Manifest.permission.ACCESS_FINE_LOCATION] == true) {
             askAllTheTime.launch(Manifest.permission.ACCESS_BACKGROUND_LOCATION)
-        } else homeNotAllowed()
+        } else notAllowed(R.string.home_not_allowed)
     }
     private val askAllTheTime = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        if (granted) setHome() else homeNotAllowed()
+        if (granted) setHome() else notAllowed(R.string.home_not_allowed)
+    }
+
+    private val askForMotion = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) noticeRides() else notAllowed(R.string.ride_not_allowed)
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -91,6 +96,16 @@ class SettingsActivity : AppCompatActivity() {
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) { nudge.home.state.collect(::showHome) }
         }
+        binding.noticeRides.setOnClickListener {
+            when {
+                nudge.ride.state.value.isOn -> nudge.forgetRides()
+                nudge.ride.allowed -> noticeRides()
+                else -> askForMotion.launch(Manifest.permission.ACTIVITY_RECOGNITION)
+            }
+        }
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.STARTED) { nudge.ride.state.collect(::showRide) }
+        }
     }
 
     private fun showHome(home: HomeState) {
@@ -119,9 +134,9 @@ class SettingsActivity : AppCompatActivity() {
     }
 
     /** After a no or two Android doesn't ask any more, so this is the way that always works. */
-    private fun homeNotAllowed() {
+    private fun notAllowed(@StringRes why: Int) {
         MaterialAlertDialogBuilder(this)
-            .setMessage(R.string.home_not_allowed)
+            .setMessage(why)
             .setNegativeButton(R.string.cancel, null)
             .setPositiveButton(R.string.open_settings) { _, _ ->
                 startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null)))
@@ -138,6 +153,20 @@ class SettingsActivity : AppCompatActivity() {
             binding.setHome.isEnabled = true
             showHome(nudge.home.state.value)
             if (!found) binding.homeStatus.setText(R.string.home_not_found)
+        }
+    }
+
+    private fun showRide(ride: RideState) {
+        binding.rideStatus.setText(if (ride.riding) R.string.ride_now else if (ride.isOn) R.string.ride_on else R.string.ride_off)
+        binding.noticeRides.setText(if (ride.isOn) R.string.ride_turn_off else R.string.ride_turn_on)
+    }
+
+    private fun noticeRides() {
+        binding.noticeRides.isEnabled = false
+        lifecycleScope.launch {
+            val on = NudgeApp.nudge(this@SettingsActivity).noticeRides()
+            binding.noticeRides.isEnabled = true
+            if (!on) binding.rideStatus.setText(R.string.ride_not_on)
         }
     }
 

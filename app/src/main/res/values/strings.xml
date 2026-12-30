@@ -53,6 +53,8 @@
     <string name="problem_home">Nudge can\'t tell whether you\'re home. Under Permissions, set Location to Allow all the time, with Use precise location on.</string>
     <string name="problem_location">Nudge can\'t tell whether you\'re home. Turn on Location, and Location Accuracy under Location services.</string>
 
+    <string name="problem_ride">Nudge can\'t tell whether you\'re in the car. Under Permissions, allow Physical activity.</string>
+
     <string name="use_typed">Use what I typed</string>
     <string name="part_of_task">%1$s: %2$s</string>
     <string name="type_a_chore">Or type one</string>
@@ -98,6 +100,8 @@
     <string name="you_are_out">You\'re out, so what\'s done at home isn\'t suggested.</string>
     <string name="im_home">I\'m home</string>
     <string name="home_disagrees">OK, you\'re home. The phone doesn\'t see it. If that keeps happening, set home again in Settings.</string>
+    <string name="you_are_riding">You\'re in the car, so nothing makes a sound until you\'ve stopped.</string>
+    <string name="im_not_driving">I\'m not driving</string>
     <string name="for_when_home">for when you\'re home</string>
     <string name="not_started">Your assistant couldn\'t start %1$s. It may be off your list by now.</string>
     <string name="completed_task">Completed: %1$s</string>
@@ -213,6 +217,15 @@
     <string name="home_forget">Forget where home is</string>
     <string name="home_ask_title">Nudge needs your location</string>
     <string name="home_ask">Android asks twice: first allow your precise location while using the app, and then choose Allow all the time. That\'s only to notice when you leave home and come back, while the app is closed.</string>
+    <string name="ride">In the car</string>
+    <string name="ride_note">Nudge can keep quiet while you\'re in a moving car, alarms included, and your assistant then waits until you\'ve stopped. A phone can\'t tell driving from riding along, so a bus or a train counts too. Android asks you once to allow your physical activity.</string>
+    <string name="ride_off">Off</string>
+    <string name="ride_on">On</string>
+    <string name="ride_now">On, and you\'re in the car now.</string>
+    <string name="ride_turn_on">Keep quiet in the car</string>
+    <string name="ride_turn_off">Don\'t keep quiet in the car</string>
+    <string name="ride_not_allowed">Nudge can only tell with your physical activity. You can allow it in the phone\'s settings for this app.</string>
+    <string name="ride_not_on">That didn\'t work. Check that Google Play services is up to date, and try again.</string>
     <string name="next">Next</string>
     <string name="open_settings">Open settings</string>
 

@@ -12,12 +12,15 @@ import java.time.Duration
 
 /**
  * Asks Android every few hours whether you're home, because its own watch can end without a word.
- * The assistant then hears that the phone still knows, and that it isn't just off.
+ * The assistant then hears that the phone still knows, and that it isn't just off. The watch for the car can end too.
  */
 class HomeWorker(context: Context, params: WorkerParameters) : Worker(context, params) {
 
     override fun doWork(): Result {
-        NudgeApp.nudge(applicationContext).home.check()
+        NudgeApp.nudge(applicationContext).run {
+            home.check()
+            ride.check()
+        }
         return Result.success()
     }
 

@@ -90,6 +90,16 @@ While it thinks you're out, the app says so at the top, with **I'm home** for wh
 
 Your assistant hears "home" or "out", since when, and nothing more. **Forget where home is** ends it.
 
+### In the car
+
+Under **Settings > In the car**, tap **Keep quiet in the car** and allow your physical activity when Android asks. From then on, nothing in this app makes a sound while you're in a moving car, not even a ring, and your assistant sends nothing until you've stopped. What came up meanwhile then shows all at once: one of them with a sound, the rest quietly, and no alarm.
+
+Google Play services works it out from the phone's motion sensors, for all your apps together. It can take a minute or more to notice that you got in or out. It can't tell driving from riding along, so a bus or a train counts too. The app says so at the top, with **I'm not driving** for when you want to hear from it anyway.
+
+If Android misses that you got out, it's over when you start walking, after 10 minutes at home if you've set that, and after 4 hours in any case.
+
+Your assistant hears that you're riding or not, since when, and nothing more. An older assistant can't wait, but the phone keeps quiet all the same.
+
 ### Updates
 
 The app looks for a new version once a day and when you open it, and installs it from your assistant. It waits while a break is ringing or due within 15 minutes, and while you're using the app. Android may ask you to allow Nudge as a source of apps the first time, and shows a silent notification when it needs a tap. **Pause updates**, under **Your assistant**, holds everything where it is.
@@ -130,6 +140,7 @@ A push isn't trusted with anything: whatever it says, the app asks the assistant
 - The app only talks to the address in Settings, and only over https. It doesn't follow redirects, so the key can't be sent elsewhere.
 - The key is encrypted with one that can't leave the phone (Android Keystore). It's never shown again, logged or put in a screenshot.
 - Where home is stays on the phone, encrypted the same way. It's never shown, logged or sent, and neither is where you are. Without **I'm home now**, the app doesn't ask for your location at all.
+- Whether you're in a car comes from Android's physical activity permission. The app doesn't ask for it until you tap **Keep quiet in the car**, and keeps only the last ride.
 - Nothing is backed up or copied to a new phone.
 - An update only installs if it's exactly the build that the assistant offered, it's newer, and it's signed with your key. Android checks the key itself.
 - Other apps can only open the main screen. They can't answer a question or set off an alarm.
