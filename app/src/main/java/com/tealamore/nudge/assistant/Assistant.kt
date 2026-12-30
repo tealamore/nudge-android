@@ -14,6 +14,7 @@ import com.tealamore.nudge.contract.Opt
 import com.tealamore.nudge.contract.Option
 import com.tealamore.nudge.contract.Question
 import com.tealamore.nudge.contract.QuietHours
+import com.tealamore.nudge.contract.Riding
 import com.tealamore.nudge.contract.Session
 import com.tealamore.nudge.contract.SessionState
 import com.tealamore.nudge.contract.Task
@@ -69,6 +70,7 @@ data class AssistantState(
     val notStarted: String? = null,
     /** What the assistant last heard about whether you're home. */
     val toldHome: HomeNews? = null,
+    val toldRide: Riding? = null,
     /** The assistant couldn't add this to Asana, so it's a chore on this phone. */
     val notAdded: String? = null,
     /** The ones like that which its list still names, so that one you removed doesn't come back. */
@@ -162,6 +164,8 @@ class Assistant(
     private val gamePlan: () -> GamePlan = { GamePlan() },
     /** Null until you've said where home is. */
     private val home: () -> HomeNews? = { null },
+    /** Null until your first ride. */
+    private val ride: () -> Riding? = { null },
     private val onChange: (before: AssistantState, after: AssistantState) -> Unit = { _, _ -> },
     /** Keeps something you added on the phone, because it can't go to Asana. The same one can come twice. */
     private val keepHere: (NewTask) -> Unit = {},
@@ -265,6 +269,16 @@ class Assistant(
         if (news == null || !homeIsNews) return
         client.home(news.whereabouts)
         update { it.copy(toldHome = news) }
+    }
+
+    /** Whether the assistant should hear that you got into a car, or out of it. */
+    val rideIsNews: Boolean get() = ride().let { it != null && it != state.value.toldRide }
+
+    private fun tellRide(client: AssistantClient) {
+        val news = ride()
+        if (news == null || !rideIsNews) return
+        client.ride(news)
+        update { it.copy(toldRide = news) }
     }
 
     /** Something new for Asana. Call [sync] to send it. */
@@ -371,6 +385,7 @@ class Assistant(
         try {
             sendAll(client)
             optional { tellHome(client) }
+            optional { tellRide(client) }
             synchronized(this) { added = emptySet() }
             val current = client.current()
             show(current, openQuestions(client) ?: listOfNotNull(current.question))

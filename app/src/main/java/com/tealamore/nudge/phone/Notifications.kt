@@ -37,6 +37,8 @@ class Notifications(
     private val context: Context,
     /** Whether a new question shows on the screen you're looking at. */
     private val inView: () -> Boolean = { false },
+    /** Whether the question with this id has to wait, because you're in a car. */
+    private val holds: (String) -> Boolean = { false },
     private val settings: () -> AppSettings
 ) {
 
@@ -71,7 +73,23 @@ class Notifications(
         val old = before.map { it.id }
         val new = after.map { it.id }
         (old - new.toSet()).forEach { manager.cancel(it, ASSISTANT_QUESTION) }
-        after.filter { it.id !in old }.forEach { post(ASSISTANT_QUESTION, build(it), tag = it.id) }
+        after.filter { it.id !in old && !waits(it) }.forEach { post(ASSISTANT_QUESTION, build(it), tag = it.id) }
+    }
+
+    private fun waits(question: Question) = question.alert != Alert.SILENT && holds(question.id)
+
+    /** You got into a car while it rang. */
+    fun stopRinging(questions: List<Question>, own: Question?) = questions.filter { it.alert == Alert.RING && waits(it) }.forEach {
+        if (it == own) manager.cancel(QUESTION) else manager.cancel(it.id, ASSISTANT_QUESTION)
+    }
+
+    /** What waited for the end of a ride comes all at once, so one of them makes a sound, and nothing rings. */
+    fun showHeld(questions: List<Question>, own: Question?) {
+        val loud = questions.filter { it.alert != Alert.RING }.maxByOrNull { it.createdAt ?: Instant.MIN }
+        questions.forEach {
+            val notification = build(it, quiet = it != loud)
+            if (it == own) post(QUESTION, notification) else post(ASSISTANT_QUESTION, notification, tag = it.id)
+        }
     }
 
     /** What the phone has to say about the assistant's plan. Nothing here names a chore. */
@@ -117,7 +135,7 @@ class Notifications(
 
     private fun showQuestion(question: Question?) {
         manager.cancel(QUESTION)
-        if (question != null) post(QUESTION, build(question))
+        if (question != null && !waits(question)) post(QUESTION, build(question))
     }
 
     private fun showNote(note: String?) {
@@ -134,18 +152,18 @@ class Notifications(
         )
     }
 
-    private fun build(question: Question, again: Boolean = false): Notification {
-        val rings = question.alert == Alert.RING
+    private fun build(question: Question, again: Boolean = false, quiet: Boolean = false): Notification {
+        val rings = question.alert == Alert.RING && !quiet
         val names = namesAllowed()
-        val channel = when (question.alert) {
-            Alert.RING -> RING_CHANNEL
-            Alert.SILENT -> SILENT_CHANNEL
+        val channel = when {
+            rings -> RING_CHANNEL
+            quiet || question.alert == Alert.SILENT -> SILENT_CHANNEL
             else -> if (inView()) IN_VIEW_CHANNEL else QUESTION_CHANNEL
         }
         val builder = base(channel, if (names) question.text else context.getString(publicText(question)))
             .setContentIntent(openQuestion(question))
             .setOngoing(rings || question.kind == Kind.IN_PROGRESS)
-            .setSilent(question.alert == Alert.SILENT || (again && !rings))
+            .setSilent(quiet || question.alert == Alert.SILENT || (again && !rings))
             // Swapped in on the lock screen when your phone hides sensitive notifications.
             .setPublicVersion(publicVersion(question, channel))
         lastsFor(question)?.let { builder.setTimeoutAfter(it.toMillis().coerceAtLeast(1)) }

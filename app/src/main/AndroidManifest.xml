@@ -14,6 +14,8 @@
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
     <uses-permission android:name="android.permission.ACCESS_BACKGROUND_LOCATION" />
+    <!-- To keep quiet in the car, once you've turned that on in Settings. -->
+    <uses-permission android:name="android.permission.ACTIVITY_RECOGNITION" />
     <uses-feature android:name="android.hardware.location.gps" android:required="false" />
     <!-- Only to update itself. You still allow it once, as a source of apps. -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
@@ -71,6 +73,10 @@
 
         <receiver
             android:name=".phone.FenceReceiver"
+            android:exported="false" />
+
+        <receiver
+            android:name=".phone.MotionReceiver"
             android:exported="false" />
 
         <receiver

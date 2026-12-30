@@ -69,6 +69,7 @@ def calls(fake):
         ("GET /v1/tasks", None, None),
         ("PUT /v1/device", None, {"push_token": "token"}),
         ("PUT /v1/home", None, {"at_home": True, "since": "2026-12-24T01:00:00Z"}),
+        ("PUT /v1/ride", None, {"riding": True, "since": "2026-12-24T01:00:00Z"}),
         ("POST /v1/starts", None, {"id": "s1", "task_gid": "102", "subtask": "study (30x2)", "block_minutes": None}),
         ("POST /v1/starts", None, {"id": "s2", "task_gid": "404", "subtask": None, "block_minutes": None}),
         ("POST /v1/completions", None, done),

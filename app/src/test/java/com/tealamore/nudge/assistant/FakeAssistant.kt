@@ -17,6 +17,7 @@ import com.tealamore.nudge.contract.Option
 import com.tealamore.nudge.contract.Pick
 import com.tealamore.nudge.contract.Question
 import com.tealamore.nudge.contract.QuestionList
+import com.tealamore.nudge.contract.Riding
 import com.tealamore.nudge.contract.Session
 import com.tealamore.nudge.contract.SessionState
 import com.tealamore.nudge.contract.StartReply
@@ -87,7 +88,11 @@ class FakeAssistant : AutoCloseable {
     /** What it was told about whether you're home, exactly as it came. */
     val home = mutableListOf<String>()
 
-    /** An assistant from before both of those. */
+    /** What it was told about you being in a car. */
+    val rides = mutableListOf<Riding>()
+    var knowsRides = true
+
+    /** An assistant from before you could start a task. */
     var knowsHomeAndStarts = true
 
     /** What Asana was asked to add, by the id the phone gave it. */
@@ -156,8 +161,8 @@ class FakeAssistant : AutoCloseable {
         build = bytes to told(Update(version, sha256, bytes.size.toLong()))
     }
 
-    fun ask(id: String, kind: String = "nudge", vararg options: String = arrayOf("doing", "snooze", "not_this")) {
-        questions[id] = Question(id, kind, text = "Question $id", options = options.map { Option(it, it) },
+    fun ask(id: String, kind: String = "nudge", vararg options: String = arrayOf("doing", "snooze", "not_this"), alert: String = "normal") {
+        questions[id] = Question(id, kind, alert = alert, text = "Question $id", options = options.map { Option(it, it) },
             createdAt = Instant.parse("2026-12-24T01:00:00Z"))
     }
 
@@ -214,6 +219,10 @@ class FakeAssistant : AutoCloseable {
             request.path == "/v1/starts" && knowsHomeAndStarts -> start(request)
             request.path == "/v1/home" && knowsHomeAndStarts -> {
                 home += request.body.readUtf8()
+                MockResponse().setResponseCode(204)
+            }
+            request.path == "/v1/ride" && knowsRides -> {
+                rides += ContractJson.decodeFromString(Riding.serializer(), request.body.readUtf8())
                 MockResponse().setResponseCode(204)
             }
             request.path == "/v1/tasks" && request.method == "POST" -> if (canAdd) add(request) else error(405, "wrong_method")

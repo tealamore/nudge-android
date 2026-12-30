@@ -44,6 +44,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import java.io.File
+import java.time.Duration
 import java.time.Instant
 import java.util.UUID
 
@@ -57,6 +58,7 @@ class Nudge(
     private val pushAddress: () -> PushAddress,
     buildNumber: () -> Int = { Updater.TEST_COPY },
     fence: () -> Fence = { PlayFence(context) },
+    motion: () -> Motion = { PlayMotion(context) },
     inUse: () -> Boolean = { false },
     private val now: () -> Instant
 ) {
@@ -70,7 +72,7 @@ class Nudge(
     private val http by lazy { AssistantClient.http() }
     private val alarms = Alarms(context)
     private val background = CoroutineScope(SupervisorJob() + Dispatchers.IO)
-    private val notifications = Notifications(context, inView = { questionsInView }) { settings }
+    private val notifications = Notifications(context, inView = { questionsInView }, holds = { ride.holds(it) }) { settings }
 
     /** Set by the main screen, while the place where a new question goes is on it. */
     @Volatile
@@ -80,7 +82,7 @@ class Nudge(
     @Volatile
     private var checking: Job? = null
 
-    /** Telling the assistant whether you're home. */
+    /** Telling the assistant whether you're home, or in a car. */
     @Volatile
     private var telling: Job? = null
 
@@ -97,12 +99,21 @@ class Nudge(
         onChange = ::onHomeChange
     )
 
+    val ride: Ride = Ride(
+        saved = JsonFile(File(context.filesDir, "ride.json"), RideState.serializer()) { RideState() },
+        motion = motion,
+        now = now,
+        homeSince = { home.state.value.run { since.takeIf { atHome == true } } },
+        onChange = ::onRideChange
+    )
+
     val assistant = Assistant(
         saved = savedAssistant,
         now = now,
         device = { pushAddress().get()?.let { Device(it, BuildConfig.VERSION_NAME) } },
         gamePlan = { GamePlan(settings.breaks) },
         home = { home.news },
+        ride = { ride.news },
         onChange = ::onAssistantChange,
         keepHere = ::keepHere,
         client = ::client
@@ -201,7 +212,7 @@ class Nudge(
         assistant.sync()
         val state = assistant.state.value
         if (state.link != Link.UNREACHABLE) return
-        if (type == QUESTION_PUSH && state.questions.isEmpty()) notifications.showPlainCheckIn()
+        if (type == QUESTION_PUSH && state.questions.isEmpty() && !ride.isRiding) notifications.showPlainCheckIn()
         if (type != QUESTION_PUSH) assistant.heard(closed = type == CLOSED_PUSH)
     }
 
@@ -225,13 +236,40 @@ class Nudge(
     /** Tells the assistant too, if it should know. Later, when it can't be reached. */
     private fun onHomeChange() {
         change { rules.withTasks(it, tasksForABreak(assistant.state.value)) }
-        HomeWorker.schedule(context, wanted = home.state.value.isSet)
-        telling = null
-        if (assistant.homeIsNews) {
-            SendWorker.schedule(context)
-            telling = sync()
-        }
+        HomeWorker.schedule(context, wanted = watches)
+        tell(assistant.homeIsNews)
     }
+
+    private val watches get() = home.state.value.isSet || ride.state.value.isOn
+
+    private fun tell(news: Boolean) {
+        telling = null
+        if (!news) return
+        SendWorker.schedule(context)
+        telling = sync()
+    }
+
+    private fun onRideChange() {
+        val own = _state.value.question
+        val waiting = listOfNotNull(own) + assistant.state.value.questions
+        if (ride.isRiding) notifications.stopRinging(waiting, own)
+        else ride.takeHeld().let { held -> notifications.showHeld(waiting.filter { it.id in held }, own) }
+        setAlarms()
+        HomeWorker.schedule(context, wanted = watches)
+        tell(assistant.rideIsNews)
+    }
+
+    /** What Android says about it, oldest first, and how long ago each was. Returns the telling, for a caller that has to wait for it. */
+    fun onMotion(changes: List<Pair<Boolean, Duration>>): Job? {
+        telling = null
+        changes.forEach { (riding, ago) -> ride.heard(riding, now() - ago) }
+        return telling
+    }
+
+    /** Returns whether Android can watch. */
+    suspend fun noticeRides(): Boolean = withContext(Dispatchers.IO) { ride.turnOn() }
+
+    fun forgetRides(): Job = background.launch { ride.turnOff() }
 
     /** Android says whether you're home. Returns the telling, for a caller that has to wait for it. */
     fun onFence(atHome: Boolean?): Job? {
@@ -246,7 +284,10 @@ class Nudge(
     fun forgetHome(): Job = background.launch { home.forget() }
 
     /** When you open the app. */
-    fun checkHome(): Job = background.launch { home.checkIfOld() }
+    fun checkHome(): Job = background.launch {
+        home.checkIfOld()
+        ride.checkIfLost()
+    }
 
     /** You're home, whatever the phone thinks. Returns whether it sees that too. */
     suspend fun correctHome(): Boolean = withContext(Dispatchers.IO) { home.correct() }
@@ -260,6 +301,7 @@ class Nudge(
      * wait for it.
      */
     fun onAlarm(): Job? {
+        ride.tick()
         change { it }
         assistant.tick()
         if (!assistant.ringIsDue) return null
@@ -274,8 +316,9 @@ class Nudge(
     /** After a restart or an update, when Android has forgotten the alarms and notifications. */
     @Synchronized
     fun restore() {
+        ride.tick()
         change { it }
-        if (home.state.value.isSet) HomeWorker.checkNow(context)
+        if (watches) HomeWorker.checkNow(context)
         updater.clean()
         notifications.showAgain(_state.value)
         notifications.updateAssistant(emptyList(), assistant.state.value.questions)
@@ -283,7 +326,10 @@ class Nudge(
     }
 
     /** Sets the alarms again without touching notifications that are already up. */
-    fun refresh() = change { it }
+    fun refresh() {
+        ride.tick()
+        change { it }
+    }
 
     fun openChores(): List<Chore> = rules.order.open(state.value, now())
 
@@ -376,7 +422,7 @@ class Nudge(
             // While it's checking whether to ring, the alarm for that has gone off already.
             ringAt = listOfNotNull(own.session?.ringAt, planned.nextRing?.takeIf { checking?.isActive != true || it > now() })
                 .minOrNull(),
-            tickAt = listOfNotNull(rules.nextTickAt(own), GamePlan().nextTickAt(planned)).minOrNull()
+            tickAt = listOfNotNull(rules.nextTickAt(own), GamePlan().nextTickAt(planned), ride.endsAt).minOrNull()
         )
     }
 

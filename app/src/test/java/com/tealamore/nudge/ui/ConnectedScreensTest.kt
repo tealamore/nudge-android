@@ -26,6 +26,7 @@ import com.tealamore.nudge.contract.SessionState
 import com.tealamore.nudge.contract.Task
 import com.tealamore.nudge.contract.Workflow
 import com.tealamore.nudge.phone.FakeFence
+import com.tealamore.nudge.phone.FakeMotion
 import com.tealamore.nudge.phone.FakePushAddress
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
@@ -44,6 +45,7 @@ import org.robolectric.annotation.GraphicsMode
 import org.robolectric.shadows.ShadowAlarmManager
 import org.robolectric.shadows.ShadowLooper
 import java.io.File
+import java.time.Duration
 import java.time.Instant
 import java.time.LocalDate
 
@@ -169,6 +171,20 @@ class ConnectedScreensTest {
         app.nudge.onFence(false)
         eventually { fake.home.size == 2 }
         ActivityScenario.launch(MainActivity::class.java).use { it.save("start-3-out") }
+    }
+
+    @Test
+    fun inTheCar() {
+        app.motion = FakeMotion()
+        connect()
+        ActivityScenario.launch(SettingsActivity::class.java).use { screen ->
+            screen.onActivity { it.findViewById<View>(R.id.noticeRides).performClick() }
+            eventually { app.nudge.ride.state.value.isOn }
+            screen.onActivity { it.findViewById<View>(R.id.noticeRides).let { button -> button.parent.requestChildFocus(button, button) } }
+            screen.save("ride-1-on")
+        }
+        app.nudge.onMotion(listOf(true to Duration.ZERO))
+        ActivityScenario.launch(MainActivity::class.java).use { it.save("ride-2-in-the-car") }
     }
 
     @Test

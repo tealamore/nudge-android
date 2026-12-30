@@ -19,6 +19,11 @@ import androidx.work.WorkInfo
 import androidx.work.WorkManager
 import androidx.work.testing.TestWorkerBuilder
 import androidx.work.testing.WorkManagerTestInitHelper
+import com.google.android.gms.common.internal.safeparcel.SafeParcelableSerializer
+import com.google.android.gms.location.ActivityTransition
+import com.google.android.gms.location.ActivityTransitionEvent
+import com.google.android.gms.location.ActivityTransitionResult
+import com.google.android.gms.location.DetectedActivity
 import com.google.android.material.textfield.TextInputLayout
 import com.tealamore.nudge.NudgeApp
 import com.tealamore.nudge.R
@@ -37,8 +42,10 @@ import com.tealamore.nudge.phone.AlarmReceiver
 import com.tealamore.nudge.phone.Alarms
 import com.tealamore.nudge.phone.AnswerReceiver
 import com.tealamore.nudge.phone.FakeFence
+import com.tealamore.nudge.phone.FakeMotion
 import com.tealamore.nudge.phone.FakePushAddress
 import com.tealamore.nudge.phone.HomeWorker
+import com.tealamore.nudge.phone.MotionReceiver
 import com.tealamore.nudge.phone.Notifications
 import com.tealamore.nudge.phone.SendWorker
 import com.tealamore.nudge.phone.hideSensitive
@@ -75,6 +82,7 @@ class ConnectedTest {
     private val fake = FakeAssistant()
     private val pushes = FakePushAddress()
     private val fence = FakeFence()
+    private val motion = FakeMotion()
     private val nudge get() = app.nudge
     private val asked get() = nudge.assistant.state.value.questions.firstOrNull()
 
@@ -85,6 +93,7 @@ class ConnectedTest {
         app.sealer = TestSealer()
         app.pushAddress = pushes
         app.fence = fence
+        app.motion = motion
         WorkManagerTestInitHelper.initializeTestWorkManager(app)
     }
 
@@ -661,6 +670,217 @@ class ConnectedTest {
             screen.onActivity { assertTrue(it.findViewById<View>(R.id.setHome).isEnabled) }
         }
         assertTrue(fake.home.isEmpty())
+    }
+
+    // ---- In the car ----
+
+    private fun noticeRides() = ActivityScenario.launch(SettingsActivity::class.java).use { screen ->
+        assertTrue("${screen.reads()}", "Off" in screen.reads())
+        screen.onActivity { it.findViewById<View>(R.id.noticeRides).performClick() }
+        eventually { "Don't keep quiet in the car" in screen.reads() }
+    }
+
+    private fun getsIn() = nudge.onMotion(listOf(true to Duration.ZERO))
+
+    private fun getsOut() = nudge.onMotion(listOf(false to Duration.ZERO))
+
+    private fun up(id: String): Notification? = shadowOf(notifications).getNotification(id, Notifications.ASSISTANT_QUESTION)
+
+    private fun Notification.isQuiet() = channelId == Notifications.SILENT_CHANNEL && fullScreenIntent == null &&
+        flags and Notification.FLAG_INSISTENT == 0
+
+    @Test
+    fun `in the car nothing is shown that makes a sound, and afterwards one of them does`() {
+        connect()
+        noticeRides()
+        getsIn()
+        eventually { fake.rides.map { it.riding } == listOf(true) }
+        fake.ask("q1")
+        fake.ask("q2")
+        fake.ask("q3", "time_up", "doing", "snooze", alert = "ring")
+        nudge.onPush("question")
+        assertEquals(3, nudge.assistant.state.value.questions.size)
+        assertTrue(listOf("q1", "q2", "q3").all { up(it) == null })
+        getsOut()
+        eventually { fake.rides.map { it.riding } == listOf(true, false) }
+        assertTrue("no alarm", up("q3")!!.isQuiet())
+        assertEquals("one sound", 1, listOf("q1", "q2").count { !up(it)!!.isQuiet() })
+        nudge.sync()
+        fake.ask("q4")
+        nudge.onPush("question")
+        assertFalse("from then on as usual", up("q4")!!.isQuiet())
+    }
+
+    @Test
+    fun `a question that's over by then isn't shown any more`() {
+        connect()
+        noticeRides()
+        getsIn()
+        fake.ask("q1")
+        nudge.onPush("question")
+        assertNotNull(asked)
+        fake.questions.clear()
+        nudge.onPush("question")
+        getsOut()
+        assertNull(up("q1"))
+    }
+
+    @Test
+    fun `getting into a car stops a ring, and it doesn't ring again`() {
+        connect()
+        noticeRides()
+        fake.ask("q1", "time_up", "doing", "snooze", alert = "ring")
+        nudge.onPush("question")
+        assertTrue(up("q1")!!.flags and Notification.FLAG_INSISTENT != 0)
+        getsIn()
+        assertNull(up("q1"))
+        getsOut()
+        assertTrue(up("q1")!!.isQuiet())
+    }
+
+    @Test
+    fun `the phone's own break timer is quiet too`() {
+        noticeRides()
+        nudge.startPlaying()
+        nudge.answer(nudge.state.value.question!!.id, "60")
+        getsIn()
+        var later = Instant.now() + Duration.ofMinutes(61)
+        app.now = { later }
+        AlarmReceiver().onReceive(app, Intent(Alarms.RING))
+        assertEquals("time_up", nudge.state.value.question?.kind)
+        val ring = { shadowOf(notifications).getNotification(Notifications.QUESTION) }
+        assertNull(ring())
+        later += Duration.ofMinutes(1)
+        getsOut()
+        assertTrue(ring()!!.isQuiet())
+    }
+
+    @Test
+    fun `a quiet note still shows in the car`() {
+        connect()
+        noticeRides()
+        getsIn()
+        fake.ask("q1", "in_progress", "completed", alert = "silent")
+        nudge.onPush("question")
+        assertTrue(up("q1")!!.isQuiet())
+    }
+
+    @Test
+    fun `an older assistant doesn't know of rides, and the phone keeps quiet by itself`() {
+        fake.knowsRides = false
+        connect()
+        noticeRides()
+        getsIn()
+        fake.ask("q1")
+        nudge.onPush("question")
+        assertEquals(Link.OK, nudge.assistant.state.value.link)
+        assertNotNull(asked)
+        assertNull(up("q1"))
+        assertEquals("there's no use in trying again", ListenableWorker.Result.success(), work())
+        getsOut()
+        assertFalse(up("q1")!!.isQuiet())
+        fake.knowsRides = true
+        nudge.sync()
+        eventually { fake.rides.map { it.riding } == listOf(false) }
+    }
+
+    @Test
+    fun `with no signal the phone keeps quiet, and the assistant hears of it later`() {
+        connect()
+        noticeRides()
+        fake.dropNext = 1000
+        getsIn()
+        eventually { nudge.assistant.state.value.link == Link.UNREACHABLE }
+        nudge.onPush("question")
+        assertNull("not even a plain one", shown())
+        assertEquals(ListenableWorker.Result.retry(), work())
+        getsOut()
+        fake.dropNext = 0
+        assertEquals(ListenableWorker.Result.success(), work())
+        assertEquals(listOf(false), fake.rides.map { it.riding })
+    }
+
+    @Test
+    fun `when you aren't driving, you can say so`() {
+        connect()
+        noticeRides()
+        getsIn()
+        val quiet = "You're in the car, so nothing makes a sound until you've stopped."
+        ActivityScenario.launch(MainActivity::class.java).use { screen ->
+            eventually { quiet in screen.reads() }
+            screen.onActivity { it.findViewById<View>(R.id.notDriving).performClick() }
+            eventually { quiet !in screen.reads() && fake.rides.lastOrNull()?.riding == false }
+        }
+        fake.ask("q1")
+        nudge.onPush("question")
+        assertFalse(up("q1")!!.isQuiet())
+    }
+
+    @Test
+    fun `a ride that Android never ends has an alarm for when it's over`() {
+        connect()
+        noticeRides()
+        getsIn()
+        fake.ask("q1")
+        nudge.onPush("question")
+        val alarms = shadowOf(app.getSystemService(AlarmManager::class.java))
+        val over = nudge.ride.endsAt!!
+        assertTrue(alarms.scheduledAlarms.any { it.triggerAtMs == over.toEpochMilli() })
+        app.now = { over }
+        AlarmReceiver().onReceive(app, Intent(Alarms.TICK))
+        assertFalse(nudge.ride.state.value.riding)
+        assertFalse(up("q1")!!.isQuiet())
+    }
+
+    @Test
+    fun `without the permission it says so, and a refusal leaves it off`() {
+        noticeRides()
+        motion.allowed = false
+        val problem = "Nudge can't tell whether you're in the car. Under Permissions, allow Physical activity."
+        ActivityScenario.launch(MainActivity::class.java).use { screen -> eventually { problem in screen.reads() } }
+        motion.allowed = true
+        ActivityScenario.launch(MainActivity::class.java).use { screen -> assertFalse(problem in screen.reads()) }
+        ActivityScenario.launch(SettingsActivity::class.java).use { screen ->
+            screen.onActivity { it.findViewById<View>(R.id.noticeRides).performClick() }
+            eventually { "Off" in screen.reads() }
+            assertFalse(motion.watching)
+            motion.fails = true
+            screen.onActivity { it.findViewById<View>(R.id.noticeRides).performClick() }
+            eventually { screen.reads().any { it.startsWith("That didn't work.") } }
+            assertFalse(nudge.ride.state.value.isOn)
+        }
+    }
+
+    @Test
+    fun `it's looked after every few hours, also when home isn't set`() {
+        fun planned() = WorkManager.getInstance(app).getWorkInfosForUniqueWork(HomeWorker.NAME).get().map { it.state }
+        noticeRides()
+        assertEquals(listOf(WorkInfo.State.ENQUEUED), planned())
+        nudge.forgetRides()
+        eventually { planned() == listOf(WorkInfo.State.CANCELLED) }
+    }
+
+    @Test
+    fun `what Google sends is read, in the order it happened`() {
+        connect()
+        noticeRides()
+        val now = SystemClock.elapsedRealtimeNanos()
+        val minute = Duration.ofMinutes(1).toNanos()
+        fun send(vararg changes: Triple<Int, Int, Long>) = MotionReceiver().onReceive(app, Intent().also { intent ->
+            SafeParcelableSerializer.serializeToIntentExtra(
+                ActivityTransitionResult(changes.map { (activity, change, ago) -> ActivityTransitionEvent(activity, change, now - ago * minute) }),
+                intent, "com.google.android.location.internal.EXTRA_ACTIVITY_TRANSITION_RESULT"
+            )
+        })
+        val (enter, exit) = ActivityTransition.ACTIVITY_TRANSITION_ENTER to ActivityTransition.ACTIVITY_TRANSITION_EXIT
+        send(Triple(DetectedActivity.IN_VEHICLE, enter, 0L))
+        assertTrue(nudge.ride.isRiding)
+        send(Triple(DetectedActivity.WALKING, enter, 0L))
+        assertFalse("walking means you got out", nudge.ride.isRiding)
+        send(Triple(DetectedActivity.IN_VEHICLE, enter, 0L), Triple(DetectedActivity.IN_VEHICLE, exit, 0L))
+        assertFalse(nudge.ride.isRiding)
+        MotionReceiver().onReceive(app, Intent())
+        assertFalse(nudge.ride.isRiding)
     }
 
     // ---- Adding a task ----

@@ -98,6 +98,7 @@ class FakeAssistant:
         self.added = {}
         self.started = []
         self.home = []
+        self.rides = []
         self.session = None
         self.ask(nudge())
 
@@ -177,6 +178,10 @@ class FakeAssistant:
         if (method, path) == ("PUT", "/v1/home"):
             self.home.append(body)
             print("home:", json.dumps(body), flush=True)
+            return 204, None
+        if (method, path) == ("PUT", "/v1/ride"):
+            self.rides.append(body)
+            print("ride:", json.dumps(body), flush=True)
             return 204, None
         if (method, path) == ("PUT", "/v1/device"):
             self.devices.append(body["push_token"])
