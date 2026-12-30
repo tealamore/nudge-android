@@ -28,6 +28,7 @@ import com.tealamore.nudge.contract.Workflow
 import com.tealamore.nudge.phone.FakeFence
 import com.tealamore.nudge.phone.FakeMotion
 import com.tealamore.nudge.phone.FakePushAddress
+import com.tealamore.nudge.phone.Uptime
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -177,6 +178,7 @@ class ConnectedScreensTest {
     @Test
     fun inTheCar() {
         app.motion = FakeMotion()
+        app.uptime = { Uptime(start = 1, millis = app.now().toEpochMilli()) }
         connect()
         ActivityScenario.launch(SettingsActivity::class.java).use { screen ->
             screen.onActivity { it.findViewById<View>(R.id.noticeRides).performClick() }

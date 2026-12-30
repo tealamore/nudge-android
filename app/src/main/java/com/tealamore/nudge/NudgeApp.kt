@@ -14,6 +14,7 @@ import com.tealamore.nudge.phone.Nudge
 import com.tealamore.nudge.phone.PlayFence
 import com.tealamore.nudge.phone.PlayMotion
 import com.tealamore.nudge.phone.PushAddress
+import com.tealamore.nudge.phone.Uptime
 import java.time.Instant
 
 class NudgeApp : Application() {
@@ -21,6 +22,10 @@ class NudgeApp : Application() {
     /** Tests swap this for a clock they can move. */
     @VisibleForTesting
     var now: () -> Instant = Instant::now
+
+    /** And the one that nobody can set. */
+    @VisibleForTesting
+    var uptime: () -> Uptime = { Uptime.of(this) }
 
     /** Tests swap this too, because Android Keystore only exists on a phone. */
     @VisibleForTesting
@@ -46,7 +51,7 @@ class NudgeApp : Application() {
     private var visible = 0
 
     val nudge: Nudge by lazy {
-        Nudge(this, { sealer }, { pushAddress }, { buildNumber }, { fence }, { motion }, inUse = { visible > 0 }) { now() }
+        Nudge(this, { sealer }, { pushAddress }, { buildNumber }, { fence }, { motion }, { uptime() }, inUse = { visible > 0 }) { now() }
     }
 
     override fun onCreate() {

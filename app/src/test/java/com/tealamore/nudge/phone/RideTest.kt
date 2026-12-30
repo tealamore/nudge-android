@@ -22,6 +22,7 @@ class RideTest {
 
     private val start = Instant.parse("2026-12-24T01:30:00Z")
     private var now = start
+    private var uptime = Uptime(start = 1, millis = 5_000)
     private var homeSince: Instant? = null
     private val motion = FakeMotion()
     private var changes = 0
@@ -36,12 +37,34 @@ class RideTest {
         saved = JsonFile(File(folder.root, "ride.json"), RideState.serializer()) { RideState() },
         motion = { motion },
         now = { now },
+        uptime = { uptime },
         homeSince = { homeSince },
         onChange = { changes++ }
     )
 
     private fun pass(minutes: Long) {
         now += Duration.ofMinutes(minutes)
+        uptime = uptime.copy(millis = uptime.millis + minutes * 60_000)
+    }
+
+    private fun setClock(by: Duration) {
+        now += by
+    }
+
+    private fun restart() {
+        uptime = Uptime(uptime.start + 1, 5_000)
+        ride = open()
+    }
+
+    private fun rideWithAClockThatIsPutRight(offBy: Duration, riding: Long = 5) {
+        folder.root.resolve("ride.json").delete()
+        homeSince = null
+        ride = open()
+        setClock(offBy)
+        ride.turnOn()
+        ride.heard(true, now)
+        pass(riding)
+        setClock(offBy.negated())
     }
 
     @Test
@@ -182,6 +205,107 @@ class RideTest {
         ride.checkIfLost()
         assertTrue(ride.state.value.watched)
         assertEquals(2, motion.watched)
+    }
+
+    @Test
+    fun `a clock that's put right doesn't keep it going`() {
+        for (offBy in listOf(Duration.ofDays(2), Duration.ofMinutes(10), Duration.ofDays(-2))) {
+            rideWithAClockThatIsPutRight(offBy)
+            assertTrue("$offBy", ride.isRiding)
+            assertEquals("$offBy", now + Duration.ofMinutes(235), ride.endsAt)
+            assertEquals("$offBy", Riding(true, now - Duration.ofMinutes(5)), ride.news)
+            ride.heard(false, now)
+            assertEquals("$offBy: you got out", Riding(false, now), ride.news)
+
+            rideWithAClockThatIsPutRight(offBy)
+            ride.stopped()
+            assertEquals("$offBy: you said so", Riding(false, now), ride.news)
+
+            rideWithAClockThatIsPutRight(offBy)
+            homeSince = now
+            pass(10)
+            ride.tick()
+            assertEquals("$offBy: you're home", Riding(false, now), ride.news)
+
+            rideWithAClockThatIsPutRight(offBy)
+            pass(234)
+            ride.tick()
+            assertTrue("$offBy", ride.isRiding)
+            pass(1)
+            ride.tick()
+            assertEquals("$offBy: 4 hours", Riding(false, now), ride.news)
+        }
+    }
+
+    @Test
+    fun `nor does it hide that you got out just before that`() {
+        rideWithAClockThatIsPutRight(Duration.ofMinutes(5), riding = 6)
+        ride.heard(false, now - Duration.ofMinutes(2))
+        assertEquals(Riding(false, now - Duration.ofMinutes(2)), ride.news)
+    }
+
+    @Test
+    fun `a clock that's put back while the phone is off doesn't keep it going`() {
+        ride.turnOn()
+        ride.heard(true, now)
+        setClock(Duration.ofDays(-2))
+        restart()
+        assertEquals(now + Duration.ofHours(4), ride.endsAt)
+        ride.tick()
+        pass(3)
+        ride.heard(false, now)
+        assertEquals(Riding(false, now), ride.news)
+
+        ride.heard(true, now)
+        setClock(Duration.ofDays(-2))
+        restart()
+        ride.stopped()
+        assertFalse("also with nothing in between", ride.state.value.riding)
+    }
+
+    @Test
+    fun `a clock that's a little off is no news`() {
+        ride.turnOn()
+        ride.heard(true, now)
+        val before = changes
+        setClock(Duration.ofSeconds(2))
+        ride.tick()
+        assertEquals(Riding(true, start), ride.news)
+        assertEquals(before, changes)
+    }
+
+    @Test
+    fun `without the permission nobody would say that you got out, so that ends it`() {
+        for (notices in listOf(Ride::tick, Ride::check, Ride::checkIfLost)) {
+            motion.allowed = true
+            ride.turnOn()
+            ride.heard(true, now)
+            pass(5)
+            motion.allowed = false
+            notices(ride)
+            assertEquals(Riding(false, now), ride.news)
+            pass(5)
+        }
+        assertEquals("it didn't ask again", 3, motion.watched)
+    }
+
+    @Test
+    fun `after a restart on the way it watches again`() {
+        ride.turnOn()
+        ride.heard(true, now)
+        pass(10)
+        restart()
+        motion.fails = true
+        ride.check()
+        assertEquals(2, motion.watched)
+        assertTrue("you may still be moving", ride.isRiding)
+        motion.fails = false
+        ride.checkIfLost()
+        ride.check()
+        assertEquals("once is enough", 3, motion.watched)
+        assertEquals(Riding(true, start), ride.news)
+        ride.heard(false, now)
+        assertFalse(ride.isRiding)
     }
 
     @Test

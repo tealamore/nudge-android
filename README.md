@@ -96,7 +96,7 @@ Under **Settings > In the car**, tap **Keep quiet in the car** and allow your ph
 
 Google Play services works it out from the phone's motion sensors, for all your apps together. It can take a minute or more to notice that you got in or out. It can't tell driving from riding along, so a bus or a train counts too. The app says so at the top, with **I'm not driving** for when you want to hear from it anyway.
 
-If Android misses that you got out, it's over when you start walking, after 10 minutes at home if you've set that, and after 4 hours in any case.
+If Android misses that you got out, it's over when you start walking, after 10 minutes at home if you've set that, when you take back the permission, and after 4 hours in any case. Walking around inside a bus or a train counts as getting out too, and sounds may then stay on for the rest of that ride.
 
 Your assistant hears that you're riding or not, since when, and nothing more. An older assistant can't wait, but the phone keeps quiet all the same.
 

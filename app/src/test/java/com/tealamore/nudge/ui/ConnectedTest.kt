@@ -6,8 +6,8 @@ import android.app.Notification
 import android.app.NotificationManager
 import android.content.Intent
 import android.location.LocationManager
-import android.util.Log
 import android.os.SystemClock
+import android.util.Log
 import android.view.MotionEvent
 import android.view.View
 import android.view.WindowManager
@@ -47,7 +47,9 @@ import com.tealamore.nudge.phone.FakePushAddress
 import com.tealamore.nudge.phone.HomeWorker
 import com.tealamore.nudge.phone.MotionReceiver
 import com.tealamore.nudge.phone.Notifications
+import com.tealamore.nudge.phone.RestartReceiver
 import com.tealamore.nudge.phone.SendWorker
+import com.tealamore.nudge.phone.Uptime
 import com.tealamore.nudge.phone.hideSensitive
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -94,6 +96,7 @@ class ConnectedTest {
         app.pushAddress = pushes
         app.fence = fence
         app.motion = motion
+        app.uptime = { Uptime(start = 1, millis = app.now().toEpochMilli()) }
         WorkManagerTestInitHelper.initializeTestWorkManager(app)
     }
 
@@ -829,6 +832,44 @@ class ConnectedTest {
         app.now = { over }
         AlarmReceiver().onReceive(app, Intent(Alarms.TICK))
         assertFalse(nudge.ride.state.value.riding)
+        assertFalse(up("q1")!!.isQuiet())
+    }
+
+    @Test
+    fun `when the phone's clock is put right on the way, you can still say that you aren't driving`() {
+        connect()
+        noticeRides()
+        app.now = { Instant.now() + Duration.ofDays(2) }
+        app.uptime = { Uptime(start = 1, millis = Instant.now().toEpochMilli()) }
+        getsIn()
+        eventually { fake.rides.map { it.riding } == listOf(true) }
+        app.now = Instant::now
+        RestartReceiver().onReceive(app, Intent(Intent.ACTION_TIME_CHANGED))
+        eventually { fake.rides.size == 2 }
+        assertTrue(fake.rides.last().riding && fake.rides.last().since <= Instant.now())
+        assertTrue(nudge.ride.endsAt!! <= Instant.now() + Duration.ofHours(4))
+        ActivityScenario.launch(MainActivity::class.java).use { screen ->
+            screen.onActivity { it.findViewById<View>(R.id.notDriving).performClick() }
+            eventually { !nudge.ride.isRiding && fake.rides.last().run { !riding && since <= Instant.now() } }
+        }
+        fake.ask("q1")
+        nudge.onPush("question")
+        assertFalse(up("q1")!!.isQuiet())
+    }
+
+    @Test
+    fun `after a restart on the way it watches again, and what was held still comes`() {
+        connect()
+        noticeRides()
+        getsIn()
+        fake.ask("q1")
+        nudge.onPush("question")
+        app.uptime = { Uptime(start = 2, millis = 5_000) }
+        RestartReceiver().onReceive(app, Intent(Intent.ACTION_BOOT_COMPLETED))
+        eventually { nudge.ride.state.value.watchedStart == 2 }
+        assertTrue(nudge.ride.isRiding)
+        assertNull(up("q1"))
+        getsOut()
         assertFalse(up("q1")!!.isQuiet())
     }
 

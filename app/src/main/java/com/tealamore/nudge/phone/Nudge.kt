@@ -59,6 +59,7 @@ class Nudge(
     buildNumber: () -> Int = { Updater.TEST_COPY },
     fence: () -> Fence = { PlayFence(context) },
     motion: () -> Motion = { PlayMotion(context) },
+    uptime: () -> Uptime = { Uptime.of(context) },
     inUse: () -> Boolean = { false },
     private val now: () -> Instant
 ) {
@@ -103,6 +104,7 @@ class Nudge(
         saved = JsonFile(File(context.filesDir, "ride.json"), RideState.serializer()) { RideState() },
         motion = motion,
         now = now,
+        uptime = uptime,
         homeSince = { home.state.value.run { since.takeIf { atHome == true } } },
         onChange = ::onRideChange
     )
