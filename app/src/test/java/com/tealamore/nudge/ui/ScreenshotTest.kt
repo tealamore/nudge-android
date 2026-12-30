@@ -5,7 +5,6 @@ import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import com.tealamore.nudge.NudgeApp
 import com.tealamore.nudge.contract.Kind
-import com.tealamore.nudge.contract.Opt
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -42,17 +41,15 @@ class ScreenshotTest {
 
     @Test
     @Config(qualifiers = "+night")
-    fun ringAtNight() {
-        ActivityScenario.launch<QuestionActivity>(QuestionActivity.example(app, Kind.TIME_UP)).use { it.save("ring-night") }
+    fun questionAtNight() {
+        ActivityScenario.launch<QuestionActivity>(QuestionActivity.example(app, Kind.NUDGE)).use { it.save("question-night") }
     }
 
     @Test
     fun mainScreen() {
         ActivityScenario.launch(MainActivity::class.java).use { it.save("main-idle") }
         app.nudge.startPlaying()
-        app.nudge.answer(app.nudge.state.value.question!!.id, "60")
-        app.nudge.answer(app.nudge.state.value.question!!.id, Opt.TASK, taskGid = app.nudge.openChores().first().id)
-        ActivityScenario.launch(MainActivity::class.java).use { it.save("main-planned") }
+        ActivityScenario.launch(MainActivity::class.java).use { it.save("main-playing") }
     }
 
     @Test

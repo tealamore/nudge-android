@@ -21,16 +21,11 @@ import com.tealamore.nudge.R
 import com.tealamore.nudge.assistant.AssistantClient
 import com.tealamore.nudge.assistant.AssistantState
 import com.tealamore.nudge.assistant.Link
-import com.tealamore.nudge.assistant.nextRing
-import com.tealamore.nudge.assistant.runsBreaks
-import com.tealamore.nudge.breaks.BreakRules
 import com.tealamore.nudge.breaks.BreakState
 import com.tealamore.nudge.breaks.Chore
-import com.tealamore.nudge.contract.Kind
 import com.tealamore.nudge.contract.NewTask
 import com.tealamore.nudge.contract.NewTimer
 import com.tealamore.nudge.contract.Opt
-import com.tealamore.nudge.contract.SessionState
 import com.tealamore.nudge.contract.Task
 import com.tealamore.nudge.contract.Workflow
 import com.tealamore.nudge.contract.label
@@ -55,7 +50,7 @@ import java.time.Instant
 import java.util.Date
 import java.util.UUID
 
-/** What's planned, the chores, and the one button that starts or stops it all. */
+/** Today's list, what's asked and what's running, and the button for when you start to play. */
 class MainActivity : SteadyActivity() {
 
     private lateinit var binding: ActivityMainBinding
@@ -97,7 +92,7 @@ class MainActivity : SteadyActivity() {
                     showAsking(assistant)
                     showLink(assistant)
                     binding.outBar.isVisible = home.isOut
-                    showTasks(own, assistant, home.isOut)
+                    showTasks(assistant, home.isOut)
                     showRunning(assistant)
                 }
             }
@@ -173,17 +168,15 @@ class MainActivity : SteadyActivity() {
     private fun show(state: BreakState, assistant: AssistantState) {
         val question = state.question
         val session = state.session
-        val ringAt = session?.ringAt
-        binding.status.text = when {
+        val text = when {
             question != null -> question.text
-            assistant.runsBreaks -> planned(assistant)
-            ringAt != null && session.chore != null ->
-                getString(R.string.next_break_for, clock(ringAt), session.chore.name)
-            ringAt != null -> getString(R.string.next_break, clock(ringAt))
-            else -> state.note ?: getString(R.string.nothing_planned)
+            assistant.seesYouPlay -> getString(if (assistant.session?.isVideo == true) R.string.watching else R.string.playing)
+            else -> session?.tellAt?.let { getString(R.string.break_at, clock(it)) }
         }
+        binding.status.isVisible = text != null
+        binding.status.text = text
         // The assistant sees by itself when you start and stop.
-        binding.mainButton.isVisible = question != null || !assistant.runsBreaks
+        binding.mainButton.isVisible = question != null || !assistant.seesYouPlay
         val label = getString(
             when {
                 question != null -> R.string.answer
@@ -198,37 +191,15 @@ class MainActivity : SteadyActivity() {
             when {
                 question != null -> openQuestion(question.id)
                 session != null -> nudge.stopPlaying()
-                else -> {
-                    nudge.startPlaying()
-                    nudge.state.value.question?.let { openQuestion(it.id) }
-                }
+                else -> nudge.startPlaying()
             }
         }
         showChores(state.chores)
     }
 
-    private fun planned(assistant: AssistantState): String {
-        val session = assistant.session ?: return getString(R.string.nothing_planned)
-        val ringAt = assistant.nextRing
-        val chore = session.chore?.name
-        return when {
-            session.state == SessionState.PAUSED ->
-                if (chore == null) getString(R.string.on_a_break) else getString(R.string.on_a_break_for, chore)
-            session.state == SessionState.CLOSED -> getString(if (session.isVideo) R.string.video_stopped else R.string.game_closed)
-            ringAt == null -> getString(if (session.isVideo) R.string.watching else R.string.playing)
-            chore == null -> getString(R.string.next_break, clock(ringAt))
-            else -> getString(R.string.next_break_for, clock(ringAt), chore)
-        }
-    }
-
-    /** The question that waits until you're done with this task, from either side, if you're doing it. */
-    private fun doing(own: BreakState, assistant: AssistantState, task: Task): String? =
-        own.question?.takeIf { it.kind == Kind.IN_PROGRESS && it.tasks.firstOrNull()?.gid == BreakRules.idOf(task) }?.id
-            ?: assistant.doing(task)?.id
-
-    private fun showTasks(own: BreakState, assistant: AssistantState, out: Boolean) {
+    private fun showTasks(assistant: AssistantState, out: Boolean) {
         val list = assistant.list
-        val doing = list?.run { tasks + others }.orEmpty().map { doing(own, assistant, it) }
+        val doing = list?.run { tasks + others }.orEmpty().map { assistant.doing(it)?.id }
         val adding = assistant.adding
         binding.todayTitle.isVisible = list != null || adding.isNotEmpty()
         binding.noTasks.isVisible = list != null && list.tasks.isEmpty() && list.others.isEmpty() && adding.isEmpty()

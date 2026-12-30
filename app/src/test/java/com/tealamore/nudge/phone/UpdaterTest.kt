@@ -90,10 +90,9 @@ class UpdaterTest {
     }
 
     @Test
-    fun `it waits until after a ring, and never downloads it twice`() {
+    fun `it waits for the notification while you play, and never downloads it twice`() {
         nudge.startPlaying()
-        nudge.answer(nudge.state.value.question!!.id, "60")
-        now += Duration.ofMinutes(50)
+        now += Duration.ofMinutes(27)
         assertTrue(run())
         assertEquals(0, sessions.size)
         nudge.stopPlaying()

@@ -1,10 +1,8 @@
 package com.tealamore.nudge.ui
 
 import android.Manifest
-import android.app.AlarmManager
 import android.app.Notification
 import android.app.NotificationManager
-import android.content.Intent
 import android.location.LocationManager
 import android.util.Log
 import android.os.SystemClock
@@ -25,16 +23,11 @@ import com.tealamore.nudge.R
 import com.tealamore.nudge.assistant.FakeAssistant
 import com.tealamore.nudge.assistant.Link
 import com.tealamore.nudge.assistant.TestSealer
-import com.tealamore.nudge.assistant.nextRing
 import com.tealamore.nudge.contract.HouseTimer
 import com.tealamore.nudge.contract.Pick
 import com.tealamore.nudge.contract.Session
-import com.tealamore.nudge.contract.SessionChore
-import com.tealamore.nudge.contract.SessionState
 import com.tealamore.nudge.contract.Task
 import com.tealamore.nudge.contract.Workflow
-import com.tealamore.nudge.phone.AlarmReceiver
-import com.tealamore.nudge.phone.Alarms
 import com.tealamore.nudge.phone.AnswerReceiver
 import com.tealamore.nudge.phone.FakeFence
 import com.tealamore.nudge.phone.FakePushAddress
@@ -54,7 +47,6 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
-import org.robolectric.shadows.ShadowAlarmManager
 import org.robolectric.shadows.ShadowDialog
 import org.robolectric.shadows.ShadowLog
 import org.robolectric.shadows.ShadowLooper
@@ -150,7 +142,7 @@ class ConnectedTest {
 
     @Test
     fun `an answer the assistant can't use brings the question back and says so`() {
-        fake.ask("q1", "morning", "keep")
+        fake.ask("q1", "workflow", "keep")
         connect()
         eventually { asked != null }
         fake.refuseAnswers = 400
@@ -196,21 +188,16 @@ class ConnectedTest {
         }
 
     @Test
-    fun `a ring from the assistant always ends, even when it gives no end`() {
-        fun ring(id: String, end: Instant?) {
-            fake.ask(id, "time_up", "doing", "snooze", "not_this")
-            fake.questions[id] = fake.questions.getValue(id).copy(alert = "ring", expiresAt = end)
-        }
-        ring("q1", end = null)
+    fun `a ring from an older assistant is an ordinary notification`() {
+        fake.ask("q1", "time_up", "doing", "snooze", "not_this")
+        fake.questions["q1"] = fake.questions.getValue("q1").copy(alert = "ring")
         connect()
         eventually { shown() != null }
-        assertTrue(shown()!!.flags and Notification.FLAG_INSISTENT != 0)
-        assertEquals(300_000L, shown()!!.timeoutAfter)
-        fake.questions.remove("q1")
-        ring("q2", end = Instant.now().plusSeconds(7200))
-        nudge.sync()
-        eventually { asked?.id == "q2" && shown("q2") != null }
-        assertEquals(300_000L, shown("q2")!!.timeoutAfter)
+        assertEquals(0, shown()!!.flags and Notification.FLAG_INSISTENT)
+        assertEquals(Notifications.QUESTION_CHANNEL, shown()!!.channelId)
+        assertNull(shown()!!.fullScreenIntent)
+        press("snooze")
+        eventually { fake.answers.isNotEmpty() }
     }
 
     @Test
@@ -287,13 +274,16 @@ class ConnectedTest {
     }
 
     @Test
-    fun `the break timer still works by itself while a question waits`() {
+    fun `the phone's own timer still works while a question waits`() {
+        fake.noQuietHours()
         fake.ask("q1")
         connect()
         eventually { shown() != null }
+        nudge.addChore("Dishes", 10)
         nudge.startPlaying()
         assertNotNull(shown())
-        assertNotNull(shadowOf(notifications).getNotification(Notifications.QUESTION))
+        later(30)
+        assertEquals("You've been playing for 30 minutes. Start dishes?", own())
         nudge.stopPlaying()
         assertNotNull(shown())
     }
@@ -347,7 +337,7 @@ class ConnectedTest {
         push("question")
         assertNotNull(shown())
         fake.dropNext = 0
-        push("session")
+        push("question")
         assertNull(shown())
     }
 
@@ -377,7 +367,7 @@ class ConnectedTest {
     }
 
     @Test
-    fun `a blocked task and one with no estimate can be completed, and a break never asks for them`() {
+    fun `a blocked task and one with no estimate can be completed, and the phone never asks for them while you play`() {
         val rent = Task("3", "Pay rent", 10, dueOn = "2026-12-22", firstDueOn = "2026-12-20", blocked = true)
         val call = Task("4", "Call mom", dueOn = "2026-12-23", firstDueOn = "2026-12-23")
         val essay = Task("5", "Essay", 90, dueOn = "2026-12-22", firstDueOn = "2026-12-22", subtasks = listOf("outline (30)", "draft (60)"))
@@ -493,23 +483,19 @@ class ConnectedTest {
     }
 
     @Test
-    fun `while the phone's own timer runs, starting one is the break`() {
+    fun `starting a task while the phone's own timer runs means that it doesn't ask for one`() {
+        fake.noQuietHours()
         fake.tasks = listOf(gym.copy(canStart = true), study.copy(canStart = true))
         connect()
         nudge.startPlaying()
-        nudge.answer(nudge.state.value.question!!.id, "60")
         ActivityScenario.launch(MainActivity::class.java).use { screen ->
             eventually { "Start" in screen.reads() }
             screen.touchNext("Start study")
-            assertEquals("Paused for: study", nudge.state.value.question?.text)
-            assertNull(nudge.state.value.session?.ringAt)
-            assertTrue("${screen.reads()}", "Research, doing it now" in screen.reads())
-            screen.touchNext("Done with study")
-            eventually { fake.completed.size == 1 }
-            assertEquals("study (30x2)", fake.completed.values.single().subtask)
-            assertEquals("how_long", nudge.state.value.question?.kind)
-            assertTrue(fake.started.isEmpty())
+            eventually { fake.started.size == 1 }
         }
+        later(30)
+        assertNull(own())
+        assertNull(nudge.state.value.session)
     }
 
     // ---- Home or out ----
@@ -523,7 +509,7 @@ class ConnectedTest {
     }
 
     @Test
-    fun `out of the house, what's done at home says so and no break asks for it`() {
+    fun `out of the house, what's done at home says so and isn't asked for`() {
         fake.tasks = listOf(gym, study.copy(atHome = true, canStart = true))
         connect()
         setHome()
@@ -686,7 +672,7 @@ class ConnectedTest {
             eventually { fake.added.size == 2 && screen.reads().count { it == "Complete" } == 2 }
             assertEquals(listOf("Vacuum" to 15, "Call the plumber" to null), fake.added.values.map { it.name to it.minutes })
             assertTrue("${screen.reads()}", "Vacuum, 15 min" in screen.reads() && "not in Asana yet" !in screen.reads())
-            assertEquals("a break can ask for it", setOf("Dishes", "Vacuum"), nudge.openChores().map { it.name }.toSet())
+            assertEquals("it can be asked for while you play", setOf("Dishes", "Vacuum"), nudge.openChores().map { it.name }.toSet())
             nudge.removeChore(nudge.state.value.chores.first { it.name == "Dishes" }.id)
             eventually { "Only on this phone" !in screen.reads() }
             assertFalse("Your chores" in screen.reads())
@@ -729,7 +715,7 @@ class ConnectedTest {
     }
 
     @Test
-    fun `disconnected while something waits, it's on the phone and a break can ask for it`() {
+    fun `disconnected while something waits, it's on the phone and can be asked for`() {
         connect()
         ActivityScenario.launch(MainActivity::class.java).use { screen ->
             fake.dropNext = 1000
@@ -849,115 +835,87 @@ class ConnectedTest {
         assertEquals(Notifications.QUESTION_CHANNEL, shown("q2")?.channelId)
     }
 
-    // ---- A break that the assistant planned for a game ----
+    // ---- Playing ----
 
-    private fun playingOnThePc(ringIn: Long) {
-        fake.session = Session(
-            "s1", "game", SessionState.PLAYING, startedAt = Instant.now(), ringAt = Instant.now().plusSeconds(ringIn),
-            ringQuestionId = "ring-1", chore = SessionChore("101", "Laundry"), snoozesLeft = 2
-        )
+    /** What the phone's own timer shows, if anything. */
+    private fun own(): String? = shadowOf(notifications).getNotification(Notifications.QUESTION)
+        ?.extras?.getCharSequence(Notification.EXTRA_TITLE)?.toString()
+
+    /** So many minutes later the phone's own alarm goes off. */
+    private fun later(minutes: Long) {
+        val start = Instant.now()
+        app.now = { start + Duration.ofMinutes(minutes) + Duration.ofSeconds(1) }
+        val told = nudge.onAlarm()
+        eventually { told?.isCompleted != false }
     }
 
-    @Test
-    fun `it rings for the assistant's plan with the PC asleep`() {
-        ShadowAlarmManager.setCanScheduleExactAlarms(true)
-        playingOnThePc(ringIn = 3600)
-        connect()
-        eventually { nudge.assistant.state.value.session != null }
-        val alarm = app.getSystemService(AlarmManager::class.java).nextAlarmClock
-        assertEquals(fake.session!!.ringAt!!.toEpochMilli() / 1000, alarm.triggerTime / 1000)
-
-        fake.dropNext = 1000
-        app.now = { Instant.now().plusSeconds(3600) }
-        AlarmReceiver().onReceive(app, Intent(Alarms.RING))
-        eventually { shown("ring-1") != null }
-        val ring = shown("ring-1")!!
-        assertEquals(Notifications.RING_CHANNEL, ring.channelId)
-        assertEquals(listOf("Doing it", "Snooze", "I've stopped"), ring.actions.map { it.title.toString() })
-        AnswerReceiver().onReceive(app, shadowOf(ring.actions[1].actionIntent).savedIntent)
-        eventually { shown("ring-1") == null }
-        assertNotNull("it rings again in 15 minutes", nudge.assistant.state.value.nextRing)
-    }
-
-    @Test
-    fun `a break that the assistant has moved by the time it's due rings at its new time`() {
-        ShadowAlarmManager.setCanScheduleExactAlarms(true)
-        playingOnThePc(ringIn = 600)
-        connect()
-        eventually { nudge.assistant.state.value.nextRing != null }
-        playingOnThePc(ringIn = 7200)
-        fake.session = fake.session!!.copy(ringQuestionId = "ring-2")
-        app.now = { Instant.now().plusSeconds(600) }
-        val checked = nudge.onAlarm()!!
-        eventually { checked.isCompleted }
-        assertNull(shown("ring-1"))
-        val alarm = app.getSystemService(AlarmManager::class.java).nextAlarmClock
-        assertEquals(fake.session!!.ringAt!!.toEpochMilli() / 1000, alarm.triggerTime / 1000)
-    }
-
-    @Test
-    fun `a push that the game closed counts even if the PC is off by then`() {
-        ShadowAlarmManager.setCanScheduleExactAlarms(true)
-        playingOnThePc(ringIn = 3600)
-        connect()
-        eventually { nudge.assistant.state.value.nextRing != null }
-        fake.dropNext = 1000
-        push("session_closed")
-        eventually { nudge.assistant.state.value.nextRing == null }
-        assertEquals(
-            "Game closed",
-            shadowOf(notifications).getNotification(Notifications.PLAN_NOTE)!!.extras.getCharSequence(Notification.EXTRA_TITLE).toString()
-        )
-        assertNull(app.getSystemService(AlarmManager::class.java).nextAlarmClock)
+    private fun playingOnThePc() {
+        fake.session = Session("s1", "game", "playing", startedAt = Instant.now())
     }
 
     @Test
     fun `the phone's own timer makes way for a game that the assistant sees`() {
+        fake.noQuietHours()
         connect()
         nudge.startPlaying()
-        nudge.answer(nudge.state.value.question!!.id, "60")
-        playingOnThePc(ringIn = 1800)
+        playingOnThePc()
         nudge.sync()
         eventually { nudge.state.value.session == null }
         ActivityScenario.launch(MainActivity::class.java).use { screen ->
             val seen = screen.reads()
-            assertTrue("$seen", seen.any { it.startsWith("Next break at") && it.endsWith(": Laundry") })
+            assertTrue("$seen", "You're playing" in seen)
             assertFalse("$seen", "I'm starting to play" in seen)
         }
+        later(30)
+        assertNull("the assistant tells you, so the phone doesn't", own())
     }
 
     @Test
-    fun `a task finished in a break counts even if it has left the list since`() {
+    fun `it asks the assistant first, and says nothing when that sees the game by then`() {
+        fake.noQuietHours()
+        connect()
+        nudge.startPlaying()
+        playingOnThePc()   // with no push, and nobody opened the app
+        later(30)
+        assertNull(own())
+        assertNull(nudge.state.value.session)
+    }
+
+    @Test
+    fun `with the PC off, the phone tells you by itself`() {
+        fake.noQuietHours()
         fake.tasks = listOf(study)
         connect()
         eventually { nudge.openChores().isNotEmpty() }
         nudge.startPlaying()
-        nudge.answer(nudge.state.value.question!!.id, "60")
-        app.now = { Instant.now().plusSeconds(3600) }
-        nudge.onAlarm()
-        nudge.answer(nudge.state.value.question!!.id, "doing")
-        fake.tasks = emptyList()
-        nudge.sync()
-        eventually { nudge.openChores().isEmpty() }
-        fake.tasks = listOf(study)
-        nudge.answer(nudge.state.value.question!!.id, "completed")
-        eventually { fake.completed.isNotEmpty() }
-        assertEquals("study (30x2)", fake.completed.values.single().subtask)
+        fake.dropNext = 1000
+        later(30)
+        assertEquals("You've been playing for 30 minutes. study for 30 minutes?", own())
     }
 
     @Test
-    fun `a task finished in a break is completed through the assistant`() {
-        fake.tasks = listOf(study)
+    fun `a rest that's on by then keeps it quiet`() {
+        fake.noQuietHours()
+        connect()
+        nudge.startPlaying()
+        fake.status = fake.status.replace(""""rest_until": null""", """"rest_until": "2099-01-01T03:00:00Z"""")
+        later(30)
+        assertNull(own())
+    }
+
+    @Test
+    fun `Doing it on a task from the list is the same as Start beside it`() {
+        fake.noQuietHours()
+        fake.tasks = listOf(study.copy(canStart = true))
         connect()
         eventually { nudge.openChores().isNotEmpty() }
         nudge.startPlaying()
-        nudge.answer(nudge.state.value.question!!.id, "60")
-        app.now = { Instant.now().plusSeconds(3600) }
-        nudge.onAlarm()
-        nudge.answer(nudge.state.value.question!!.id, "doing")
-        nudge.answer(nudge.state.value.question!!.id, "completed")
-        eventually { fake.completed.isNotEmpty() }
-        assertEquals("study (30x2)", fake.completed.values.single().subtask)
+        later(30)
+        val sending = nudge.answer(nudge.state.value.question!!.id, "doing")!!
+        eventually { sending.isCompleted && fake.started.size == 1 }
+        assertEquals("study (30x2)", fake.started.values.single().subtask)
+        assertNull("the assistant follows it from here", own())
+        eventually { nudge.assistant.state.value.questions.singleOrNull()?.kind == "in_progress" }
     }
 
     @Test
@@ -985,16 +943,16 @@ class ConnectedTest {
     }
 
     @Test
-    fun `laundry and a deadline are two notifications, and each goes with its question`() {
+    fun `laundry and a timer are two notifications, and each goes with its question`() {
         fake.ask("wash", "workflow", "dryer", "hang", "snooze")
-        fake.ask("bill", "deadline", "completed", "snooze", "dismiss")
+        fake.ask("plants", "timer", "ok", "snooze", "dismiss")
         connect()
-        eventually { shown("wash") != null && shown("bill") != null }
+        eventually { shown("wash") != null && shown("plants") != null }
         assertEquals(listOf("dryer", "hang", "snooze"), shown("wash")!!.actions.map { it.title })
         fake.questions["wash"] = fake.questions.getValue("wash").copy(status = "replaced")
         push("question")
         assertNull(shown("wash"))
-        assertNotNull(shown("bill"))
+        assertNotNull(shown("plants"))
     }
 
     @Test
@@ -1012,42 +970,13 @@ class ConnectedTest {
     }
 
     @Test
-    fun `a video asks the same way, with I'm working on the notification and the screen`() {
-        fake.session = Session("s1", "video", SessionState.PLAYING, startedAt = Instant.now())
-        fake.ask("video", "how_long", "60", "120", "working")
+    fun `a video that the assistant sees is on the main screen, with nothing to answer`() {
+        fake.session = Session("s1", "video", "playing", startedAt = Instant.now())
         connect()
-        eventually { shown("video") != null }
-        assertEquals(listOf("60", "120", "working"), shown("video")!!.actions.map { it.title })
         ActivityScenario.launch(MainActivity::class.java).use { screen ->
             eventually { "You're watching a video" in screen.reads() }
-        }
-        ActivityScenario.launch<QuestionActivity>(QuestionActivity.intent(app, "video")).use { screen ->
-            assertTrue("${screen.reads()}", screen.reads().containsAll(listOf("60", "120", "working")))
-            screen.tap("working")
-            eventually { fake.answers.isNotEmpty() }
-        }
-        assertEquals("working", fake.answers.single().second.option)
-        assertNull(nudge.assistant.state.value.nextRing)
-    }
-
-    @Test
-    fun `I'm working ends the video, and its screen closes with nothing left to ask`() {
-        fake.session = Session("s1", "video", SessionState.PLAYING, startedAt = Instant.now())
-        fake.ask("video", "how_long", "60", "120", "working")
-        connect()
-        eventually { shown("video") != null && nudge.assistant.state.value.session != null }
-        // What the assistant answers with: no session, and no question.
-        fake.session = null
-        ActivityScenario.launch<QuestionActivity>(QuestionActivity.intent(app, "video")).use { screen ->
-            screen.onActivity { a ->
-                a.window.decorView.texts().first { it.text.toString() == "working" }.performClick()
-                eventually { a.isFinishing }
-            }
-        }
-        eventually { nudge.assistant.state.value.session == null && shown("video") == null }
-        val state = nudge.assistant.state.value
-        assertTrue("$state", state.questions.isEmpty() && state.unsent.isEmpty() && !state.notTaken && state.plan.note == null)
-        ActivityScenario.launch(MainActivity::class.java).use { screen ->
+            fake.session = null
+            nudge.sync()
             eventually { "I'm starting to play" in screen.reads() }
             assertFalse("${screen.reads()}", screen.reads().any { "video" in it })
         }
@@ -1055,12 +984,11 @@ class ConnectedTest {
 
     @Test
     fun `a kind of session and a choice this version has never heard of don't get in the way`() {
-        fake.session = Session("s1", "podcast", "buffering", startedAt = Instant.now(), ringAt = Instant.now().plusSeconds(600))
+        fake.session = Session("s1", "podcast", "buffering", startedAt = Instant.now())
         fake.ask("long", "how_long", "60", "until_it_ends")
         connect()
         eventually { shown("long") != null }
         ActivityScenario.launch(MainActivity::class.java).use { screen -> eventually { "Question long" in screen.reads() } }
-        assertNull("only a game or a video that's playing rings", nudge.assistant.state.value.nextRing)
         ActivityScenario.launch<QuestionActivity>(QuestionActivity.intent(app, "long")).use { screen ->
             screen.tap("until_it_ends")
             eventually { fake.answers.isNotEmpty() }
@@ -1072,7 +1000,7 @@ class ConnectedTest {
     @Test
     fun `answering one question on its screen doesn't open another that's waiting`() {
         fake.ask("wash", "workflow", "dryer", "hang", "snooze")
-        fake.ask("bill", "deadline", "completed", "snooze", "dismiss")
+        fake.ask("plants", "timer", "ok", "snooze", "dismiss")
         connect()
         eventually { shown("wash") != null }
         ActivityScenario.launch<QuestionActivity>(QuestionActivity.intent(app, "wash")).use { screen ->
@@ -1083,46 +1011,16 @@ class ConnectedTest {
             }
         }
         assertEquals("wash", fake.answers.single().first)
-        assertNotNull(shown("bill"))
+        assertNotNull(shown("plants"))
     }
 
     @Test
-    fun `an overfull day lets you move other tasks that are due today, not only the ones it suggests`() {
-        val read = study.copy(pick = Pick("read", 30, "read (30)"))
-        // The assistant only moves what's due today.
-        val late = Task("3", "Vacuum", 20, dueOn = "2026-12-22")
-        fake.tasks = listOf(gym, late, study, read)
-        fake.others = listOf(Task("4", "Call mom", dueOn = "2026-12-23"), Task("5", "Paint", 30, dueOn = "2026-12-23", blocked = true))
-        fake.ask("full", "morning", "move", "keep")
-        // Moved to a later day in Asana since it asked, which doesn't make that day today.
-        fake.questions["full"] = fake.questions.getValue("full").copy(tasks = listOf(gym.copy(dueOn = "2026-12-30")))
+    fun `a question about one task links to it in Asana, and to nowhere else`() {
+        fake.ask("nudge")
+        fake.questions["nudge"] = fake.questions.getValue("nudge").copy(tasks = listOf(gym.copy(url = "https://app.asana.com/0/1/1")))
         connect()
-        eventually { nudge.assistant.state.value.list != null && shown("full") != null }
-        ActivityScenario.launch<QuestionActivity>(QuestionActivity.intent(app, "full")).use { screen ->
-            val seen = screen.reads()
-            assertEquals("$seen", listOf("Gym, 60 min", "Or pick others", "Research, 120 min", "Paint, 30 min"), seen.drop(1).take(4))
-            assertFalse("$seen", seen.any { "Vacuum" in it || "Call mom" in it })
-            screen.tap("Gym, 60 min")
-            screen.tap("Research, 120 min")
-            screen.tap("move")
-        }
-        eventually { fake.answers.isNotEmpty() }
-        assertEquals(listOf(study.gid), fake.answers.single().second.taskGids)
-    }
-
-    @Test
-    fun `the morning brief lists the day, and a deadline links to its task in Asana only`() {
-        fake.ask("day", "brief", "ok")
-        fake.questions["day"] = fake.questions.getValue("day").copy(tasks = listOf(gym, study))
-        fake.ask("bill", "deadline", "completed")
-        fake.questions["bill"] = fake.questions.getValue("bill").copy(tasks = listOf(gym.copy(url = "https://app.asana.com/0/1/1")))
-        connect()
-        eventually { shown("day") != null && nudge.assistant.state.value.list != null }
-        ActivityScenario.launch<QuestionActivity>(QuestionActivity.intent(app, "day")).use { screen ->
-            assertTrue(screen.reads().containsAll(listOf("Gym, 60 min, late since Dec 21", "Research: study, 30 min", "ok")))
-            assertFalse("Open in Asana" in screen.reads())
-        }
-        ActivityScenario.launch<QuestionActivity>(QuestionActivity.intent(app, "bill")).use { screen ->
+        eventually { shown("nudge") != null }
+        ActivityScenario.launch<QuestionActivity>(QuestionActivity.intent(app, "nudge")).use { screen ->
             screen.tap("Open in Asana")
             assertEquals("https://app.asana.com/0/1/1", shadowOf(app).nextStartedActivity.dataString)
         }
@@ -1249,7 +1147,7 @@ class ConnectedTest {
         fake.ask("old", "notice", "ok")
         connect()
         ActivityScenario.launch(HouseActivity::class.java).use { screen ->
-            eventually { screen.reads().any { it.lines().first() == "Nudges today: 2" } }
+            eventually { screen.reads().any { it.lines().first() == "Times it told you to take a break today: 2" } }
             assertTrue("From 10:30 PM" in screen.reads())
             eventually { "Question old" in screen.reads() }
             screen.tap("Rest for 2 hours")
@@ -1267,8 +1165,8 @@ class ConnectedTest {
         mapOf("on" to "is set up to wake", "off" to "has no Firebase key", "refused" to "Google didn't accept", "later" to null).forEach { (pushes, line) ->
             fake.status = status.replace(""""pushes": "on"""", """"pushes": "$pushes"""")
             ActivityScenario.launch(HouseActivity::class.java).use { screen ->
-                eventually { screen.reads().any { it.startsWith("Nudges today") } }
-                val shown = screen.reads().first { it.startsWith("Nudges today") }
+                eventually { screen.reads().any { it.startsWith("Times it told you") } }
+                val shown = screen.reads().first { it.startsWith("Times it told you") }
                 assertEquals(shown, line, listOf("is set up to wake", "has no Firebase key", "Google didn't accept").firstOrNull { it in shown })
             }
         }

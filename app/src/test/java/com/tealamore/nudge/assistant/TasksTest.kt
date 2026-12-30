@@ -465,16 +465,16 @@ class TasksTest {
 
     @Test
     fun `an answer the assistant can't use says so once, and the question stays`() {
-        fake.ask("m1", "morning", "bump", "keep")
+        fake.ask("m1", "workflow", "dryer", "hang")
         assistant.sync()
         fake.refuseAnswers = 400
-        assistant.answer("m1", Answer("a1", "bump", taskGids = listOf("1"), answeredAt = now))
+        assistant.answer("m1", Answer("a1", "dryer", answeredAt = now))
         assistant.sync()
         assertTrue(state.notTaken)
         assertTrue("it isn't tried again", state.unsent.isEmpty())
         assertEquals("m1", state.questions.single().id)
         fake.refuseAnswers = null
-        assistant.answer("m1", Answer("a2", "keep", answeredAt = now))
+        assistant.answer("m1", Answer("a2", "hang", answeredAt = now))
         assertFalse(state.notTaken)
         assistant.sync()
         assertFalse(state.notTaken)
@@ -546,20 +546,6 @@ class TasksTest {
     }
 
     @Test
-    fun `the morning question moves tasks, undoes a change and comes back updated`() {
-        fake.ask("m1", "morning", "move", "undo", "keep")
-        assistant.sync()
-        assistant.answer("m1", Answer("a1", "move", taskGids = listOf("1", "2"), answeredAt = now))
-        fake.ask("m2", "morning", "move", "undo", "keep")
-        assistant.sync()
-        assertEquals(listOf("1", "2"), fake.answers.last().second.taskGids)
-        assertEquals("m2", state.questions.firstOrNull()?.id)
-        assistant.answer("m2", Answer("a2", "undo", changeIds = listOf("ch1"), answeredAt = now))
-        assistant.sync()
-        assertEquals(listOf("ch1"), fake.answers.last().second.changeIds)
-    }
-
-    @Test
     fun `the push address goes over once, and again when it or the connection changes`() {
         device = Device("token-1", "1.0")
         repeat(3) { assistant.sync() }
@@ -602,20 +588,20 @@ class TasksTest {
     private val open get() = state.questions.map { it.id }
 
     @Test
-    fun `several questions wait at once, the loudest first and then the newest`() {
+    fun `several questions wait at once, the newest first and one without a sound last`() {
         fake.ask("laundry", "workflow", "dryer", "hang", "snooze")
-        fake.ask("deadline", "deadline", "completed", "snooze", "dismiss")
-        fake.ask("ring", "time_up", "doing")
-        fake.questions["ring"] = fake.questions.getValue("ring").copy(alert = "ring")
+        fake.ask("plants", "timer", "ok", "snooze", "dismiss")
         fake.ask("nudge")
+        fake.ask("doing", "in_progress", "completed")
+        fake.questions["doing"] = fake.questions.getValue("doing").copy(alert = "silent")
         assistant.sync()
-        assertEquals(listOf("ring", "nudge", "deadline", "laundry"), open)
+        assertEquals(listOf("nudge", "plants", "laundry", "doing"), open)
     }
 
     @Test
     fun `answering one leaves the others and doesn't jump to one of them`() {
         fake.ask("laundry", "workflow", "dryer", "hang", "snooze")
-        fake.ask("deadline", "deadline", "completed", "snooze", "dismiss")
+        fake.ask("plants", "timer", "ok", "snooze", "dismiss")
         assistant.sync()
         assistant.answer("laundry", Answer("a1", "hang", answeredAt = now))
         assertEquals(listOf("deadline"), open)

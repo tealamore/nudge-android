@@ -15,7 +15,6 @@ import com.tealamore.nudge.contract.Option
 import com.tealamore.nudge.contract.Question
 import com.tealamore.nudge.contract.QuietHours
 import com.tealamore.nudge.contract.Session
-import com.tealamore.nudge.contract.SessionState
 import com.tealamore.nudge.contract.Task
 import com.tealamore.nudge.contract.TaskList
 import com.tealamore.nudge.contract.Time
@@ -45,9 +44,8 @@ enum class Link {
 @Serializable
 data class AssistantState(
     val link: Link = Link.UNKNOWN,
-    /** The game that the assistant sees you play, and the break it planned. */
+    /** The game or video that the assistant sees you in. */
     val session: Session? = null,
-    val plan: PlanState = PlanState(),
     /** Everything waiting for an answer: the loudest first, then the newest. */
     val questions: List<Question> = emptyList(),
     /** The question that follows from the last answer, like "What's blocking you?" after "Not this". */
@@ -80,12 +78,18 @@ data class AssistantState(
     /** Fingerprint of the push address the assistant has, to send a new one only when it changes. */
     val registered: String? = null,
     val registeredAt: Time? = null,
-    /** Quiet hours and rest as the assistant last told them, for a ring while it can't be reached. */
+    /** Quiet hours and rest as the assistant last told them, for the phone's own notification. */
     val quietHours: QuietHours? = null,
     val restUntil: Time? = null,
     /** When it last answered. */
     val reachedAt: Time? = null
 ) {
+    /**
+     * Whether the assistant sees you play or watch right now. It then sends the one notification
+     * itself, so the phone's own timer stays out of it.
+     */
+    val seesYouPlay get() = session != null && link == Link.OK
+
     /** What you added that Asana doesn't have yet, whether it's still here or with the assistant. */
     val adding: List<NewTask>
         get() = (list?.adding.orEmpty() + unsent.filterIsInstance<SavedTask>().map { it.task }).distinctBy { it.id }
@@ -159,7 +163,6 @@ class Assistant(
     private val now: () -> Instant = Instant::now,
     /** The phone's push address, or null when there is none. */
     private val device: () -> Device? = { null },
-    private val gamePlan: () -> GamePlan = { GamePlan() },
     /** Null until you've said where home is. */
     private val home: () -> HomeNews? = { null },
     private val onChange: (before: AssistantState, after: AssistantState) -> Unit = { _, _ -> },
@@ -181,17 +184,13 @@ class Assistant(
     fun answer(questionId: String, answer: Answer) = update { state ->
         val question = state.question(questionId)
         // A second tap, or a tap on a question that has since changed.
-        // The phone's own ring offers "I've stopped", and the assistant's version of it may be here by now.
-        val stopped = question?.kind == Kind.TIME_UP && answer.option == Opt.STOPPED
-        if (question == null || (!stopped && question.options.none { it.id == answer.option })) return@update state
+        if (question == null || question.options.none { it.id == answer.option }) return@update state
         val task = question.tasks.firstOrNull().takeIf { answer.option == Opt.COMPLETED }
-        val waiting = state.unsent.filterNot { it is SavedAnswer && it.questionId == questionId }
-        gamePlan().answered(state, question, answer).copy(
+        state.copy(
             questions = state.questions - question,
             list = if (task == null) state.list else state.list?.without(task),
             next = null,
-            // Snoozed with no signal and rung again, the same question gets a second answer. Only that one still counts.
-            unsent = waiting + SavedAnswer(questionId, answer, task?.let { completion(answer.answerId, it, answer.answeredAt) }),
+            unsent = state.unsent + SavedAnswer(questionId, answer, task?.let { completion(answer.answerId, it, answer.answeredAt) }),
             // The contract: this answer's id is also the completion's id.
             undo = if (answer.option == Opt.COMPLETED) Undo(answer.answerId, question.tasks.firstOrNull()?.label ?: question.text) else state.undo,
             tooLate = null,
@@ -232,19 +231,16 @@ class Assistant(
      */
     fun start(id: String, task: Task) = update { state ->
         if (state.doing(task) != null) return@update state   // a second tap
-        val started = gamePlan().started(state)
-        val pausedIn = started.session?.takeIf { it.state == SessionState.PAUSED }?.id
         val doing = Question(
             id = id,
             kind = Kind.IN_PROGRESS,
-            sessionId = pausedIn,
             alert = Alert.SILENT,
-            text = if (pausedIn == null) "Doing: ${task.label}" else "Paused for ${task.label}",
+            text = "Doing: ${task.label}",
             options = listOf(Option(Opt.COMPLETED, "Done"), Option(Opt.STOP, "Stop for now"), Option(Opt.RUNNING, "It's running"), BreakRules.DISMISS),
             tasks = listOf(task),
             createdAt = now()
         )
-        started.copy(
+        state.copy(
             questions = state.questions.filterNot { it.kind in MAKES_WAY } + doing,
             next = null,
             unsent = state.unsent + SavedStart(NewStart(id, task.gid, task.pick?.subtask, task.pick?.blockMinutes, now()), task.label),
@@ -307,47 +303,6 @@ class Assistant(
         added = added + question.id
         if (state.question(question.id) != null) state else state.copy(questions = listOf(question) + state.questions)
     }
-
-    /** What a push said about the game, for when the assistant can't be asked. */
-    fun heard(closed: Boolean) = update { gamePlan().heard(it, closed) }
-
-    /** Moves the assistant's plan along with the time, except for the ring. */
-    fun tick() {
-        // Most of the time there's nothing, and nothing to save.
-        if (gamePlan().nextTickAt(state.value).isDue()) update { gamePlan().tick(it, now()) }
-    }
-
-    /** Whether it's time to ring. First [checkRing], then [ring] if that takes too long. */
-    val ringIsDue get() = state.value.nextRing.isDue()
-
-    /** Asks whether you're still playing, and rings unless the assistant says otherwise. Blocks. */
-    fun checkRing() {
-        sync()
-        if (!ringIsDue) return
-        val id = state.value.session?.ringQuestionId
-        val dueAt = state.value.nextRing
-        if (state.value.link != Link.OK || id == null) return ring()
-        // The PC's clock may be a little behind, so the question isn't on its list yet.
-        val question = try {
-            client()?.question(id)
-        } catch (e: Rejected) {
-            null
-        } catch (e: Unreachable) {
-            return ring()
-        } catch (e: KeyRefused) {
-            return ring()
-        }
-        val rings = question?.status == OPEN
-        if (question != null && rings) add(question)
-        update { state ->
-            gamePlan().leaveOut(state, now()).let { if (rings) it.copy(plan = it.plan.copy(early = dueAt)) else it }
-        }
-    }
-
-    /** Rings without the assistant. Does nothing if it has rung already. */
-    fun ring() = update { gamePlan().ring(it, now()) }
-
-    private fun Instant?.isDue() = this != null && this <= now()
 
     /** Clears an undo whose time is up. Returns when to check again, or null. */
     fun expireUndo(): Instant? {
@@ -499,18 +454,15 @@ class Assistant(
         // Answered while this was on its way, so what it says is already old.
         val answered = state.unsent.filterIsInstance<SavedAnswer>().map { it.questionId }
         val starting = state.unsent.filterIsInstance<SavedStart>().map { it.id }
-        val early = gamePlan().isEarly(state, current.session)
-        val kept = added + starting + listOfNotNull(gamePlan().stillRings(state, current.session), early)
+        val kept = added + starting
         val questions = (open + state.questions.filter { it.id in kept }).distinctBy { it.id }
-        val shown = state.copy(
+        state.copy(
             link = Link.OK,
+            session = current.session,
             reachedAt = now(),
-            questions = questions.filter { it.id !in answered }.sortedByDescending { LOUDNESS.indexOf(it.alert) },
-            sending = state.unsent.isNotEmpty(),
-            // From here on its list says when the ring is over.
-            plan = if (open.any { it.id == early }) state.plan.copy(early = null) else state.plan
+            questions = questions.filter { it.id !in answered }.sortedBy { it.alert == Alert.SILENT },
+            sending = state.unsent.isNotEmpty()
         )
-        if (answered.isEmpty() && starting.isEmpty()) gamePlan().told(shown, current.session) else shown
     }
 
     private fun show(list: TaskList) {
@@ -547,13 +499,8 @@ class Assistant(
     }
 
     private companion object {
-        /** Quietest first. One this version doesn't know counts as the quietest. */
-        val LOUDNESS = listOf(Alert.SILENT, Alert.NORMAL, Alert.RING)
-
         /** These go once you start something else, the same as with the assistant. */
-        val MAKES_WAY = setOf(
-            Kind.HOW_LONG, Kind.PICK_CHORE, Kind.TIME_UP, Kind.NUDGE, Kind.BLOCKED_BY, Kind.AFTER_BLOCKER, Kind.TINY_TASK, Kind.IN_PROGRESS
-        )
+        val MAKES_WAY = setOf(Kind.NUDGE, Kind.BLOCKED_BY, Kind.AFTER_BLOCKER, Kind.TINY_TASK, Kind.IN_PROGRESS)
 
         /** Often enough that the assistant, which waits 12 hours, can tell a quiet phone from one that's gone. */
         val TELL_HOME_AGAIN: Duration = Duration.ofHours(2)
@@ -564,8 +511,6 @@ class Assistant(
         /** The reply to completing a step that was renamed or taken off the list. */
         const val NOT_FOUND = "not_found"
 
-        /** A question that still waits for an answer. */
-        const val OPEN = "open"
         const val ACCEPTED = "accepted"
 
         /** Any other status means that it wasn't recorded, like for a task that's been deleted. */

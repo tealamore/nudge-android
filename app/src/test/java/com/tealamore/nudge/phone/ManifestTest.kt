@@ -7,6 +7,8 @@ import android.content.pm.ServiceInfo
 import androidx.test.core.app.ApplicationProvider
 import com.tealamore.nudge.NudgeApp
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -41,6 +43,14 @@ class ManifestTest {
             .filter { (it as? ActivityInfo)?.permission == null && (it as? ServiceInfo)?.permission == null }
             .map { it.name }
         assertEquals(emptyList<String>(), unguarded)
+    }
+
+    @Test
+    fun `it can't take over the screen, like a ring did`() {
+        val asked = app.packageManager.getPackageInfo(app.packageName, PackageManager.GET_PERMISSIONS).requestedPermissions.orEmpty()
+        assertFalse(android.Manifest.permission.USE_FULL_SCREEN_INTENT in asked)
+        assertFalse(android.Manifest.permission.VIBRATE in asked)
+        assertTrue(android.Manifest.permission.USE_EXACT_ALARM in asked)
     }
 
     @Test

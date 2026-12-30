@@ -40,7 +40,7 @@ class Updater(
     /** The number of the build that's installed. */
     private val have: () -> Int,
     private val client: () -> AssistantClient?,
-    /** Whether installing now would get in the way of a ring or of you. */
+    /** Whether installing now would get in the way of the notification while you play, or of you. */
     private val busy: () -> Boolean
 ) {
     /** The last build it tried didn't install. */

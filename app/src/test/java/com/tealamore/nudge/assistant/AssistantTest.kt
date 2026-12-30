@@ -122,14 +122,14 @@ class AssistantTest {
     @Test
     fun `only a question that's new since the answer follows from it`() {
         fake.ask("wash", "workflow", "hang")
-        fake.ask("bill", "deadline", "completed")
+        fake.ask("plants", "timer", "ok")
         assistant.sync()
         assistant.answer("wash", Answer("a1", "hang", answeredAt = Instant.parse("2026-12-24T01:11:00Z")))
         assistant.sync()
-        assertNull("the bill was already waiting", assistant.state.value.next)
-        assertNotNull(assistant.state.value.question("bill"))
+        assertNull("the timer was already waiting", assistant.state.value.next)
+        assertNotNull(assistant.state.value.question("plants"))
         fake.ask("dry", "workflow", "folded")
-        assistant.answer("bill", Answer("a2", "completed", answeredAt = Instant.parse("2026-12-24T01:11:00Z")))
+        assistant.answer("plants", Answer("a2", "ok", answeredAt = Instant.parse("2026-12-24T01:11:00Z")))
         assistant.sync()
         assertEquals("dry", assistant.state.value.next)
     }

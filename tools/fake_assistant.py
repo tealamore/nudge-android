@@ -40,8 +40,8 @@ def question(kind, text, options, **more):
         options = [*options, ("dismiss", "Dismiss")]
     return {
         "id": str(uuid.uuid4()), "kind": kind, "status": "open", "session_id": None, "alert": "normal",
-        "text": text, "options": [{"id": i, "label": label} for i, label in options], "tasks": [], "changes": [],
-        "allow_text": False, "reasons": [], "created_at": now(), "expires_at": None, **more,
+        "text": text, "options": [{"id": i, "label": label} for i, label in options], "tasks": [],
+        "allow_text": False, "created_at": now(), "expires_at": None, **more,
     }
 
 
@@ -53,9 +53,8 @@ def load(id, text, seconds):
 
 def nudge():
     return question(
-        "nudge", "Nothing crossed off since 6:30. Study for 30 minutes?",
-        [("doing", "Doing it"), ("snooze", "Snooze"), ("not_this", "Not this")],
-        reasons=["Nothing crossed off for 2 hours"],
+        "nudge", "Study for 30 minutes?",
+        [("doing", "Doing it"), ("another", "Something else"), ("not_this", "Not this")],
     )
 
 
@@ -101,21 +100,16 @@ class FakeAssistant:
         self.session = None
         self.ask(nudge())
 
-    def plan_break(self, seconds):
-        """You're playing on the PC, and the break is due this many seconds from now."""
-        self.session = {
-            "id": str(uuid.uuid4()), "kind": "game", "started_at": now(), "state": "playing", "heads_up_at": None,
-            "ring_at": now(plus=seconds), "ring_question_id": str(uuid.uuid4()),
-            "chore": {"gid": "101", "name": "Laundry"}, "snoozes_left": 2,
-        }
+    def play(self):
+        """You're playing on the PC."""
+        self.session = {"id": str(uuid.uuid4()), "kind": "game", "started_at": now(), "state": "playing"}
 
     def ask(self, new):
         self.questions[new["id"]] = new
 
     def due(self):
-        loudness = {"silent": 0, "normal": 1, "ring": 2}
         waiting = [q for q in self.questions.values() if q["status"] == "open"]
-        return max(reversed(waiting), key=lambda q: loudness[q["alert"]], default=None)
+        return max(reversed(waiting), key=lambda q: q["alert"] != "silent", default=None)
 
     def handle(self, method, path, body):
         parts = path.strip("/").split("/")
@@ -148,7 +142,7 @@ class FakeAssistant:
             return (204, None) if self.timers.pop(parts[2], None) else error(409, "too_late")
         if (method, path) == ("GET", "/v1/status"):
             return 200, {"rest_until": None, "quiet_hours": {"start": "22:30", "end": "08:30"}, "quiet_now": False,
-                         "nudges_today": 0, "nudge_cap": 6, "nudge_engine": "rules",
+                         "nudges_today": 0, "nudge_engine": "rules",
                          "asana": {"on": True, "last_sync": now(), "failures": 0}, "weather_updated_at": None,
                          "updates": "on", "pushes": "on", "at_home": None, "versions": [
                              {"part": "assistant", "device": None, "version": 1, "seen_at": None}]}

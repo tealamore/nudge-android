@@ -9,7 +9,6 @@ It installs a fresh copy, taps through the real screens, then locks the phone, p
 sleep, restarts it and takes permissions away. It wipes the app's data and changes the lock screen
 and time zone, so it refuses to run on a real phone.
 """
-import calendar
 import os
 import re
 import subprocess
@@ -170,13 +169,10 @@ def phone_time():
     return float(sh("date +%s.%N").strip()[:14])
 
 
-def ring_alarm():
-    """When the app's alarm clock is due, in milliseconds since 1970, or None."""
-    dump = sh("dumpsys alarm")
-    if f"{APP}.RING" not in dump:
-        return None
-    match = re.search(r"Next alarm clock information:.*?time:(\d{13})", dump, re.S)
-    return int(match.group(1)) if match else None
+def next_alarm():
+    """When the app's alarm is due, in milliseconds since 1970, or None."""
+    due = re.search(rf"origWhen (\d{{13}}) whenElapsed \S+ {re.escape(APP)}\}}\s+tag=\*walarm\*:{re.escape(APP)}\.TICK", sh("dumpsys alarm"))
+    return int(due.group(1)) if due else None
 
 
 def notifications():
@@ -188,15 +184,6 @@ def notifications():
             break
         time.sleep(1)
     return [block for block in dump.split("mArchive")[0].split("NotificationRecord(")[1:] if f"pkg={APP}" in block]
-
-
-def ringing():
-    return any("category=alarm" in block and "INSISTENT" in block for block in notifications())
-
-
-def alarm_sounds():
-    """Whether Android is playing something as an alarm right now."""
-    return any("USAGE_ALARM" in line and "state:started" in line for line in sh("dumpsys audio").splitlines())
 
 
 def notification_showing(text):
@@ -289,13 +276,16 @@ def make_it_light():
     hide_sensitive(True)
 
 
-def play(plan="1 min", chore="Laundry, 10 min"):
+def play():
+    """Playing for one minute counts as long here. Settings says so since the first test."""
     open_app()
     tap("I'm starting to play")
-    tap(plan)
-    started = phone_time()
-    tap(chore)
-    return started
+    find_starting("You'll hear from Nudge once, at")
+    return phone_time()
+
+
+def told():
+    return notification_showing("You've been playing for")
 
 
 # ---- The tests, in order. Each leaves nothing running. ----
@@ -305,123 +295,107 @@ def first_run():
     open_app()
     picture("1-first-run")
     tap("Allow")
-    find("No break planned")
+    find("I'm starting to play")
     assert "Fix" not in texts(), f"Something is off that should be on: {texts()}"
     type_into("Chore", "Laundry")
     type_into("Min", "10")
     tap("Add")
     find("Laundry, 10 min")
     tap("Settings")
-    type_into("60", "1")
-    type_into("120", "5")
+    type_into("30", "1")
     picture("2-settings")
     tap("Save")
     picture("3-main")
 
 
-def rings_on_a_locked_sleeping_phone():
-    """The app isn't running, the phone is locked with a PIN and forced into deep sleep."""
+def tells_you_once_on_a_locked_sleeping_phone():
+    """The app isn't running, the phone is locked with a PIN and forced into deep sleep. It says so once, and never rings."""
     sh(f"locksettings set-pin {PIN}")
     # The harder case for privacy: this phone shows notifications in full while it's locked.
     hide_sensitive(False)
-    started = play("5 min")
+    started = play()
     sh("input keyevent KEYCODE_HOME")
     lock()
     # Only the app's process, as Android does when it needs the memory. The alarm has to start it.
     wait_until(lambda: not sh(f"am kill {APP}; pidof {APP}", check=False).strip(), 20, "the app isn't running")
     sh("dumpsys battery unplug")
-    # Android stays out of deep sleep when an alarm clock is due within 30 minutes. This turns that
-    # off. Android still wakes a few minutes before an alarm clock, which can't be turned off.
-    sh("settings put global device_idle_constants min_time_to_alarm=1000")
     wait_until(deeply_asleep, 20, "the phone goes into deep sleep")
-    wait_until(ringing, 330, "it rings after deep sleep")
-    late = phone_time() - (started + 300)
-    print(f"    rang about {late:.0f} seconds after it was due")
-    assert -3 < late < 15, f"It rang {late:.0f} seconds off"
-    wait_until(awake, 10, "the screen turns on")
-    wait_until(lambda: "QuestionActivity" in on_top(), 10, "the ring screen opens over the lock screen")
-    try:
-        wait_until(alarm_sounds, 15, "the alarm sound plays")
-    except AssertionError:
-        print("    sound:", sh("settings get system alarm_alert").strip(), sh("dumpsys audio | grep -i 'usage=USAGE_' | tail -8"))
-        raise
-    picture("4-ringing-locked")
-    seen = texts()
-    assert any("Time for a break" in t for t in seen), seen
-    assert not any("Laundry" in t for t in seen), f"The lock screen shows the chore: {seen}"
-    tap("Doing it")
-    wait_until(lambda: not ringing(), 5, "Doing it stops the ring")
-    assert notification_showing("Time for a check-in")
-    assert not notification_showing("Laundry"), f"A notification names the chore: {notifications()}"
+    assert not notifications(), f"It was already there: {notifications()}"
+    wait_until(lambda: notification_showing("Time for a check-in"), 120, "it tells you after deep sleep")
+    late = phone_time() - (started + 60)
+    print(f"    told you about {late:.0f} seconds after it was due")
+    assert -5 < late < 30, f"It came {late:.0f} seconds off"
+    (block,) = notifications()
+    assert "INSISTENT" not in block and "category=alarm" not in block, f"It rings: {block[:600]}"
+    assert "Laundry" not in block and "laundry" not in block, f"A notification names the chore: {block[:600]}"
+    assert "QuestionActivity" not in on_top(), "It opened over the lock screen"
+    picture("4-told-you-locked")
     hide_sensitive(True)
     sh("dumpsys deviceidle unforce")
     sh("dumpsys battery reset")
-    sh("settings delete global device_idle_constants")
     unlock()
     open_app()
     tap("Answer")
+    find("You've been playing for 1 minute. Start laundry?")
+    tap("Doing it")
+    wait_until(lambda: notification_showing("Doing: Laundry"), 10, "what you're doing stays up")
+    open_app()
+    tap("Answer")
     tap("Stop for now")
-    tap("I've stopped")
+    find("I'm starting to play")
+    assert not notifications() and next_alarm() is None, "Something is still to come"
+
+
+def can_be_dismissed_while_in_use():
+    """With the phone in use its button works right from the notification, and nothing comes after it."""
+    play()
+    sh("input keyevent KEYCODE_HOME")
+    wait_until(told, 90, "it tells you while the phone is in use")
+    sh("cmd statusbar expand-notifications")
+    time.sleep(2)
+    picture("5-told-you-in-use")
+    tap("Dismiss")
+    wait_until(lambda: not notifications(), 5, "Dismiss takes it away")
+    sh("cmd statusbar collapse")
+    assert next_alarm() is None, "Another one is to come"
+    open_app()
     find("I'm starting to play")
 
 
-def snoozes_from_the_notification_while_in_use():
-    """With the phone in use the ring is a notification, and its buttons work twice in a row."""
-    open_app()
-    tap("I'm starting to play")
-    tap("1 min")
-    type_into("Or type one", "Water plants")
-    tap("Use what I typed")
-    sh("input keyevent KEYCODE_HOME")
-    wait_until(ringing, 90, "it rings while the phone is in use")
-    sh("cmd statusbar expand-notifications")
-    time.sleep(2)
-    picture("5-ringing-in-use")
-    tap("Snooze 15 min")
-    wait_until(lambda: not ringing(), 5, "Snooze stops the ring")
-    sh("cmd statusbar collapse")
-    open_app()
-    assert any("Next break at" in t and "Water plants" in t for t in texts()), texts()
-    tap("I've stopped playing")
-
-
-def keeps_the_alarm_through_a_time_zone_change():
-    open_app()
-    tap("I'm starting to play")
-    tap("5 min")
-    before = ring_alarm()
+def keeps_the_time_through_a_time_zone_change():
+    play()
+    before = next_alarm()
     assert before, "No alarm is set"
     was = sh("getprop persist.sys.timezone").strip() or "GMT"
     sh("cmd alarm set-timezone Asia/Tokyo")
     time.sleep(3)
-    after = ring_alarm()
+    after = next_alarm()
     zone = sh("getprop persist.sys.timezone").strip()
     sh(f"cmd alarm set-timezone {was}")
     print(f"    {was} {before} -> {zone} {after}")
-    assert zone == "Asia/Tokyo" and after == before, "The alarm moved with the time zone"
+    assert zone == "Asia/Tokyo" and after == before, "The time moved with the time zone"
     open_app()
-    tap("Answer")
-    tap("Laundry, 10 min")
     tap("I've stopped playing")
+    find("I'm starting to play")
+    assert next_alarm() is None, "The alarm is still set"
 
 
-def rings_after_a_restart():
-    """A restart wipes every alarm. The app sets its own again."""
+def tells_you_after_a_restart():
+    """A restart wipes every alarm. The app sets its own again, or tells you right away when it's due by then."""
     started = play()
     sh("input keyevent KEYCODE_HOME")
     adb("reboot")
     adb("wait-for-disconnect")
     wait_for_boot()
     unlock()
-    wait_until(lambda: ring_alarm() or ringing(), 60, "the alarm is set again after a restart")
-    late = phone_time() - (started + 60)
-    print(f"    back {late:.0f} seconds after the ring was due")
-    wait_until(ringing, 90, "it rings after a restart")
+    print(f"    back {phone_time() - (started + 60):.0f} seconds after it was due")
+    wait_until(told, 120, "it tells you after a restart")
     picture("6-after-restart")
     open_app()
     tap("Answer")
-    find("Pause for this, then come back: Laundry")
-    tap("I've stopped playing")
+    find_starting("You've been playing for")
+    tap("Dismiss")
+    find("I'm starting to play")
 
 
 def asks_what_the_assistant_asks():
@@ -429,10 +403,10 @@ def asks_what_the_assistant_asks():
     fake, stop = fake_assistant.serve(PORT, KEY)
     try:
         connect()
-        find("Connected to your assistant. Pushes aren't set up in this build, so it can't nudge you, and its reminders wait here until you open the app.")
-        find("Nothing crossed off since 6:30. Study for 30 minutes?")
+        find("Connected to your assistant. Pushes aren't set up in this build, so its reminders wait here until you open the app.")
+        find("Study for 30 minutes?")
         picture("7-assistant-question")
-        assert notification_showing("Nothing crossed off since 6:30")
+        assert notification_showing("Study for 30 minutes?")
         tap("Answer")
         tap("Not this")
         find("What's blocking you?")
@@ -450,7 +424,7 @@ def asks_what_the_assistant_asks():
     fake_assistant.threading.Thread(target=server.serve_forever, daemon=True).start()
     try:
         open_app()
-        find("Connected to your assistant. Pushes aren't set up in this build, so it can't nudge you, and its reminders wait here until you open the app.")
+        find("Connected to your assistant. Pushes aren't set up in this build, so its reminders wait here until you open the app.")
         assert fake.answers == ["not_this", "hungry"], fake.answers
         # The way out of "What's blocking you?", back to the main screen with nothing left to answer.
         fake.ask(fake_assistant.blocked_by())
@@ -468,45 +442,30 @@ def asks_what_the_assistant_asks():
         server.server_close()
 
 
-def rings_for_the_assistants_plan_with_the_pc_off():
-    """The assistant plans a break and goes away. The phone still rings, with the app not running."""
+def leaves_a_game_on_the_pc_to_the_assistant():
+    """The assistant sees the game and tells you itself, so the phone only shows that you're playing."""
     fake, stop = fake_assistant.serve(PORT, KEY)
+    fake.questions.clear()
     try:
-        fake.questions.clear()
-        fake.plan_break(100)
-        ring_id = fake.session["ring_question_id"]
         connect()
-        find_starting("Next break at")
+        find("I'm starting to play")
+        play()
+        assert next_alarm() is not None, "No alarm is set"
+        sh("input keyevent KEYCODE_HOME")
+        fake.play()   # and no push says so
+        time.sleep(75)
+        assert not told(), "The phone told you too"
+        open_app()
+        find("You're playing")
         assert "I'm starting to play" not in texts(), texts()
-        picture("15-planned-by-the-assistant")
-        assert ring_alarm() is not None, "No alarm is set for it"
+        picture("15-playing-on-the-pc")
+        assert next_alarm() is None, "An alarm is still set"
+        fake.session = None
+        sh("input keyevent KEYCODE_HOME")
+        open_app()
+        find("I'm starting to play")
     finally:
         stop()
-    sh("input keyevent KEYCODE_HOME")
-    wait_until(lambda: not sh(f"am kill {APP}; pidof {APP}", check=False).strip(), 20, "the app isn't running")
-    wait_until(ringing, 130, "it rings without the assistant")
-    print(f"    rang {phone_time() - calendar.timegm(time.strptime(fake.session['ring_at'], '%Y-%m-%dT%H:%M:%SZ')):.0f}"
-          " seconds after it was due")
-    assert notification_showing("Pause for Laundry, then come back.")
-    open_app()
-    tap("Answer")
-    picture("16-ringing-without-the-assistant")
-    assert "Not this" not in texts(), texts()
-    # The assistant is back, and the game is over.
-    fake.ask({**fake_assistant.question("time_up", "Pause for Laundry, then come back.", [("doing", "Doing it")]),
-              "id": ring_id})
-    tap("I've stopped")
-    fake.session = None
-    wait_until(lambda: not ringing(), 5, "I've stopped stops the ring")
-    find("I'm starting to play")
-    server = fake_assistant.ThreadingHTTPServer(("127.0.0.1", PORT), fake_assistant.handler(fake))
-    fake_assistant.threading.Thread(target=server.serve_forever, daemon=True).start()
-    try:
-        open_app()
-        wait_until(lambda: fake.answers == ["stopped"], 30, "the assistant hears it once it's back")
-    finally:
-        server.shutdown()
-        server.server_close()
 
 
 def completes_undoes_and_takes_a_push():
@@ -514,7 +473,7 @@ def completes_undoes_and_takes_a_push():
     fake, stop = fake_assistant.serve(PORT, KEY)
     try:
         connect()
-        find("Connected to your assistant. Pushes aren't set up in this build, so it can't nudge you, and its reminders wait here until you open the app.")
+        find("Connected to your assistant. Pushes aren't set up in this build, so its reminders wait here until you open the app.")
         find("late since Dec 21")
         picture("9-today")
         tap("Complete study")
@@ -653,13 +612,11 @@ def shows_laundry_and_timers():
 
         fake.ask(fake_assistant.question("workflow", "The washer is done", [
             ("dryer", "In the dryer"), ("hang", "Hung up to dry"), ("snooze", "Later")]))
-        fake.ask(fake_assistant.question("deadline", "Library books are due at 5 PM", [
-            ("completed", "Completed"), ("snooze", "In an hour"), ("dismiss", "Dismiss")],
-            tasks=[fake_assistant.task("104", "Library books", 15)]))
+        fake.ask(fake_assistant.question("timer", "Timer: Water the plants", [("ok", "Dismiss")]))
         sh("input keyevent KEYCODE_HOME")
         open_app()
         wait_until(lambda: notification_showing("The washer is done"), 15, "the laundry step shows")
-        assert notification_showing("Library books are due"), "Both should show at once"
+        assert notification_showing("Timer: Water the plants"), "Both should show at once"
         sh("cmd statusbar expand-notifications")
         time.sleep(2)
         picture("11-two-reminders")
@@ -667,10 +624,10 @@ def shows_laundry_and_timers():
         find("I'm starting to play")
         for count in (1, 2):
             tap("Answer")
-            tap("Completed" if "Library books are due at 5 PM" in texts() else "Dismiss")
+            tap("Dismiss")
             wait_until(lambda: len(fake.answers) == count, 10, "the answer arrives")
             find("I'm starting to play")
-        assert sorted(fake.answers) == ["completed", "dismiss"] and "Answer" not in texts(), (fake.answers, texts())
+        assert sorted(fake.answers) == ["dismiss", "ok"] and "Answer" not in texts(), (fake.answers, texts())
     finally:
         stop()
 
@@ -685,10 +642,13 @@ def updates_itself():
     version, data = int(NEWER[0]), open(NEWER[1], "rb").read()
     try:
         connect()
+        tap("Settings")
+        type_into("1", "60")
+        tap("Save")
+        sh(f"am force-stop {APP}")
+        open_app()
         tap("I'm starting to play")
-        tap("No plan")
-        tap("Laundry, 10 min")
-        due = ring_alarm()
+        due = next_alarm()
         assert due, "No alarm is set"
 
         def look():
@@ -711,7 +671,7 @@ def updates_itself():
         look()
         wait_until(lambda: installed_version() == version, 90, "it installs by itself")
         # The app saves whole seconds.
-        wait_until(lambda: (ring_alarm() or 0) // 1000 == due // 1000, 30, "the alarm is set again after the update")
+        wait_until(lambda: (next_alarm() or 0) // 1000 == due // 1000, 30, "the alarm is set again after the update")
         print(f"    {was} became {version} by itself, and the alarm stayed at {due}")
         open_app()
         tap("I've stopped playing")
@@ -742,38 +702,24 @@ def keeps_the_key_to_itself():
 
 def says_so_when_permissions_are_off():
     open_app()
-    sh(f"cmd appops set {APP} USE_FULL_SCREEN_INTENT deny")
-    sh("input keyevent KEYCODE_HOME")
-    open_app()
-    find("Full-screen alerts are off. Breaks still ring, but only as a notification.")
-    play()
-    sh("input keyevent KEYCODE_HOME")
-    lock()
-    wait_until(ringing, 90, "it still rings with full-screen alerts off")
-    unlock()
-    open_app()
-    tap("Answer")
-    tap("I've stopped playing")
-    sh(f"cmd appops set {APP} USE_FULL_SCREEN_INTENT allow")
-
     sh(f"pm revoke {APP} android.permission.POST_NOTIFICATIONS", check=False)
     time.sleep(1)
     open_app()
     if "Don’t allow" in texts() or "Don't allow" in texts():
         tap("Don’t allow" if "Don’t allow" in texts() else "Don't allow")
-    find("Notifications are off, so breaks can't ring.")
+    find("Notifications are off, so Nudge can't reach you.")
     picture("12-notifications-off")
     assert "FATAL EXCEPTION" not in adb("logcat", "-d", "-b", "crash"), "The app crashed"
 
 
 TESTS = [
     first_run,
-    rings_on_a_locked_sleeping_phone,
-    snoozes_from_the_notification_while_in_use,
-    keeps_the_alarm_through_a_time_zone_change,
-    rings_after_a_restart,
+    tells_you_once_on_a_locked_sleeping_phone,
+    can_be_dismissed_while_in_use,
+    keeps_the_time_through_a_time_zone_change,
+    tells_you_after_a_restart,
     asks_what_the_assistant_asks,
-    rings_for_the_assistants_plan_with_the_pc_off,
+    leaves_a_game_on_the_pc_to_the_assistant,
     completes_undoes_and_takes_a_push,
     starts_a_task_and_knows_whether_you_are_home,
     shows_laundry_and_timers,
@@ -788,7 +734,6 @@ def start_over():
     sh("cmd statusbar collapse")
     sh("dumpsys deviceidle unforce", check=False)
     sh("dumpsys battery reset")
-    sh("settings delete global device_idle_constants")
     hide_sensitive(True)
     unlock()
     sh(f"pm clear {APP}")
@@ -798,8 +743,7 @@ def start_over():
     type_into("Min", "10")
     tap("Add")
     tap("Settings")
-    type_into("60", "1")
-    type_into("120", "5")
+    type_into("30", "1")
     tap("Save")
 
 
@@ -811,7 +755,7 @@ def hung():
 def explain():
     """What the phone looked like when a test failed."""
     for name, look in {
-        "on screen": texts, "on top": on_top, "locked": locked, "alarm": ring_alarm, "awake": awake,
+        "on screen": texts, "on top": on_top, "locked": locked, "alarm": next_alarm, "awake": awake,
         "notifications": lambda: [block[:400] for block in notifications()],
         "hung": hung, "crashes": lambda: adb("logcat", "-d", "-b", "crash", check=False)[-3000:],
         "update": lambda: sh(f"run-as {APP} cat files/update.json", check=False).strip(),

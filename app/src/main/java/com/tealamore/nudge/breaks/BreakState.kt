@@ -5,62 +5,27 @@ import com.tealamore.nudge.contract.Task
 import com.tealamore.nudge.contract.Time
 import kotlinx.serialization.Serializable
 
-/** Everything the phone's own break timer remembers. Saved after every change. */
+/** Everything the phone's own timer remembers. Saved after every change. */
 @Serializable
 data class BreakState(
+    /** Set from "I'm starting to play" until the notification, or until you stop. */
     val session: BreakSession? = null,
     val question: Question? = null,
-    /** A silent line with nothing to answer, like "10 minutes left". */
-    val note: String? = null,
-    val chores: List<Chore> = emptyList(),
-    /** Chores that get going and then run by themselves, learned from "It's running". */
-    val selfRunning: Set<String> = emptySet(),
-    val log: List<LoggedAnswer> = emptyList()
+    val chores: List<Chore> = emptyList()
 )
 
-/** A chore on the phone's own list, or one typed for this break only ([listed] is false). */
+/** A chore on the phone's own list, or one that stands for a task from your assistant's. */
 @Serializable
 data class Chore(
     val id: String,
     val name: String,
     val minutes: Int? = null,
-    val listed: Boolean = true,
-    /** Hidden until this day (yyyy-MM-dd): it's done, or it was "not today". */
+    /** Hidden until this day (yyyy-MM-dd), because it's done. */
     val hiddenUntil: String? = null,
     /** The task from your list this stands for. Null for a chore kept only on the phone. */
     val task: Task? = null
 )
 
+/** One time you sat down to play. [tellAt] is null only for one from an older version, which had other plans for it. */
 @Serializable
-data class BreakSession(
-    val id: String,
-    val startedAt: Time,
-    /** What the next ring asks for. Null when there is nothing on the list. */
-    val chore: Chore? = null,
-    /** The chore that comes back once a shower or another chore is done. */
-    val waiting: Chore? = null,
-    /** Null while it's ringing and during the chore. */
-    val ringAt: Time? = null,
-    val headsUpAt: Time? = null,
-    val snoozesUsed: Int = 0,
-    /** Rings in a row that nobody answered. */
-    val unanswered: Int = 0,
-    /** One "What's blocking you?" per break. */
-    val askedWhatsBlocking: Boolean = false
-)
-
-/** Kept so the order chores come up in can follow what has been in the way before. */
-@Serializable
-data class LoggedAnswer(
-    val at: Time,
-    val kind: String,
-    /** The option's id, or [IGNORED] when nothing was tapped. */
-    val option: String,
-    val chore: String? = null,
-    /** The chore named under Other. */
-    val named: String? = null
-) {
-    companion object {
-        const val IGNORED = "ignored"
-    }
-}
+data class BreakSession(val id: String, val startedAt: Time, val tellAt: Time? = null)

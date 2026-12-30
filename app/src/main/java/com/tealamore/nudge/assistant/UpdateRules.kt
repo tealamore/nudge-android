@@ -1,7 +1,6 @@
 package com.tealamore.nudge.assistant
 
 import com.tealamore.nudge.breaks.BreakState
-import com.tealamore.nudge.contract.Alert
 import com.tealamore.nudge.contract.Time
 import com.tealamore.nudge.contract.Update
 import kotlinx.serialization.Serializable
@@ -62,12 +61,10 @@ object UpdateRules {
     fun mayTry(state: UpdateState, version: Int, now: Instant) =
         state.tried != version || isOver(state.triedAt, BETWEEN_TRIES, now)
 
-    /** Never while it rings, or shortly before it will. */
-    fun isQuiet(breaks: BreakState, assistant: AssistantState, now: Instant): Boolean {
-        val ringing = (listOfNotNull(breaks.question) + assistant.questions).any { it.alert == Alert.RING }
-        val soon = listOfNotNull(breaks.session?.ringAt, assistant.session?.ringAt)
-            .any { it > now - BEFORE_A_RING && it < now + BEFORE_A_RING }
-        return !ringing && !soon
+    /** Not when the phone's own notification is about to come: installing could hold it up. */
+    fun isQuiet(breaks: BreakState, now: Instant): Boolean {
+        val tellAt = breaks.session?.tellAt ?: return true
+        return now < tellAt - BEFORE || now > tellAt + BEFORE
     }
 
     /** A clock that was set back counts as over, or it could wait for years. */
@@ -76,5 +73,5 @@ object UpdateRules {
 
     private val BETWEEN_CHECKS: Duration = Duration.ofHours(1)
     private val BETWEEN_TRIES: Duration = Duration.ofHours(23)
-    private val BEFORE_A_RING: Duration = Duration.ofMinutes(15)
+    private val BEFORE: Duration = Duration.ofMinutes(5)
 }

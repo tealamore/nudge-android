@@ -92,7 +92,7 @@ class RepliesTest {
         assertEquals(emptyList<String>(), Kind.SHOWN - buildList { recorded.forEach { addQuestions(it.body) } }.map { it.text("kind") }.toSet())
     }
 
-    /** The phone's own questions are in BreakRulesTest and GamePlanTest. */
+    /** The phone's own questions are in BreakRulesTest. */
     @Test
     fun `every question can be dismissed`() {
         val questions = buildList { recorded.forEach { addQuestions(it.body) } }

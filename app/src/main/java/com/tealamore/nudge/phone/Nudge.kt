@@ -10,7 +10,6 @@ import com.tealamore.nudge.assistant.Address
 import com.tealamore.nudge.assistant.Assistant
 import com.tealamore.nudge.assistant.AssistantClient
 import com.tealamore.nudge.assistant.AssistantState
-import com.tealamore.nudge.assistant.GamePlan
 import com.tealamore.nudge.assistant.KeyRefused
 import com.tealamore.nudge.assistant.KeyVault
 import com.tealamore.nudge.assistant.Link
@@ -19,8 +18,6 @@ import com.tealamore.nudge.assistant.Sealer
 import com.tealamore.nudge.assistant.Unreachable
 import com.tealamore.nudge.assistant.UpdateRules
 import com.tealamore.nudge.assistant.UpdateState
-import com.tealamore.nudge.assistant.nextRing
-import com.tealamore.nudge.assistant.runsBreaks
 import com.tealamore.nudge.breaks.BreakRules
 import com.tealamore.nudge.breaks.BreakState
 import com.tealamore.nudge.breaks.Chore
@@ -29,7 +26,6 @@ import com.tealamore.nudge.contract.Device
 import com.tealamore.nudge.contract.Kind
 import com.tealamore.nudge.contract.NewTask
 import com.tealamore.nudge.contract.Opt
-import com.tealamore.nudge.contract.Question
 import com.tealamore.nudge.contract.Task
 import com.tealamore.nudge.data.AppSettings
 import com.tealamore.nudge.data.JsonFile
@@ -48,7 +44,7 @@ import java.time.Instant
 import java.util.UUID
 
 /**
- * Joins the two sides that ask questions, the phone's own break timer and the assistant, to the
+ * Joins the two sides that ask questions, the phone's own timer and the assistant, to the
  * alarms, the notifications and the screens. Every tap and every alarm comes through here.
  */
 class Nudge(
@@ -70,13 +66,13 @@ class Nudge(
     private val http by lazy { AssistantClient.http() }
     private val alarms = Alarms(context)
     private val background = CoroutineScope(SupervisorJob() + Dispatchers.IO)
-    private val notifications = Notifications(context, inView = { questionsInView }) { settings }
+    private val notifications = Notifications(context, inView = { questionsInView }) { settings.showOnLockScreen }
 
     /** Set by the main screen, while the place where a new question goes is on it. */
     @Volatile
     var questionsInView = false
 
-    /** Asking the assistant whether to ring. */
+    /** Asking the assistant whether it sees you play, before the phone's own notification. */
     @Volatile
     private var checking: Job? = null
 
@@ -86,7 +82,7 @@ class Nudge(
 
     private val _state = MutableStateFlow(savedState.read())
 
-    /** The phone's own break timer. */
+    /** The phone's own timer. */
     val state: StateFlow<BreakState> = _state.asStateFlow()
 
     val home = Home(
@@ -101,7 +97,6 @@ class Nudge(
         saved = savedAssistant,
         now = now,
         device = { pushAddress().get()?.let { Device(it, BuildConfig.VERSION_NAME) } },
-        gamePlan = { GamePlan(settings.breaks) },
         home = { home.news },
         onChange = ::onAssistantChange,
         keepHere = ::keepHere,
@@ -114,7 +109,7 @@ class Nudge(
         now = now,
         have = buildNumber,
         client = ::client,
-        busy = { inUse() || !UpdateRules.isQuiet(state.value, assistant.state.value, now()) }
+        busy = { inUse() || !UpdateRules.isQuiet(state.value, now()) }
     )
 
     /** Whether this build can get pushes. Without them, questions show when the app is opened. */
@@ -136,19 +131,15 @@ class Nudge(
         option: String,
         taskGid: String? = null,
         subtask: String? = null,
-        text: String? = null,
-        taskGids: List<String> = emptyList(),
-        changeIds: List<String> = emptyList()
+        text: String? = null
     ): Job? {
-        val answer = Answer(newId(), option, taskGid, subtask, taskGids, changeIds, text, now())
+        val answer = Answer(newId(), option, taskGid, subtask, text, now())
         val own = state.value.question
         if (questionId == own?.id) {
-            val completed = own.kind == Kind.IN_PROGRESS && option == Opt.COMPLETED
-            val done = if (completed) taskOf(own) else null
+            // For a task from your list, "Doing it" is the same as Start beside it.
+            val task = state.value.chores.firstOrNull { it.id == own.tasks.firstOrNull()?.gid }?.task
             change { rules.answer(it, questionId, answer) }
-            if (completed && done == null) own.tasks.firstOrNull()?.takeIf { BreakRules.isTask(it.gid) }
-                ?.let { assistant.couldNotComplete(answer.answerId, it.name) }
-            return done?.let(::complete)
+            return if (option == Opt.DOING && task != null) start(task) else null
         }
         if (assistant.state.value.question(questionId) == null) return null
         assistant.answer(questionId, answer)
@@ -156,27 +147,11 @@ class Nudge(
         return sync()
     }
 
-    /**
-     * The task on your list that a question from the phone's own timer is about, if there is one.
-     * It may have left the list since the break began, so the session's own copy counts too.
-     */
-    private fun taskOf(question: Question): Task? {
-        val choreId = question.tasks.firstOrNull()?.gid
-        val session = state.value.session
-        return (state.value.chores + listOfNotNull(session?.chore, session?.waiting)).firstOrNull { it.id == choreId }?.task
-    }
-
-    /**
-     * You start a task from your list, without being asked. While the phone's own timer runs, that's
-     * the break. Otherwise the assistant hears of it, and leaves you alone until you're done.
-     */
-    fun start(task: Task) {
-        if (_state.value.session != null) change { rules.pauseFor(it, task, now()) }
-        else {
-            assistant.start(newId(), task)
-            SendWorker.schedule(context)
-            sync()
-        }
+    /** You start a task from your list, without being asked. The assistant hears of it, and leaves you alone until you're done. */
+    fun start(task: Task): Job {
+        assistant.start(newId(), task)
+        SendWorker.schedule(context)
+        return sync()
     }
 
     /** Marks a task from your list as completed. The assistant tells Asana after 30 seconds. */
@@ -197,12 +172,10 @@ class Nudge(
      * push shows nothing old, because the answer is always what's current now. Blocks.
      */
     fun onPush(type: String) {
-        if (type !in PUSH_TYPES) return
+        if (type != QUESTION_PUSH) return
         assistant.sync()
         val state = assistant.state.value
-        if (state.link != Link.UNREACHABLE) return
-        if (type == QUESTION_PUSH && state.questions.isEmpty()) notifications.showPlainCheckIn()
-        if (type != QUESTION_PUSH) assistant.heard(closed = type == CLOSED_PUSH)
+        if (state.link == Link.UNREACHABLE && state.questions.isEmpty()) notifications.showPlainCheckIn()
     }
 
     /** Android wants a tap before it installs the update. */
@@ -212,19 +185,17 @@ class Nudge(
         notifications.updateAssistant(before.questions, after.questions)
         // Now it's known what the plain "Time for a check-in" was about.
         if (before.link != Link.OK && after.link == Link.OK) notifications.clearPlainCheckIn()
-        if (before.plan.note != after.plan.note) notifications.showPlanNote(after)
-        if (before.list != after.list) change { rules.withTasks(it, tasksForABreak(after)) }
-        else if (after.runsBreaks && _state.value.session != null) change { it }
-        else setAlarms()
+        if (before.list != after.list) change { rules.withTasks(it, tasksToAskFor(after)) }
+        else if (after.seesYouPlay && _state.value.session != null) change { it }
     }
 
-    /** While you're out, a break doesn't ask for what's done at home. The assistant's own suggestions don't either. */
-    private fun tasksForABreak(assistant: AssistantState) =
+    /** While you're out, the phone's own notification doesn't ask for what's done at home. The assistant's own suggestions don't either. */
+    private fun tasksToAskFor(assistant: AssistantState) =
         assistant.list?.tasks.orEmpty().filterNot { it.atHome && home.state.value.isOut }
 
     /** Tells the assistant too, if it should know. Later, when it can't be reached. */
     private fun onHomeChange() {
-        change { rules.withTasks(it, tasksForABreak(assistant.state.value)) }
+        change { rules.withTasks(it, tasksToAskFor(assistant.state.value)) }
         HomeWorker.schedule(context, wanted = home.state.value.isSet)
         telling = null
         if (assistant.homeIsNews) {
@@ -255,19 +226,18 @@ class Nudge(
     fun sync(opened: Boolean = false): Job = background.launch { assistant.sync(opened) }
 
     /**
-     * An alarm went off. When it's for the assistant's plan, this asks for a few seconds whether
-     * you're still playing, and rings if there's no answer. Returns that, for a caller that has to
-     * wait for it.
+     * The alarm went off. When it's for the notification while you play, this first asks the
+     * assistant for a few seconds whether it sees your game, because it then sends its own.
+     * Returns that, for a caller that has to wait for it.
      */
     fun onAlarm(): Job? {
         change { it }
-        assistant.tick()
-        if (!assistant.ringIsDue) return null
+        if (!rules.tellIsDue(state.value, now())) return null
         checking?.takeIf { it.isActive }?.let { return it }
-        val check = background.launch { assistant.checkRing() }
+        val check = sync()
         return background.launch {
             withTimeoutOrNull(LONGEST_CHECK) { check.join() }
-            assistant.ring()
+            change { rules.tell(it, now(), busy = assistant.state.value.questions.any { q -> q.kind == Kind.IN_PROGRESS }) }
         }.also { checking = it }
     }
 
@@ -279,7 +249,6 @@ class Nudge(
         updater.clean()
         notifications.showAgain(_state.value)
         notifications.updateAssistant(emptyList(), assistant.state.value.questions)
-        notifications.showPlanNote(assistant.state.value)
     }
 
     /** Sets the alarms again without touching notifications that are already up. */
@@ -361,33 +330,26 @@ class Nudge(
     private fun change(edit: (BreakState) -> BreakState) {
         val before = _state.value
         // The tap counts first: tapping just as a question runs out is still an answer.
-        val after = rules.tick(edit(before).let { if (assistant.state.value.runsBreaks) rules.handOver(it) else it }, now())
+        val after = rules.tick(edit(before).let { if (assistant.state.value.seesYouPlay) rules.stop(it) else it }, now())
         savedState.write(after)
         _state.value = after
-        setAlarms()
+        setAlarm()
         notifications.update(before, after)
     }
 
     @Synchronized
-    private fun setAlarms() {
-        val own = _state.value
-        val planned = assistant.state.value
-        alarms.set(
-            // While it's checking whether to ring, the alarm for that has gone off already.
-            ringAt = listOfNotNull(own.session?.ringAt, planned.nextRing?.takeIf { checking?.isActive != true || it > now() })
-                .minOrNull(),
-            tickAt = listOfNotNull(rules.nextTickAt(own), GamePlan().nextTickAt(planned)).minOrNull()
-        )
+    private fun setAlarm() {
+        // While it's checking, the alarm for that has gone off already.
+        val at = rules.nextTickAt(_state.value)
+        alarms.set(at.takeIf { it == null || it > now() || checking?.isActive != true })
     }
 
     private fun newId() = UUID.randomUUID().toString()
 
     companion object {
-        /** "Still playing?" gets this long before it rings anyway. */
+        /** The assistant gets this long to answer. */
         private const val LONGEST_CHECK = 4_000L
         private const val QUESTION_PUSH = "question"
-        private const val CLOSED_PUSH = "session_closed"
-        private val PUSH_TYPES = setOf(QUESTION_PUSH, "session", CLOSED_PUSH)
 
         /** What to change when the assistant refuses the app. */
         @StringRes

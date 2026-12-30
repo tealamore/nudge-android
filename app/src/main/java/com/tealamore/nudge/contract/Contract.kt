@@ -15,14 +15,13 @@ import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonDecoder
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNamingStrategy
-import java.time.Duration
 import java.time.Instant
 import java.time.LocalTime
 import java.time.format.DateTimeParseException
 import java.time.temporal.ChronoUnit
 
 /**
- * The shapes from "The contract between the parts" in the spec. The phone's own break timer uses
+ * The shapes from "The contract between the parts" in the spec. The phone's own timer uses
  * the same ones, so every question looks and works the same wherever it came from.
  *
  * Kinds, options and alerts stay strings: a value this version doesn't know must not crash it.
@@ -86,39 +85,27 @@ object QuestionOrNull : OrNull<Question>(Question.serializer())
 object SessionOrNull : OrNull<Session>(Session.serializer())
 
 object Kind {
-    const val HOW_LONG = "how_long"
-    const val PICK_CHORE = "pick_chore"
-    const val TIME_UP = "time_up"
     const val NUDGE = "nudge"
     const val BLOCKED_BY = "blocked_by"
     const val AFTER_BLOCKER = "after_blocker"
     const val TINY_TASK = "tiny_task"
     const val IN_PROGRESS = "in_progress"
-    const val MORNING = "morning"
     const val WORKFLOW = "workflow"
-    const val DEADLINE = "deadline"
     const val TIMER = "timer"
-    const val BRIEF = "brief"
     const val NOTICE = "notice"
 
     /**
      * What this version tells the assistant it can show. A reminder of another kind comes all the
      * same, with its own text and buttons.
      */
-    val SHOWN = listOf(
-        HOW_LONG, PICK_CHORE, TIME_UP, NUDGE, BLOCKED_BY, AFTER_BLOCKER, TINY_TASK, IN_PROGRESS, MORNING,
-        WORKFLOW, DEADLINE, TIMER, BRIEF, NOTICE
-    )
+    val SHOWN = listOf(NUDGE, BLOCKED_BY, AFTER_BLOCKER, TINY_TASK, IN_PROGRESS, WORKFLOW, TIMER, NOTICE)
 }
 
 object Opt {
-    const val NO_PLAN = "no_plan"
-    const val WORKING = "working"
-    const val TASK = "task"
     const val DOING = "doing"
     const val SNOOZE = "snooze"
     const val NOT_THIS = "not_this"
-    const val STOPPED = "stopped"
+    const val ANOTHER = "another"
     const val SHOWER = "shower"
     const val HUNGRY = "hungry"
     const val TIRED = "tired"
@@ -126,29 +113,15 @@ object Opt {
     const val NOT_TODAY = "not_today"
     const val OUT = "out"
     const val NOW = "now"
-    const val NO = "no"
     const val COMPLETED = "completed"
     const val STOP = "stop"
     const val RUNNING = "running"
-    const val DONE = "done"
-    const val MOVE = "move"
-    const val UNDO = "undo"
-    const val KEEP = "keep"
-    const val BUMP = "bump"
     /** On every question. It closes it, and says nothing about the chore. */
     const val DISMISS = "dismiss"
 }
 
-object SessionState {
-    const val PLAYING = "playing"
-    /** The game was closed. It may come back within 10 minutes. */
-    const val CLOSED = "closed"
-    /** You're doing the chore. */
-    const val PAUSED = "paused"
-}
-
+/** One that this version doesn't know, like an older assistant's "ring", counts as normal. */
 object Alert {
-    const val RING = "ring"
     const val NORMAL = "normal"
     const val SILENT = "silent"
 }
@@ -194,17 +167,6 @@ fun Task.isSame(other: Task) = gid == other.gid && pick?.subtask == other.pick?.
 /** The day it was first due, if that's before [today], or null when it isn't late. */
 fun Task.lateSince(today: String): String? = listOfNotNull(firstDueOn, dueOn).minOrNull()?.takeIf { it < today }
 
-/** Something the start of the day did to a task: finished it, or bumped it to today. */
-@Serializable
-data class Change(
-    val id: String,
-    val kind: String,
-    val taskGid: String,
-    val name: String,
-    val from: String? = null,
-    val to: String? = null
-)
-
 /** Anything the app asks or tells you, with the buttons to answer it in [options]. A plain message is one too, with just a Dismiss button. */
 @Serializable
 data class Question(
@@ -216,9 +178,7 @@ data class Question(
     val text: String,
     @Serializable(with = ReadableList::class) val options: List<Option> = emptyList(),
     @Serializable(with = ReadableList::class) val tasks: List<Task> = emptyList(),
-    @Serializable(with = ReadableList::class) val changes: List<Change> = emptyList(),
     val allowText: Boolean = false,
-    val reasons: List<String> = emptyList(),
     val createdAt: Time? = null,
     val expiresAt: Time? = null
 )
@@ -230,35 +190,15 @@ data class Answer(
     val taskGid: String? = null,
     /** The picked part of a task, since one task can be listed once for each subtask. */
     val subtask: String? = null,
-    val taskGids: List<String> = emptyList(),
-    val changeIds: List<String> = emptyList(),
     val text: String? = null,
     val answeredAt: Time
 )
 
-/** A game or a video, as the assistant sees it. The times are null until there's a plan. */
+/** The game you're playing or the video you're watching right now, as the assistant sees it. */
 @Serializable
-data class Session(
-    val id: String,
-    val kind: String,
-    val state: String,
-    val startedAt: Time? = null,
-    val headsUpAt: Time? = null,
-    val ringAt: Time? = null,
-    val ringQuestionId: String? = null,
-    val chore: SessionChore? = null,
-    val snoozesLeft: Int = 0
-) {
+data class Session(val id: String, val kind: String, val state: String, val startedAt: Time? = null) {
     val isVideo get() = kind == "video"
-
-    /** How long before the ring the heads-up comes. */
-    val headsUpMinutes: Int?
-        get() = if (headsUpAt == null || ringAt == null) null else Duration.between(headsUpAt, ringAt).toMinutes().toInt()
 }
-
-/** [gid] is null for a chore you typed. */
-@Serializable
-data class SessionChore(val gid: String? = null, val name: String)
 
 @Serializable
 data class Current(
@@ -283,7 +223,7 @@ data class ErrorDetail(val code: String, val message: String = "")
 /**
  * What's open and due by [day], the assistant's date. The app never works out "today" itself.
  * [tasks] can be suggested. [others] are only there to be completed, like a blocked task or one
- * with no estimate, so a break never asks for them. [adding] is what you added that Asana doesn't
+ * with no estimate, so they are never suggested. [adding] is what you added that Asana doesn't
  * have yet, and [refused] what it won't have. An older assistant leaves all three out.
  */
 @Serializable
