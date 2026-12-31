@@ -4,8 +4,6 @@ import android.Manifest
 import android.app.Activity
 import android.graphics.Bitmap
 import android.graphics.Canvas
-import android.media.AudioManager
-import android.provider.Settings
 import android.view.View
 import android.widget.TextView
 import androidx.test.core.app.ActivityScenario
@@ -21,8 +19,6 @@ import com.tealamore.nudge.contract.HouseTimer
 import com.tealamore.nudge.contract.Pick
 import com.tealamore.nudge.contract.Question
 import com.tealamore.nudge.contract.Session
-import com.tealamore.nudge.contract.SessionChore
-import com.tealamore.nudge.contract.SessionState
 import com.tealamore.nudge.contract.Task
 import com.tealamore.nudge.contract.Workflow
 import com.tealamore.nudge.phone.FakeFence
@@ -41,7 +37,6 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
-import org.robolectric.shadows.ShadowAlarmManager
 import org.robolectric.shadows.ShadowLooper
 import java.io.File
 import java.time.Instant
@@ -65,10 +60,6 @@ class ConnectedScreensTest {
     @Before
     fun setUp() {
         shadowOf(app).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
-        // The way a phone comes: nothing in the way of a ring.
-        ShadowAlarmManager.setCanScheduleExactAlarms(true)
-        app.getSystemService(AudioManager::class.java).setStreamVolume(AudioManager.STREAM_ALARM, 5, 0)
-        Settings.System.putString(app.contentResolver, Settings.System.ALARM_ALERT, "content://media/alarm/1")
         fake.undoUntil = Instant.now().plusSeconds(30).toString()
         app.sealer = TestSealer()
         app.pushAddress = FakePushAddress()
@@ -105,10 +96,7 @@ class ConnectedScreensTest {
         fake.workflows += Workflow("7", "laundry", "Washing", Instant.now().plusSeconds(1800))
         fake.timers["t1"] = HouseTimer("t1", "Water the plants", Instant.now().plusSeconds(600))
         fake.questions["nudge"] = recorded.first { it.kind == "nudge" }
-        fake.session = Session(
-            "s1", "game", SessionState.PLAYING, startedAt = Instant.now(), headsUpAt = Instant.now().plusSeconds(3000),
-            ringAt = Instant.now().plusSeconds(3600), ringQuestionId = "ring-1", chore = SessionChore("101", "Laundry"), snoozesLeft = 2
-        )
+        fake.session = Session("s1", "game", "playing", startedAt = Instant.now())
         app.nudge.sync()
         eventually { assistant.session != null && assistant.activity.timers.isNotEmpty() }
         ActivityScenario.launch(MainActivity::class.java).use { screen ->
@@ -129,7 +117,7 @@ class ConnectedScreensTest {
         connect()
         fake.questions["over"] = recorded.first { it.kind == "notice" }
         ActivityScenario.launch(HouseActivity::class.java).use { screen ->
-            eventually { screen.reads().any { it.startsWith("Nudges today") } }
+            eventually { screen.reads().any { it.startsWith("Times it told you") } }
             screen.save("whole-assistant")
         }
         ActivityScenario.launch(SettingsActivity::class.java).use { it.save("whole-settings") }

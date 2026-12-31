@@ -4,10 +4,8 @@
     <!-- To reach your assistant, and nothing else. -->
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
-    <!-- Granted at install, because ringing on time is what this app is for. -->
+    <!-- Granted at install. The notification while you play comes on time, also with the phone asleep. -->
     <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
-    <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
-    <uses-permission android:name="android.permission.VIBRATE" />
     <!-- Sets the alarm again after a restart. -->
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <!-- To know whether you're home, once you've said where that is in Settings. The place never leaves the phone. -->

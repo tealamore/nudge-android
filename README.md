@@ -1,20 +1,16 @@
 # Nudge
 
-Gets you to pause a game for one chore, and asks what's in the way when you can't. An Android app for one person, built for a Pixel 7a. It works on Android 13 and later.
+Tells you once, 30 minutes into a game, to pause it for a chore. An Android app for one person, built for a Pixel 7a. It works on Android 13 and later.
 
 ## What it does
 
-1. Tap **I'm starting to play** and pick how long, then which chore.
-2. Ten minutes before time is up, a silent note says to find a place to save.
-3. When time is up it rings like an alarm, even with the phone locked and asleep: **Doing it**, **Snooze** (15 minutes, then 5), **Not this**, or **I've stopped playing**.
-   After 3 rings in a row with no answer it stops, or after 1 in quiet hours or while you rest.
-4. **Not this** asks what's blocking you:
-   - **I want to shower** or **Another chore first**: do that, then it asks when to do the first chore.
-   - **I'm hungry**: quiet for 30 minutes.
-   - **I'm tired**: nothing else rings this session.
-   - **Not today**: the chore comes back tomorrow, and it checks in after 90 minutes.
+1. Tap **I'm starting to play**. It asks nothing.
+2. 30 minutes later you get one ordinary notification with a chore from your list: **Doing it** or **Dismiss**. It comes with the phone locked and asleep too, and it never rings.
+3. That's all. Nothing comes after it, whatever you do with it, until you tap **I'm starting to play** again.
 
-A chore that runs by itself, like laundry, is suggested first. Every number is in **Settings**, along with an example of each question.
+If you've stopped before then, tap **I've stopped playing** and it doesn't come. It's also left out in your assistant's quiet hours, during a rest, and while you're doing a chore.
+
+A chore that runs by itself, like laundry, is suggested first. The numbers are in **Settings**, along with an example of each question.
 
 ## Install it on your phone
 
@@ -39,13 +35,13 @@ Everything here is yours to do, because it uses your key, your accounts and your
 7. **Open the file** and allow your browser to install apps when Android asks. Google may offer to scan it first, because it isn't from the Play Store.
 8. **Open Nudge** and allow notifications. If it shows anything in red at the top, tap **Fix** beside it.
 
-It works by itself now: add a chore, which stays on this phone, tap **I'm starting to play**, and it rings.
+It works by itself now: add a chore, which stays on this phone, tap **I'm starting to play**, and you hear from it 30 minutes later.
 
 Every merge makes a new release, and it installs over the last one. **Pre-release** means that it hasn't been through the nightly test on an emulator yet. The **Run** button in Android Studio signs with another key, so don't use it on your phone. If you did, remove that copy first. Its chores go with it.
 
 Whatever is merged into `main` is signed with your key and installed like your own code. So before you merge something from a person you don't know, read all of it, and think of this too before you let someone else push here.
 
-While the phone is locked, nothing names a chore unless you allow it in the app's settings. If your phone shows notifications in full on its lock screen, the app's say only "Time for a break" or "Time for a check-in", also while you use the phone. Hide sensitive notifications in the phone's own lock screen settings, and they show the whole question once it's unlocked.
+While the phone is locked, nothing names a chore unless you allow it in the app's settings. If your phone shows notifications in full on its lock screen, the app's say only "Time for a check-in", also while you use the phone. Hide sensitive notifications in the phone's own lock screen settings, and they show the whole question once it's unlocked.
 
 ## Connect it to your assistant
 
@@ -66,17 +62,19 @@ Yours to do, with the assistant already running on the PC:
 
 7. **On the phone,** open **Settings** in Nudge, type the address and the key, and tap **Save**. The main screen says when it's connected, or what's still in the way. To avoid typing the key, save it in your password manager and paste it.
 
-If the assistant moves to a server, only the address changes. With no way to reach it, the app saves your answers and what you add, and sends them in order once it's back. A break it planned for a game still rings, because the phone has an alarm of its own for that.
+If the assistant moves to a server, only the address changes. With no way to reach it, the app saves your answers and what you add, and sends them in order once it's back.
 
-Your chores for the day then come from the assistant. **Start** says that you're doing one, so nothing else nudges you meanwhile, and it turns into **Done**. If you take much longer than planned, your assistant asks whether you're still on it. The **✓** beside it is for one you've done already. Either way there's an **Undo** for 30 seconds before Asana hears about it. Blocked tasks can only be completed. They and ones with no time estimate are on the list too, but a break never asks for one.
+Your chores for the day then come from the assistant. **Start** says that you're doing one, so nothing suggests something else meanwhile, and it turns into **Done**. If you take much longer than planned, your assistant asks whether you're still on it. The **✓** beside it is for one you've done already. Either way there's an **Undo** for 30 seconds before Asana hears about it. Blocked tasks can only be completed. They and ones with no time estimate are on the list too, but are never suggested.
 
-What you add in the app goes to Asana too, due on the day it gets there. Until then it says "not in Asana yet". With no minutes, it's on your list but a break never asks for it. To change or delete it, tap it and do that in Asana. Chores you added before connecting stay under **Only on this phone**, and come back the next day as before. If your assistant can't add something, because it's an older version or Asana refuses, the app says so and keeps it there. If you take the address out, what still waits moves there too.
+What you add in the app goes to Asana too, due on the day it gets there. Until then it says "not in Asana yet". With no minutes, it's on your list but is never suggested. To change or delete it, tap it and do that in Asana. Chores you added before connecting stay under **Only on this phone**, and come back the next day as before. If your assistant can't add something, because it's an older version or Asana refuses, the app says so and keeps it there. If you take the address out, what still waits moves there too.
 
-The reminders come through the app too: moving laundry along, deadlines, timers, the morning list and plain messages. Each is a notification of its own, with its own buttons. **Start laundry** and **Set a timer** are on the main screen, and what's running shows there with the time it's due. **Update** beside a load says what you did with it, without waiting for its reminder. A new load can start as soon as the washer is free, also while the last one is in the dryer or waits to be put away. A task opens in Asana when you tap it.
+Your assistant sees by itself when you play or watch YouTube on the PC. It then sends the one notification after 30 minutes, and the phone's own timer stays out of it.
 
-**I'm free** asks for something that fits right now. **Your assistant** at the top opens its own switches: rest, quiet hours, what decides on a nudge, its status, and the last 50 messages. Pull the main screen down to copy Asana again.
+Its other notifications come through the app too: moving laundry along, your timers, messages when something is wrong, and "Still on it?" when a chore takes long. Each is a notification of its own, with its own buttons. **Start laundry** and **Set a timer** are on the main screen, and what's running shows there with the time it's due. **Update** beside a load says what you did with it, without waiting for its reminder. A new load can start as soon as the washer is free, also while the last one is in the dryer or waits to be put away. A task opens in Asana when you tap it.
 
-**Dismiss** is on every question. It closes it without an answer: nothing counts as done, moved or turned down, and nothing else is asked in its place. The task stays on your list. Laundry stays where it was, and your assistant reminds you once more 2 hours later. In a game, the next break is 90 minutes away. Dismiss the app's own "How long will you play?", without the assistant, and nothing rings for that game.
+**I'm free** asks for something that fits right now. **Your assistant** at the top opens its own switches: rest, quiet hours, what picks your suggestions, its status, and the last 50 messages. Pull the main screen down to copy Asana again.
+
+**Dismiss** is on every question. It closes it without an answer: nothing counts as done, moved or turned down, and nothing else is asked in its place. The task stays on your list. Laundry stays where it was, and your assistant reminds you once more 2 hours later.
 
 ### Home
 
@@ -92,11 +90,11 @@ Your assistant hears "home" or "out", since when, and nothing more. **Forget whe
 
 ### Updates
 
-The app looks for a new version once a day and when you open it, and installs it from your assistant. It waits while a break is ringing or due within 15 minutes, and while you're using the app. Android may ask you to allow Nudge as a source of apps the first time, and shows a silent notification when it needs a tap. **Pause updates**, under **Your assistant**, holds everything where it is.
+The app looks for a new version once a day and when you open it, and installs it from your assistant. It waits when the notification while you play is due within 5 minutes, and while you're using the app. Android may ask you to allow Nudge as a source of apps the first time, and shows a silent notification when it needs a tap. **Pause updates**, under **Your assistant**, holds everything where it is.
 
 ### Pushes
 
-Your list, **Start** and **Done**, laundry, timers and **I'm free** work without this. For the assistant to ask or remind you by itself, it has to be able to wake your phone. Until then it doesn't nudge you, ask how long you'll play or watch, or send the morning list, and its reminders wait in the app until you open it. The app's own break timer still rings.
+Your list, **Start** and **Done**, laundry, timers and **I'm free** work without this. For the assistant to ask or remind you by itself, it has to be able to wake your phone. Until then its notifications wait in the app until you open it, and it says nothing while you play or watch. The phone's own timer still works.
 
 These are yours too, because the project belongs to your Google account:
 
@@ -113,17 +111,17 @@ A push only says that there's something new. What it is comes straight from the 
 | Folder | What's in it |
 | :--- | :--- |
 | `contract` | The shapes of questions and answers, from the spec's contract. |
-| `breaks` | The break timer's rules. No clock and no Android, so whole sessions can be tested in a moment. |
+| `breaks` | The phone's own timer's rules. No clock and no Android, so whole sessions can be tested in a moment. |
 | `assistant` | The calls to the assistant, and what still has to be sent to it. No Android. |
 | `data` | Settings, and saving things as files. |
 | `phone` | Alarms, notifications and what happens after a restart. |
 | `ui` | The four screens: main, question, settings and the assistant's switches. |
 
-The ring uses `setAlarmClock()`, the way a clock app does. The sound comes from the notification itself, so it keeps ringing even if Android stops the app.
+The phone's own timer uses `setExactAndAllowWhileIdle()`, which also works while the phone is in deep sleep. When it's due, the app first asks your assistant whether it sees you play, for 4 seconds at most, because then the assistant tells you itself.
 
 A push isn't trusted with anything: whatever it says, the app asks the assistant what's current. So a late push can't bring back an old question.
 
-**Limits:** after a restart, Android starts the app only once the phone has been unlocked, so a break can't ring before that. A ring more than 5 minutes late, because the phone was off, is dropped.
+**Limits:** after a restart, Android starts the app only once the phone has been unlocked, so the notification can't come before that. One that's more than 15 minutes late, because the phone was off, is dropped.
 
 ## Security
 

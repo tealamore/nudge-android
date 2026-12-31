@@ -24,8 +24,7 @@ import uuid
 from datetime import date, datetime, timedelta, timezone
 
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "app", "src", "test", "resources", "assistant_replies.json")
-KINDS = ["how_long", "pick_chore", "time_up", "nudge", "blocked_by", "after_blocker", "tiny_task", "in_progress",
-         "morning", "workflow", "deadline", "timer", "brief", "notice"]
+KINDS = ["nudge", "blocked_by", "after_blocker", "tiny_task", "in_progress", "workflow", "timer", "notice"]
 
 
 class Assistant:
@@ -33,6 +32,7 @@ class Assistant:
         self.address, self.keys = address, keys
         self.replies = []
         self.seen = {}   # the first open question of each kind
+        self.runs, self.reports = {}, 0   # what the PC has said about a game or video
 
     def send(self, method, path, body=None, key="app"):
         request = urllib.request.Request(self.address + path, method=method,
@@ -70,7 +70,29 @@ def text(moment):
 def answer(it, question, option, **more):
     return it.record("POST /v1/questions/{id}/answer", "POST", f"/v1/questions/{question['id']}/answer",
                      {"answer_id": str(uuid.uuid4()), "option": option, "task_gid": None, "subtask": None,
-                      "task_gids": [], "change_ids": [], "text": None, "answered_at": text(it.now()), **more})
+                      "text": None, "answered_at": text(it.now()), **more})
+
+
+def play(it, words, minutes, front, playing=()):
+    """The PC says every minute what's on it. Returns the question that starts with these words, or None if none comes."""
+    run, since = it.runs.setdefault(json.dumps(front), (str(uuid.uuid4()), it.now()))
+    before = None
+    for _ in range(minutes):
+        it.reports += 1
+        status, reply = it.send("POST", "/v1/state", {
+            "run_id": run, "seq": it.reports, "sent_at": text(it.now()), "front": {**front, "since": text(since)},
+            "playing": [{**tab, "since": text(since)} for tab in playing], "idle_seconds": 0}, key="watcher")
+        assert status == 200, reply
+        status, current = it.send("GET", "/v1/current")
+        now = (current["session"] and current["session"]["id"], current["question"] and current["question"]["id"])
+        if now != before:   # only what's new
+            it.replies.append({"call": "GET /v1/current", "status": status, "reply": current})
+            before = now
+        for asked in it.send("GET", "/v1/questions?status=open")[1]["questions"]:
+            if asked["text"].startswith(words):
+                return asked
+        it.later(1)
+    return None
 
 
 def make_build(folder):
@@ -169,41 +191,17 @@ def main():
     it.record("GET /v1/questions/{id}", "GET", f"/v1/questions/{still['id']}")
     answer(it, answer(it, still, "going")["question"], "stop")
 
-    # A game, from "How long?" to the ring and what's in the way.
-    run, since = str(uuid.uuid4()), it.now()
+    # Not now, because a shower comes first. Then it asks about the chore again.
+    free = it.record("POST /v1/free", "POST", "/v1/free", {})["question"]
+    shower = answer(it, answer(it, free, "not_this")["question"], "shower")["question"]
+    answer(it, answer(it, answer(it, shower, "done")["question"], "now")["question"], "stop")
+    it.later(60)
 
-    def playing(seq):
-        status, reply = it.send("POST", "/v1/state", {
-            "run_id": run, "seq": seq, "sent_at": text(it.now()),
-            "front": {"kind": "game", "name": "A game", "since": text(since)}}, key="watcher")
-        assert status == 200, reply
-
-    playing(1)
-    it.later(0.5)
-    playing(2)
-    before, following, answered = None, None, set()
-    for step in range(3, 200):
-        status, current = it.send("GET", "/v1/current")
-        now = (current["session"] and current["session"]["state"], current["question"] and current["question"]["id"])
-        if now != before:   # only what's new
-            it.replies.append({"call": "GET /v1/current", "status": status, "reply": current})
-            before = now
-        asked = following or current["question"]   # a reminder can hide a quiet one
-        following = None
-        if asked and asked["session_id"]:
-            option, more = {"how_long": "60", "time_up": "not_this", "blocked_by": "shower", "in_progress": "done",
-                            "after_blocker": "now"}.get(asked["kind"], "ok"), {}
-            if asked["kind"] == "pick_chore":
-                option, more = "task", {"task_gid": asked["tasks"][0]["gid"], "subtask": asked["tasks"][0]["pick"]["subtask"]}
-            if asked["kind"] == "in_progress" and "in_progress" in answered and "after_blocker" in answered:
-                option = "completed"
-            if asked["kind"] == "how_long" and answered:
-                break
-            answered.add(asked["kind"])
-            following = answer(it, asked, option, **more)["question"]
-            continue
-        it.later(1)
-        playing(step)
+    # 30 minutes into a game it says so, once.
+    front = {"kind": "game", "name": "A game"}
+    told = play(it, "You've been playing for 30 minutes.", 40, front=front)
+    answer(it, answer(it, told, "doing")["question"], "stop")
+    assert play(it, "You've been playing", 40, front=front) is None, "It said so twice."
 
     it.later(30)   # the game is over
     # Too tired, so it offers something tiny.
@@ -228,19 +226,11 @@ def main():
     it.send("GET", "/v1/questions?status=open")
     it.send("PUT", "/_dev/asana", {"status": 200}, key=None)
 
-    # A day and a half with far too much to do, for the kinds that come at their own time.
-    day = (it.now() + timedelta(days=1)).date().isoformat()
-    it.send("PUT", "/_dev/asana", {"tasks": [
-        {"gid": str(100 + n), "name": f"Big job {n} (180)", "due_on": day} for n in range(6)]
-        + [{"gid": "95", "name": "Return the library books (20)", "due_on": day, "due_at": f"{day}T21:00:00.000Z"}]}, key=None)
-    seen, asked = it.seen, False
-    for _ in range(80):
+    # The rest of the laundry, which comes at its own time.
+    seen = it.seen
+    for _ in range(8):
         it.later(30)
-        for question in it.send("GET", "/v1/questions?status=open")[1]["questions"]:
-            if question["kind"] == "morning" and not asked:
-                asked = True
-                if "move" in [option["id"] for option in question["options"]] and question["tasks"]:
-                    answer(it, question, "move", task_gids=[question["tasks"][0]["gid"]])
+        it.send("GET", "/v1/questions?status=open")
     listed = {q["kind"]: q for q in it.send("GET", "/v1/questions?status=recent")[1]["questions"]}
     # One of each kind is enough.
     it.replies.append({"call": "GET /v1/questions?status=open", "status": 200, "reply": {"questions": list(seen.values())}})
@@ -273,32 +263,12 @@ def main():
     kinds = sorted({*seen, *listed})
     it.replies = [reply for n, reply in enumerate(it.replies) if reply not in it.replies[:n]]
 
-    # A video in the tab you're in. After 15 minutes it asks, and you say that you're working. It asks
-    # again after an hour, and then you say how long. These stay in order, repeats included.
+    # A video in the tab you're in. These stay in order, repeats included.
     it.later(((19 - it.now().hour) % 24) * 60)   # the middle of the day in New York
-    run, since = str(uuid.uuid4()), it.now()
-
-    def watching(seq):
-        status, reply = it.send("POST", "/v1/state", {
-            "run_id": run, "seq": seq, "sent_at": text(it.now()),
-            "front": {"kind": "browser", "site": "youtube.com", "since": text(since)},
-            "playing": [{"site": "youtube.com", "in_front": True, "since": text(since)}],
-            "idle_seconds": round((it.now() - since).total_seconds())}, key="watcher")
-        assert status == 200, reply
-
-    answers = ["working", "60"]
-    for seq in range(1, 120):
-        watching(seq)
-        status, current = it.send("GET", "/v1/current")
-        asked = current["question"]
-        if asked and asked["kind"] == "how_long":
-            it.replies.append({"call": "GET /v1/current", "status": status, "reply": current})
-            answer(it, asked, answers.pop(0))
-            it.record("GET /v1/current", "GET", "/v1/current")
-            if not answers:
-                break
-        it.later(1)
-    assert not answers, "The video wasn't asked about twice."
+    told = play(it, "You've been watching for 30 minutes.", 40, front={"kind": "browser", "site": "youtube.com"},
+                playing=[{"site": "youtube.com", "in_front": True}])
+    answer(it, told, "dismiss" if told["kind"] == "nudge" else "ok")
+    it.record("GET /v1/current", "GET", "/v1/current")
     with open(OUT, "w") as file:
         json.dump({"recorded_from": sys.argv[3], "replies": it.replies}, file, indent=1)
         file.write("\n")

@@ -38,7 +38,7 @@ class JsonFileTest {
 
     @Test
     fun `a field from a newer version is skipped`() {
-        val file = folder.newFile("breaks.json").apply { writeText("""{"note":"hi","new_thing":1}""") }
-        assertEquals("hi", open(file).read().note)
+        val file = folder.newFile("breaks.json").apply { writeText("""{"chores":[{"id":"1","name":"Gym"}],"new_thing":1}""") }
+        assertEquals("Gym", open(file).read().chores.single().name)
     }
 }

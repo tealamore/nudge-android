@@ -2,28 +2,14 @@
 <resources>
     <string name="app_name">Nudge</string>
 
-    <string name="channel_ring">Time\'s up (rings)</string>
     <string name="channel_question">Questions</string>
     <string name="channel_in_view">Questions while you\'re in the app</string>
     <string name="channel_silent">Silent notes</string>
-    <string name="time_for_a_break">Time for a break</string>
     <string name="time_for_a_check_in">Time for a check-in</string>
-    <string name="open_for_note">Open Nudge for a note</string>
 
-    <string name="nothing_planned">No break planned</string>
-    <string name="next_break">Next break at %1$s</string>
-    <string name="next_break_for">Next break at %1$s: %2$s</string>
-    <string name="on_a_break">On a break</string>
-    <string name="on_a_break_for">On a break: %1$s</string>
+    <string name="break_at">You\'ll hear from Nudge once, at %1$s</string>
     <string name="playing">You\'re playing</string>
     <string name="watching">You\'re watching a video</string>
-    <string name="game_closed">Game closed</string>
-    <string name="video_stopped">Video stopped</string>
-    <string name="nobody_answered">Nobody answered, so it stopped ringing.</string>
-    <plurals name="minutes_left">
-        <item quantity="one">%d minute left, find a place to save.</item>
-        <item quantity="other">%d minutes left, find a place to save.</item>
-    </plurals>
     <string name="start_playing">I\'m starting to play</string>
     <string name="stopped_playing">I\'ve stopped playing</string>
     <string name="answer">Answer</string>
@@ -43,12 +29,7 @@
     <string name="settings">Settings</string>
     <string name="fix">Fix</string>
 
-    <string name="problem_notifications">Notifications are off, so breaks can\'t ring.</string>
-    <string name="problem_ring_channel">\"Time\'s up\" notifications are turned down, so breaks may not ring.</string>
-    <string name="problem_alarms">Alarms are off for this app, so breaks may ring late.</string>
-    <string name="problem_full_screen">Full-screen alerts are off. Breaks still ring, but only as a notification.</string>
-    <string name="problem_sound">Your phone\'s alarm sound is set to none, so breaks won\'t make a sound.</string>
-    <string name="problem_volume">Your alarm volume is at zero, so breaks won\'t make a sound.</string>
+    <string name="problem_notifications">Notifications are off, so Nudge can\'t reach you.</string>
 
     <string name="problem_home">Nudge can\'t tell whether you\'re home. Under Permissions, set Location to Allow all the time, with Use precise location on.</string>
     <string name="problem_location">Nudge can\'t tell whether you\'re home. Turn on Location, and Location Accuracy under Location services.</string>
@@ -60,12 +41,7 @@
     <string name="pick_or_type">Which one has to come first?</string>
     <string name="back">Back</string>
     <string name="unlock">Unlock to see what</string>
-    <string name="why_this_one">Why this one?</string>
     <string name="undo">Undo</string>
-    <string name="change_finished">%1$s: finished</string>
-    <string name="change_bumped">%1$s: moved to today</string>
-    <string name="or_pick_others">Or pick others</string>
-    <string name="pick_tasks_first">Tick at least one task first</string>
     <string name="example_answer">Example only. You tapped: %1$s</string>
     <string name="question_over">That question is over.</string>
 
@@ -85,7 +61,7 @@
     <string name="not_accepted_yet">Your assistant doesn\'t accept this app yet. The main screen says why.</string>
     <string name="link_key_refused">Your assistant didn\'t accept the key. Check it in Settings.</string>
 
-    <string name="link_ok_no_pushes">Connected to your assistant. Pushes aren\'t set up in this build, so it can\'t nudge you, and its reminders wait here until you open the app.</string>
+    <string name="link_ok_no_pushes">Connected to your assistant. Pushes aren\'t set up in this build, so its reminders wait here until you open the app.</string>
     <string name="today">Today</string>
     <string name="no_tasks">Nothing left on today\'s list.</string>
     <string name="complete">Complete</string>
@@ -148,18 +124,18 @@
     <string name="rest_2_hours">Rest for 2 hours</string>
     <string name="rest_tonight">Rest for tonight</string>
     <string name="rest_end">End rest</string>
-    <string name="resting_until">Resting until %1$s. No nudges until then.</string>
+    <string name="resting_until">Resting until %1$s. You won\'t be told to take a break until then.</string>
     <string name="not_resting">Not resting</string>
     <string name="quiet_hours">Quiet hours</string>
     <string name="quiet_hours_note">Clock times at home. Timers you set still go off.</string>
     <string name="quiet_from">From %1$s</string>
     <string name="quiet_until">Until %1$s</string>
-    <string name="who_decides">What decides on a nudge</string>
+    <string name="who_decides">What picks your suggestions</string>
     <string name="engine_rules">Simple rules</string>
     <string name="engine_shadow">Simple rules, while it learns</string>
     <string name="engine_learned">What it has learned</string>
     <string name="status">Status</string>
-    <string name="status_nudges">Nudges today: %1$d</string>
+    <string name="status_nudges">Times it told you to take a break today: %1$d</string>
     <string name="status_quiet">Quiet hours right now</string>
     <string name="status_asana">Asana last copied: %1$s</string>
     <string name="status_asana_never">Asana hasn\'t been copied yet</string>
@@ -216,8 +192,8 @@
     <string name="next">Next</string>
     <string name="open_settings">Open settings</string>
 
-    <string name="break_timer">Break timer</string>
-    <string name="in_minutes">For breaks that this phone plans by itself. All in minutes.</string>
+    <string name="break_timer">When you tap I\'m starting to play</string>
+    <string name="in_minutes">For games that your assistant doesn\'t see, like on a console. In minutes.</string>
     <string name="lock_screen">Lock screen</string>
     <string name="show_on_lock_screen">Show chore names while the phone is locked</string>
     <string name="lock_screen_note">Your phone shows notifications in full while it\'s locked, so Nudge\'s don\'t name anything. To see names in them while you use the phone, hide sensitive notifications in its lock screen settings.</string>
@@ -227,27 +203,16 @@
     <string name="saved">Saved</string>
     <string name="not_a_number">Type a number from %1$d to %2$d</string>
 
-    <string name="set_short">Shorter play length</string>
-    <string name="set_long">Longer play length</string>
-    <string name="set_check_in">Check-in with no plan, or after Not today</string>
-    <string name="set_heads_up">Warning before time is up</string>
-    <string name="set_snooze_1">First snooze</string>
-    <string name="set_snooze_2">Second snooze</string>
-    <string name="set_ring">Longest ring</string>
-    <string name="set_ring_again">Ring again once the snoozes run out</string>
-    <string name="set_hungry">Quiet after I\'m hungry</string>
-    <string name="set_forgotten">Clear \"Paused for\" if you never tap it</string>
-    <string name="set_same_session">Wait for an answer after a chore</string>
-    <string name="set_tiny">Longest tiny task</string>
-    <string name="set_day_start">Hour when done and put-off chores come back (0 to 23)</string>
+    <string name="set_play">One notification after</string>
+    <string name="set_forgotten">Clear \"Doing\" if you never tap it</string>
+    <string name="set_day_start">Hour when done chores come back (0 to 23)</string>
 
-    <string name="example_how_long">How long?</string>
-    <string name="example_pick_chore">Which chore?</string>
-    <string name="example_time_up">Time\'s up</string>
     <string name="example_blocked_by">What\'s blocking you?</string>
     <string name="example_after_blocker">After a shower</string>
     <string name="example_tiny_task">Tiny task</string>
-    <string name="example_in_progress">Paused for</string>
-    <string name="example_nudge">Nothing crossed off</string>
-    <string name="example_morning">An overfull day</string>
+    <string name="example_in_progress">Still on it?</string>
+    <string name="example_nudge">While you play or watch</string>
+    <string name="example_workflow">Laundry</string>
+    <string name="example_timer">Timer</string>
+    <string name="example_notice">A problem</string>
 </resources>

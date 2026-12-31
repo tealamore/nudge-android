@@ -34,7 +34,6 @@ class ContractTest {
         assertNull(question.sessionId)
         assertEquals("study (30x2)", question.tasks.single().pick?.subtask)
         assertEquals("2026-12-23", question.tasks.single().firstDueOn)
-        assertEquals("1201", question.changes.single().taskGid)
         assertEquals(Instant.parse("2026-12-24T01:10:00Z"), question.createdAt)
     }
 
@@ -82,7 +81,6 @@ class ContractTest {
         )
         assertTrue(json, json.contains("\"answer_id\":\"a1\""))
         assertTrue(json, json.contains("\"task_gid\":null"))
-        assertTrue(json, json.contains("\"task_gids\":[]"))
         assertTrue(json, json.contains("\"answered_at\":\"2026-12-24T01:11:00Z\""))
     }
 }

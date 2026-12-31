@@ -12,7 +12,7 @@ import com.google.android.material.textfield.TextInputLayout
 import com.tealamore.nudge.NudgeApp
 import com.tealamore.nudge.R
 import com.tealamore.nudge.contract.Kind
-import com.tealamore.nudge.phone.AlarmReceiver
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -45,11 +45,11 @@ class ScreensTest {
         nudge.addChore("Mow the lawn", 45)
     }
 
-    private fun ring() {
+    /** 30 minutes into a game. */
+    private fun play() {
         nudge.startPlaying()
-        nudge.answer(nudge.state.value.question!!.id, "60")
-        now += Duration.ofMinutes(60)
-        AlarmReceiver().onReceive(app, android.content.Intent())
+        now += Duration.ofMinutes(30)
+        runBlocking { nudge.onAlarm()!!.join() }
     }
 
     private fun questionScreen() = ActivityScenario.launch<QuestionActivity>(
@@ -69,51 +69,36 @@ class ScreensTest {
     }
 
     @Test
-    fun `from the ring, through What's blocking you, to a shower`() {
-        ring()
+    fun `Doing it from the screen closes it and leaves the chore waiting for Done`() {
+        play()
         questionScreen().use { screen ->
-            assertTrue("Pause for this, then come back: Laundry" in screen.reads())
-            screen.tap("Not this")
-            assertEquals(Kind.BLOCKED_BY, nudge.state.value.question?.kind)
-            assertTrue("What's blocking you?" in screen.reads())
-            screen.tap("I want to shower")
-            assertEquals("Shower first. Then: Laundry", nudge.state.value.question?.text)
+            assertTrue("You've been playing for 30 minutes. Start laundry?" in screen.reads())
+            screen.tap("Doing it")
+            assertEquals("Doing: Laundry", nudge.state.value.question?.text)
+            assertEquals("Doing: Laundry", ShadowToast.getTextOfLatestToast())
+            screen.onActivity { assertTrue(it.isFinishing) }
         }
     }
 
     @Test
-    fun `another chore first can be picked from the list`() {
-        ring()
+    fun `Dismiss on the screen is the end of it`() {
+        play()
         questionScreen().use { screen ->
-            screen.tap("Not this")
-            screen.tap("Another chore first")
-            screen.tap("Mow the lawn, 45 min")
-            assertEquals("Mow the lawn first. Then: Laundry", nudge.state.value.question?.text)
+            screen.tap("Dismiss")
+            screen.onActivity { assertTrue(it.isFinishing) }
         }
+        assertNull(nudge.state.value.question)
+        assertNull(nudge.state.value.session)
     }
 
     @Test
-    fun `another chore first can be typed, and an empty one isn't taken`() {
-        ring()
-        questionScreen().use { screen ->
-            screen.tap("Not this")
-            screen.tap("Another chore first")
-            screen.tap("Use what I typed")
-            assertEquals(Kind.BLOCKED_BY, nudge.state.value.question?.kind)
-            screen.onActivity { it.findViewById<TextView>(R.id.typed).text = "Vacuum the litter room" }
-            screen.tap("Use what I typed")
-            assertEquals("Vacuum the litter room first. Then: Laundry", nudge.state.value.question?.text)
-        }
-    }
-
-    @Test
-    fun `a locked phone rings without saying which chore`() {
-        ring()
+    fun `a locked phone asks without saying which chore`() {
+        play()
         shadowOf(app.getSystemService(KeyguardManager::class.java)).setKeyguardLocked(true)
         questionScreen().use { screen ->
             val texts = screen.reads()
-            assertFalse(texts.any { "Laundry" in it })
-            assertTrue(texts.any { it.startsWith("Time for a break") })
+            assertFalse(texts.any { it.contains("laundry", ignoreCase = true) })
+            assertTrue(texts.any { it.startsWith("Time for a check-in") })
             assertTrue("Doing it" in texts)
             screen.tap("Doing it")
             assertEquals(Kind.IN_PROGRESS, nudge.state.value.question?.kind)
@@ -124,9 +109,9 @@ class ScreensTest {
     @Test
     fun `the lock screen shows the chore once you allow it`() {
         nudge.saveSettings(nudge.settings.copy(showOnLockScreen = true))
-        ring()
+        play()
         shadowOf(app.getSystemService(KeyguardManager::class.java)).setKeyguardLocked(true)
-        questionScreen().use { screen -> assertTrue(screen.reads().any { "Laundry" in it }) }
+        questionScreen().use { screen -> assertTrue(screen.reads().any { it.contains("laundry", ignoreCase = true) }) }
     }
 
     @Test
@@ -135,8 +120,8 @@ class ScreensTest {
         Examples.names.keys.forEach { kind ->
             ActivityScenario.launch<QuestionActivity>(QuestionActivity.example(app, kind)).use { screen ->
                 assertTrue(kind, Examples.of(kind)!!.text in screen.reads())
-                val last = Examples.of(kind)!!.options.last { it.id != "undo" }.label
-                if (kind != Kind.PICK_CHORE) screen.tap(last)
+                val last = Examples.of(kind)!!.options.last().label
+                screen.tap(last)
             }
         }
         assertEquals(before, nudge.state.value)
@@ -170,16 +155,17 @@ class ScreensTest {
     fun `the main button starts a session, then stops it`() {
         ActivityScenario.launch(MainActivity::class.java).use { screen ->
             screen.onActivity { it.findViewById<View>(R.id.mainButton).performClick() }
-            assertEquals(Kind.HOW_LONG, nudge.state.value.question?.kind)
-            nudge.answer(nudge.state.value.question!!.id, "60")
-            nudge.answer(nudge.state.value.question!!.id, "task", taskGid = nudge.openChores().first().id)
+            assertNull("nothing is asked", nudge.state.value.question)
             ShadowLooper.idleMainLooper()
             screen.onActivity {
                 val button = it.findViewById<TextView>(R.id.mainButton)
                 assertEquals("I've stopped playing", button.text.toString())
+                assertTrue(it.findViewById<TextView>(R.id.status).text.startsWith("You'll hear from Nudge once, at"))
                 button.performClick()
             }
-            assertEquals(null, nudge.state.value.session)
+            assertNull(nudge.state.value.session)
+            ShadowLooper.idleMainLooper()
+            screen.onActivity { assertFalse(it.findViewById<View>(R.id.status).isShown) }
         }
     }
 
@@ -190,10 +176,10 @@ class ScreensTest {
                 val fields = activity.window.decorView.all().filter { it.id == R.id.value }.map { it as TextView }
                 fields.first().text = "0"
                 activity.findViewById<View>(R.id.save).performClick()
-                assertEquals(60, nudge.settings.breaks.shortPlayMinutes)
+                assertEquals(30, nudge.settings.breaks.playMinutes)
                 fields.first().text = "45"
                 activity.findViewById<View>(R.id.save).performClick()
-                assertEquals(45, nudge.settings.breaks.shortPlayMinutes)
+                assertEquals(45, nudge.settings.breaks.playMinutes)
             }
         }
     }

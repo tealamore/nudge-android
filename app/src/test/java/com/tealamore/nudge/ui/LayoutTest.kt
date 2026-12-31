@@ -8,7 +8,6 @@ import androidx.test.core.app.ApplicationProvider
 import com.google.android.material.button.MaterialButton
 import com.tealamore.nudge.NudgeApp
 import com.tealamore.nudge.R
-import com.tealamore.nudge.contract.Opt
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -48,7 +47,7 @@ class LayoutTest {
                 val window = activity.window.decorView
                 val buttons = activity.findViewById<android.view.ViewGroup>(R.id.buttons).all()
                     .filterIsInstance<MaterialButton>()
-                val expected = Examples.of(kind)!!.options.filter { it.id != Opt.UNDO }.map { it.label }
+                val expected = Examples.of(kind)!!.options.map { it.label }
                 assertEquals(expected, buttons.map { it.text.toString() })
 
                 val dp = activity.resources.displayMetrics.density

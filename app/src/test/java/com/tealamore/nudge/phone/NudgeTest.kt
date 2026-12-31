@@ -6,13 +6,13 @@ import android.app.Notification
 import android.app.NotificationManager
 import android.content.Context
 import android.content.Intent
-import android.media.AudioAttributes
 import android.provider.Settings
 import androidx.test.core.app.ApplicationProvider
 import com.tealamore.nudge.NudgeApp
 import com.tealamore.nudge.assistant.TestSealer
 import com.tealamore.nudge.contract.Kind
 import com.tealamore.nudge.contract.Opt
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -45,21 +45,19 @@ class NudgeTest {
         shadowOf(app).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
         app.now = { now }
         hideSensitive(app, true)
-        Settings.System.putString(app.contentResolver, Settings.System.ALARM_ALERT, "content://media/alarm/1")
         nudge.addChore("Laundry", 10)
     }
 
     private fun pass(minutes: Long) {
         now += Duration.ofMinutes(minutes)
-        AlarmReceiver().onReceive(app, Intent(Alarms.RING))
+        runBlocking { nudge.onAlarm()?.join() }
     }
 
     private fun tap(option: String) = nudge.answer(nudge.state.value.question!!.id, option)
 
-    private fun playUntilRing() {
+    private fun playUntilTold() {
         nudge.startPlaying()
-        tap("60")
-        pass(60)
+        pass(30)
     }
 
     private fun shown(id: Int): Notification? = shadowOf(notifications).getNotification(id)
@@ -72,90 +70,101 @@ class NudgeTest {
     }
 
     @Test
-    fun `a plan sets the kind of alarm that rings in deep sleep`() {
+    fun `I'm starting to play shows nothing and sets one alarm, also for a phone that's asleep`() {
         nudge.startPlaying()
-        tap("60")
-        val clock = app.getSystemService(AlarmManager::class.java).nextAlarmClock
-        assertEquals((now + Duration.ofMinutes(60)).toEpochMilli(), clock.triggerTime)
-    }
-
-    @Test
-    fun `the ring repeats, plays as an alarm and opens over the lock screen`() {
-        playUntilRing()
-        val ring = shown(Notifications.QUESTION)!!
-        assertTrue(ring.flags and Notification.FLAG_INSISTENT != 0)
-        assertEquals(Notification.CATEGORY_ALARM, ring.category)
-        assertNotNull(ring.fullScreenIntent)
-        val channel = notifications.getNotificationChannel(ring.channelId)
-        assertEquals(AudioAttributes.USAGE_ALARM, channel.audioAttributes.usage)
-        assertEquals(NotificationManager.IMPORTANCE_HIGH, channel.importance)
-        assertEquals(listOf("Doing it", "Snooze 15 min", "Not this"), ring.actions.map { it.title })
-    }
-
-    @Test
-    fun `the heads-up is silent and goes away when it rings`() {
-        nudge.startPlaying()
-        tap("60")
-        pass(50)
-        val note = shown(Notifications.NOTE)!!
-        assertEquals(Notifications.SILENT_CHANNEL, note.channelId)
-        pass(10)
-        assertNull(shown(Notifications.NOTE))
-    }
-
-    @Test
-    fun `Snooze on the notification stops the ring and sets the next alarm`() {
-        playUntilRing()
-        shown(Notifications.QUESTION)!!.press("Snooze 15 min")
         assertNull(shown(Notifications.QUESTION))
-        val clock = app.getSystemService(AlarmManager::class.java).nextAlarmClock
-        assertEquals((now + Duration.ofMinutes(15)).toEpochMilli(), clock.triggerTime)
+        val alarm = alarms.scheduledAlarms.single()
+        assertEquals((now + Duration.ofMinutes(30)).toEpochMilli(), alarm.triggerAtMs)
+        assertTrue(alarm.isAllowWhileIdle)
+        assertNull("it isn't an alarm clock", app.getSystemService(AlarmManager::class.java).nextAlarmClock)
     }
 
     @Test
-    fun `a double tap and an old notification do nothing`() {
-        playUntilRing()
-        val ring = shown(Notifications.QUESTION)!!
-        ring.press("Snooze 15 min")
-        val after = nudge.state.value
-        ring.press("Snooze 15 min")
-        ring.press("Doing it")
-        assertEquals(after, nudge.state.value)
+    fun `30 minutes in it's an ordinary notification, not a ring`() {
+        playUntilTold()
+        val told = shown(Notifications.QUESTION)!!
+        assertEquals("You've been playing for 30 minutes. Start laundry?", told.title())
+        assertEquals(listOf("Doing it", "Dismiss"), told.actions.map { it.title })
+        assertEquals(Notifications.QUESTION_CHANNEL, told.channelId)
+        assertEquals(0, told.flags and Notification.FLAG_INSISTENT)
+        assertNull(told.fullScreenIntent)
+        assertNull(notifications.getNotificationChannel("ring"))
+        assertNull(nudge.state.value.session)
     }
 
     @Test
-    fun `stopping clears the alarms and the question`() {
-        playUntilRing()
-        nudge.stopPlaying()
+    fun `the alarm reaches the app through its receiver`() {
+        nudge.startPlaying()
+        now += Duration.ofMinutes(30)
+        AlarmReceiver().onReceive(app, Intent(Alarms.TICK))
+        val end = System.nanoTime() + Duration.ofSeconds(10).toNanos()
+        while (shown(Notifications.QUESTION) == null && System.nanoTime() < end) Thread.sleep(10)
+        assertNotNull(shown(Notifications.QUESTION))
+    }
+
+    @Test
+    fun `Dismiss is the end of it, with no other alarm`() {
+        playUntilTold()
+        shown(Notifications.QUESTION)!!.press("Dismiss")
         assertNull(shown(Notifications.QUESTION))
         assertTrue(alarms.scheduledAlarms.isEmpty())
     }
 
     @Test
+    fun `an alarm that goes off twice tells you once`() {
+        nudge.startPlaying()
+        now += Duration.ofMinutes(30)
+        val first = nudge.onAlarm()
+        val second = nudge.onAlarm()
+        runBlocking { first?.join(); second?.join() }
+        val told = nudge.state.value.question!!.id
+        pass(0)
+        assertEquals(told, nudge.state.value.question?.id)
+    }
+
+    @Test
+    fun `a double tap and an old notification do nothing`() {
+        playUntilTold()
+        val told = shown(Notifications.QUESTION)!!
+        told.press("Doing it")
+        val after = nudge.state.value
+        told.press("Doing it")
+        told.press("Dismiss")
+        assertEquals(after, nudge.state.value)
+    }
+
+    @Test
+    fun `stopping clears the alarm`() {
+        nudge.startPlaying()
+        nudge.stopPlaying()
+        assertTrue(alarms.scheduledAlarms.isEmpty())
+        pass(30)
+        assertNull(shown(Notifications.QUESTION))
+    }
+
+    @Test
     fun `a restart sets the alarm again from what was saved`() {
         nudge.startPlaying()
-        tap("60")
-        val ringAt = nudge.state.value.session!!.ringAt!!
+        val tellAt = nudge.state.value.session!!.tellAt!!
         // What a restart does: the alarms are gone and the app starts from its files.
         alarms.scheduledAlarms.clear()
         val restarted = Nudge(app, { TestSealer() }, { NoPushes }) { now }
         restarted.restore()
-        assertEquals(ringAt.toEpochMilli(), alarms.scheduledAlarms.maxOf { it.triggerAtMs })
-        assertEquals("Laundry", restarted.state.value.session?.chore?.name)
+        assertEquals(tellAt.toEpochMilli(), alarms.scheduledAlarms.single().triggerAtMs)
     }
 
     @Test
-    fun `a restart while it was ringing rings again`() {
-        playUntilRing()
+    fun `a restart brings the notification back, without a sound`() {
+        playUntilTold()
         notifications.cancelAll()
         val restarted = Nudge(app, { TestSealer() }, { NoPushes }) { now + Duration.ofMinutes(1) }
         restarted.restore()
-        assertEquals(Notification.CATEGORY_ALARM, shown(Notifications.QUESTION)?.category)
+        assertEquals("You've been playing for 30 minutes. Start laundry?", shown(Notifications.QUESTION)?.title())
     }
 
     @Test
     fun `an update or a restart reaches the app through its receiver`() {
-        playUntilRing()
+        playUntilTold()
         notifications.cancelAll()
         RestartReceiver().onReceive(app, Intent(Intent.ACTION_BOOT_COMPLETED))
         assertNotNull(shown(Notifications.QUESTION))
@@ -164,7 +173,6 @@ class NudgeTest {
     @Test
     fun `a new time zone keeps the alarm at the same moment`() {
         nudge.startPlaying()
-        tap("120")
         val before = alarms.scheduledAlarms.map { it.triggerAtMs }.toSet()
         RestartReceiver().onReceive(app, Intent(Intent.ACTION_TIMEZONE_CHANGED))
         assertEquals(before, alarms.scheduledAlarms.map { it.triggerAtMs }.toSet())
@@ -174,77 +182,51 @@ class NudgeTest {
     fun `with notifications off nothing crashes, the question waits, and the app says so`() {
         shadowOf(app).denyPermissions(Manifest.permission.POST_NOTIFICATIONS)
         shadowOf(notifications).setNotificationsEnabled(false)
-        playUntilRing()
+        playUntilTold()
         assertNull(shown(Notifications.QUESTION))
-        assertEquals(Kind.TIME_UP, nudge.state.value.question?.kind)
+        assertEquals(Kind.NUDGE, nudge.state.value.question?.kind)
         assertTrue(Problem.NOTIFICATIONS_OFF in Problem.find(app))
     }
 
     @Test
-    fun `without exact alarms it still sets one, and the app says it may be late`() {
+    fun `without exact alarms it still sets one`() {
         ShadowAlarmManager.setCanScheduleExactAlarms(false)
         nudge.startPlaying()
-        tap("60")
-        assertFalse(alarms.scheduledAlarms.isEmpty())
-        assertTrue(Problem.ALARMS_OFF in Problem.find(app))
+        assertEquals((now + Duration.ofMinutes(30)).toEpochMilli(), alarms.scheduledAlarms.single().triggerAtMs)
     }
 
     @Test
     fun `on a phone that shows notifications in full while locked, none of them names a chore`() {
         hideSensitive(app, false)
-        playUntilRing()
-        val ring = shown(Notifications.QUESTION)!!
-        assertEquals("Time for a break", ring.title())
-        assertEquals(listOf("Doing it", "Snooze 15 min", "Not this"), ring.actions.map { it.title })
-        assertFalse(ring.extras.toString().contains("Laundry"))
-        tap("doing")
+        playUntilTold()
         assertEquals("Time for a check-in", shown(Notifications.QUESTION)!!.title())
         assertNull(shown(Notifications.QUESTION)!!.actions)
-        nudge.stopPlaying()
-        assertEquals("When you're ready: Laundry", nudge.state.value.note)
-        assertEquals("Open Nudge for a note", shown(Notifications.NOTE)!!.title())
+        assertFalse(shown(Notifications.QUESTION)!!.extras.toString().contains("laundry", ignoreCase = true))
+        tap("doing")
+        assertEquals("Time for a check-in", shown(Notifications.QUESTION)!!.title())
 
         nudge.saveSettings(nudge.settings.copy(showOnLockScreen = true))
-        assertEquals("what's up already changes too", "When you're ready: Laundry", shown(Notifications.NOTE)!!.title())
-        playUntilRing()
-        assertEquals("Pause for this, then come back: Laundry", shown(Notifications.QUESTION)!!.title())
-    }
-
-    @Test
-    fun `the heads-up names nothing, so it always shows`() {
-        hideSensitive(app, false)
-        nudge.startPlaying()
-        tap("60")
-        pass(50)
-        assertEquals("10 minutes left, find a place to save.", shown(Notifications.NOTE)!!.title())
-    }
-
-    @Test
-    fun `an alarm sound set to none is a problem the app names`() {
-        assertFalse(Problem.ALARM_SOUND_NONE in Problem.find(app))
-        Settings.System.putString(app.contentResolver, Settings.System.ALARM_ALERT, null)
-        assertTrue(Problem.ALARM_SOUND_NONE in Problem.find(app))
+        assertEquals("what's up already changes too", "Doing: Laundry", shown(Notifications.QUESTION)!!.title())
     }
 
     @Test
     fun `a locked screen that hides private notifications shows no chore`() {
-        playUntilRing()
+        playUntilTold()
         val public = shown(Notifications.QUESTION)!!.publicVersion
         assertEquals(Notification.VISIBILITY_PRIVATE, shown(Notifications.QUESTION)!!.visibility)
-        assertEquals("Time for a break", public.extras.getCharSequence(Notification.EXTRA_TITLE).toString())
-        assertFalse(public.extras.toString().contains("Laundry"))
+        assertEquals("Time for a check-in", public.extras.getCharSequence(Notification.EXTRA_TITLE).toString())
+        assertFalse(public.extras.toString().contains("laundry", ignoreCase = true))
     }
 
     @Test
     fun `no other app can change what a button does`() {
-        playUntilRing()
-        val ring = shown(Notifications.QUESTION)!!
-        val intents = ring.actions.map { it.actionIntent } + ring.contentIntent + ring.fullScreenIntent
+        playUntilTold()
+        val told = shown(Notifications.QUESTION)!!
+        val intents = told.actions.map { it.actionIntent } + told.contentIntent
         intents.forEach { pending ->
             assertTrue(pending.isImmutable)
             assertEquals(app.packageName, shadowOf(pending).savedIntent.component?.packageName)
         }
-        assertTrue("Not this lists chores", ring.actions.last().isAuthenticationRequired)
     }
 
     @Test
@@ -257,12 +239,13 @@ class NudgeTest {
     }
 
     @Test
-    fun `Done on something typed asks how long again with a normal notification`() {
-        playUntilRing()
+    fun `Doing it goes on without a sound, and Done is the end of it`() {
+        playUntilTold()
         tap(Opt.DOING)
         assertEquals(Notifications.SILENT_CHANNEL, shown(Notifications.QUESTION)?.channelId)
         tap(Opt.COMPLETED)
-        assertEquals(Notifications.QUESTION_CHANNEL, shown(Notifications.QUESTION)?.channelId)
+        assertNull(shown(Notifications.QUESTION))
+        assertFalse(nudge.openChores().any { it.name == "Laundry" })
     }
 }
 

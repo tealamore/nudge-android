@@ -4,7 +4,6 @@ import com.tealamore.nudge.contract.Answer
 import com.tealamore.nudge.contract.Kind
 import com.tealamore.nudge.contract.Pick
 import com.tealamore.nudge.contract.Session
-import com.tealamore.nudge.contract.SessionState
 import com.tealamore.nudge.contract.Task
 import com.tealamore.nudge.contract.Whereabouts
 import com.tealamore.nudge.data.JsonFile
@@ -13,7 +12,6 @@ import kotlinx.serialization.json.jsonObject
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -136,15 +134,15 @@ class StartingTest {
     }
 
     @Test
-    fun `what it was asking makes way, but not a deadline`() {
+    fun `what it was asking makes way, but not laundry`() {
         fake.ask("nudge")
-        fake.ask("bill", "deadline", "completed", "snooze")
+        fake.ask("washer", "workflow", "dryer", "snooze")
         assistant.sync()
         assistant.start("s1", gym)
-        assertEquals(setOf("bill", "s1"), state.questions.map { it.id }.toSet())
+        assertEquals(setOf("washer", "s1"), state.questions.map { it.id }.toSet())
         assertEquals("the quiet one comes last", "s1", state.questions.last().id)
         assistant.sync()
-        assertEquals(setOf("bill", "s1"), state.questions.map { it.id }.toSet())
+        assertEquals(setOf("washer", "s1"), state.questions.map { it.id }.toSet())
     }
 
     @Test
@@ -173,33 +171,17 @@ class StartingTest {
     }
 
     @Test
-    fun `starting one in a game is the break, also before the assistant knows`() {
-        fake.session = Session("g1", "game", SessionState.PLAYING, ringAt = now + Duration.ofMinutes(20), ringQuestionId = "ring-1", snoozesLeft = 2)
+    fun `starting one while you play says what you're doing, and the game stays`() {
+        fake.session = Session("g1", "game", "playing", startedAt = now)
         assistant.sync()
-        assertNotNull(state.nextRing)
+        assertTrue(state.seesYouPlay)
         fake.dropNext = 1000
         assistant.start("s1", gym)
-        assertEquals("Paused for Gym", doing.single().text)
-        assertNull(state.nextRing)
+        assertEquals("Doing: Gym", doing.single().text)
         assertTrue(assistant.sync())
-        assertNull(state.nextRing)
+        assertFalse("it can't be reached, so the phone's own timer may be used", state.seesYouPlay)
         fake.dropNext = 0
         assistant.sync()
-        assertEquals(SessionState.PAUSED, state.session?.state)
-        assertNull(state.nextRing)
-        assertEquals("s1", doing.single().id)
-    }
-
-    @Test
-    fun `a game's word from before you started doesn't bring its ring back`() {
-        fake.session = Session("g1", "game", SessionState.PLAYING, ringAt = now + Duration.ofMinutes(20), ringQuestionId = "ring-1")
-        assistant.sync()
-        fake.afterList = {
-            fake.afterList = {}
-            assistant.start("s1", gym)   // while its answer is on the way
-        }
-        assistant.sync()
-        assertNull(state.nextRing)
         assertEquals("s1", doing.single().id)
     }
 

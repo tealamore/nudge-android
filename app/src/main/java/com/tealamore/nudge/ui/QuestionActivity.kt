@@ -5,10 +5,6 @@ import android.content.Context
 import android.content.Intent
 import android.os.Bundle
 import android.view.ViewGroup
-import android.view.WindowManager
-import android.widget.CheckBox
-import android.widget.LinearLayout
-import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.addCallback
 import androidx.activity.enableEdgeToEdge
@@ -20,24 +16,17 @@ import com.google.android.material.button.MaterialButton
 import com.tealamore.nudge.NudgeApp
 import com.tealamore.nudge.R
 import com.tealamore.nudge.assistant.AssistantState
-import com.tealamore.nudge.contract.Alert
 import com.tealamore.nudge.contract.Kind
 import com.tealamore.nudge.contract.Opt
 import com.tealamore.nudge.contract.Option
 import com.tealamore.nudge.contract.Question
 import com.tealamore.nudge.contract.Task
 import com.tealamore.nudge.contract.label
-import com.tealamore.nudge.contract.lateSince
 import com.tealamore.nudge.databinding.ActivityQuestionBinding
-import com.tealamore.nudge.databinding.ItemChoreBinding
-import com.tealamore.nudge.phone.Notifications
 import com.tealamore.nudge.phone.Nudge
 import kotlinx.coroutines.launch
 
-/**
- * Shows one question with big buttons at the bottom, whatever kind it is. This is also the ring
- * screen, which opens over the lock screen.
- */
+/** Shows one question with big buttons at the bottom, whatever kind it is. */
 class QuestionActivity : SteadyActivity() {
 
     private lateinit var binding: ActivityQuestionBinding
@@ -66,7 +55,6 @@ class QuestionActivity : SteadyActivity() {
         onBackPressedDispatcher.addCallback(this) {
             if (choosing) shown?.let { choosing = false; draw(it) } else finish()
         }
-        // Before the first frame: this is what lets the ring screen open over the lock screen.
         open(answerToo = savedInstanceState == null)
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
@@ -131,7 +119,6 @@ class QuestionActivity : SteadyActivity() {
         when {
             question == null -> {
                 if (shown == null) toast(getString(R.string.question_over))
-                else if (!fromAssistant) nudge.state.value.note?.takeUnless { keepPrivate() }?.let(::toast)
                 finish()
             }
             question.id == shown?.id && !sending -> Unit
@@ -151,30 +138,24 @@ class QuestionActivity : SteadyActivity() {
     // ---- Drawing ----
 
     private fun drawSending() {
-        showOverLockScreen(false)
         sending = true
         shown = shown ?: Question(id = "", kind = "", text = "")
         binding.text.setText(R.string.sending)
-        binding.why.isVisible = false
-        binding.reasons.isVisible = false
         binding.asana.isVisible = false
         binding.typedLayout.isVisible = false
-        listOf(binding.changes, binding.tasks, binding.buttons).forEach { it.removeAllViews() }
+        listOf(binding.tasks, binding.buttons).forEach { it.removeAllViews() }
     }
 
     private fun draw(question: Question) {
         moved(binding.root)
         sending = false
-        showOverLockScreen(question.alert == Alert.RING && question.kind == Kind.TIME_UP)
         val hide = keepPrivate()
         lockedWhenShown = hide
         binding.text.text = when {
-            hide -> getString(Notifications.publicText(question)) + "\n" + getString(R.string.unlock)
+            hide -> getString(R.string.time_for_a_check_in) + "\n" + getString(R.string.unlock)
             choosing -> getString(R.string.pick_or_type)
             else -> question.text
         }
-        drawReasons(question, hide)
-        drawChanges(question, hide)
         drawTasks(question, hide)
         drawAsanaLink(question, hide)
         drawButtons(question)
@@ -186,87 +167,25 @@ class QuestionActivity : SteadyActivity() {
         binding.asana.setOnClickListener { url?.let { AsanaLink.open(this, it) } }
     }
 
-    private fun drawReasons(question: Question, hide: Boolean) {
-        binding.why.isVisible = question.reasons.isNotEmpty() && !hide
-        binding.reasons.isVisible = false
-        binding.reasons.text = question.reasons.joinToString("\n")
-        binding.why.setOnClickListener { binding.reasons.isVisible = !binding.reasons.isVisible }
-    }
-
-    private fun drawChanges(question: Question, hide: Boolean) {
-        binding.changes.removeAllViews()
-        if (hide) return
-        val canUndo = question.options.any { it.id == Opt.UNDO }
-        question.changes.forEach { change ->
-            val row = ItemChoreBinding.inflate(layoutInflater, binding.changes, true)
-            val text = if (change.kind == "finished") R.string.change_finished else R.string.change_bumped
-            row.name.text = getString(text, change.name)
-            row.remove.isVisible = canUndo
-            row.remove.setText(R.string.undo)
-            row.remove.onTap(binding.root) { answer(question, Opt.UNDO, changeIds = listOf(change.id)) }
-        }
-    }
-
+    /** The chores that could have to come first, to tap one or type another. */
     private fun drawTasks(question: Question, hide: Boolean) {
         binding.tasks.removeAllViews()
-        val pickOne = question.kind == Kind.PICK_CHORE || choosing
-        binding.typedLayout.isVisible = pickOne && question.allowText && !hide
-        if (hide) return
-        if (pickOne) {
-            val option = if (choosing) Opt.OTHER else Opt.TASK
-            question.tasks.forEach { task ->
-                addButton(binding.tasks, label(task), R.layout.button_tonal) {
-                    answer(question, option, taskGid = task.gid, subtask = task.pick?.subtask)
-                }
-            }
-            binding.typed.setOnEditorActionListener { _, _, _ -> answerTyped(question, option); true }
-        } else if (question.kind == Kind.BRIEF) {
-            val today = nudge.assistant.state.value.list?.day
-            question.tasks.forEach { task ->
-                val row = ItemChoreBinding.inflate(layoutInflater, binding.tasks, true)
-                val late = today?.let(task::lateSince)?.let { getString(R.string.late_since, shortDate(it)) }
-                row.name.text = listOfNotNull(label(task), late).joinToString(", ")
-                row.remove.isVisible = false
-            }
-        } else if (question.kind == Kind.MORNING) {
-            question.tasks.forEach { addCheckBox(it, checked = true) }
-            val others = othersToday(question)
-            if (others.isNotEmpty()) {
-                binding.tasks.addView(TextView(this, null, 0, R.style.SectionTitle).apply { setText(R.string.or_pick_others) })
-                others.forEach { addCheckBox(it, checked = false) }
+        val pick = choosing && !hide
+        binding.typedLayout.isVisible = pick && question.allowText
+        if (!pick) return
+        question.tasks.forEach { task ->
+            addButton(binding.tasks, label(task), R.layout.button_tonal) {
+                answer(question, Opt.OTHER, taskGid = task.gid, subtask = task.pick?.subtask)
             }
         }
-    }
-
-    /**
-     * What else is due today, when it asks which tasks to move to tomorrow. The assistant leaves late
-     * ones where they are, and one with no estimate doesn't add to the day's hours.
-     */
-    private fun othersToday(question: Question): List<Task> {
-        if (example() != null || question.options.none { it.id == Opt.MOVE }) return emptyList()
-        val asked = question.tasks.map { it.gid }
-        val list = nudge.assistant.state.value.list ?: return emptyList()
-        // A task is on the list once for each part, and moving it moves them all.
-        return (list.tasks + list.others.filter { it.minutes != null }).distinctBy { it.gid }
-            .filter { it.gid !in asked && it.dueOn == list.day }.map { it.copy(pick = null) }
-    }
-
-    private fun addCheckBox(task: Task, checked: Boolean) {
-        val box = CheckBox(this).apply {
-            text = label(task)
-            tag = task.gid
-            textSize = 18f
-            minHeight = resources.getDimensionPixelSize(R.dimen.row_height)
-            isChecked = checked
-        }
-        binding.tasks.addView(box, LinearLayout.LayoutParams(MATCH, WRAP))
+        binding.typed.setOnEditorActionListener { _, _, _ -> answerTyped(question); true }
     }
 
     private fun drawButtons(question: Question) {
         binding.buttons.removeAllViews()
         if (choosing) {
             addButton(binding.buttons, getString(R.string.use_typed), R.layout.button_big) {
-                answerTyped(question, Opt.OTHER)
+                answerTyped(question)
             }
             addButton(binding.buttons, getString(R.string.back), R.layout.button_tonal) {
                 choosing = false
@@ -274,12 +193,9 @@ class QuestionActivity : SteadyActivity() {
             }
             return
         }
-        // Undo sits beside each change instead.
-        question.options.filter { it.id != Opt.UNDO }.forEachIndexed { index, option ->
+        question.options.forEachIndexed { index, option ->
             val style = if (index == 0) R.layout.button_big else R.layout.button_tonal
-            // Tapping a chore is an answer by itself, so this button is only for a typed one.
-            val label = if (option.id == Opt.TASK) getString(R.string.use_typed) else option.label
-            addButton(binding.buttons, label, style) { tapped(question, option) }
+            addButton(binding.buttons, option.label, style) { tapped(question, option) }
         }
     }
 
@@ -287,18 +203,9 @@ class QuestionActivity : SteadyActivity() {
 
     private fun tapped(question: Question, option: Option) {
         when (option.id) {
-            Opt.TASK -> answerTyped(question, option.id)
             Opt.OTHER -> {
                 choosing = true
                 draw(question)
-            }
-            Opt.MOVE, Opt.BUMP -> {
-                val ticked = (0 until binding.tasks.childCount)
-                    .mapNotNull { binding.tasks.getChildAt(it) as? CheckBox }
-                    .filter { it.isChecked }
-                    .map { it.tag as String }
-                if (ticked.isEmpty()) toast(getString(R.string.pick_tasks_first))
-                else answer(question, option.id, taskGids = ticked)
             }
             // The next screen lists chores, so it waits for the phone to be unlocked.
             Opt.NOT_THIS -> unlocked { answer(question, option.id) }
@@ -306,13 +213,13 @@ class QuestionActivity : SteadyActivity() {
         }
     }
 
-    private fun answerTyped(question: Question, option: String) {
+    private fun answerTyped(question: Question) {
         val text = binding.typed.text.toString().trim()
         if (text.isEmpty()) {
             toast(getString(R.string.type_something_first))
             return
         }
-        answer(question, option, text = text)
+        answer(question, Opt.OTHER, text = text)
     }
 
     private fun answer(
@@ -320,9 +227,7 @@ class QuestionActivity : SteadyActivity() {
         option: String,
         taskGid: String? = null,
         subtask: String? = null,
-        text: String? = null,
-        taskGids: List<String> = emptyList(),
-        changeIds: List<String> = emptyList()
+        text: String? = null
     ) {
         binding.typed.text?.clear()
         if (example() != null) {
@@ -331,7 +236,7 @@ class QuestionActivity : SteadyActivity() {
             finish()
             return
         }
-        nudge.answer(question.id, option, taskGid, subtask, text, taskGids, changeIds)
+        nudge.answer(question.id, option, taskGid, subtask, text)
     }
 
     // ---- Helpers ----
@@ -350,13 +255,6 @@ class QuestionActivity : SteadyActivity() {
         button.text = label
         button.onTap(binding.root, act)
         parent.addView(button)
-    }
-
-    private fun showOverLockScreen(show: Boolean) {
-        setShowWhenLocked(show)
-        setTurnScreenOn(show)
-        if (show) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-        else window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
     }
 
     /** On a locked phone nothing names a chore, unless Settings allows it. */
@@ -378,8 +276,6 @@ class QuestionActivity : SteadyActivity() {
         private const val QUESTION_ID = "question_id"
         private const val OPTION = "option"
         private const val EXAMPLE = "example"
-        private const val MATCH = ViewGroup.LayoutParams.MATCH_PARENT
-        private const val WRAP = ViewGroup.LayoutParams.WRAP_CONTENT
 
         fun intent(context: Context, questionId: String, option: String? = null): Intent =
             Intent(context, QuestionActivity::class.java)

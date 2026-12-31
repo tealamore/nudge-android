@@ -18,7 +18,6 @@ import com.tealamore.nudge.contract.Pick
 import com.tealamore.nudge.contract.Question
 import com.tealamore.nudge.contract.QuestionList
 import com.tealamore.nudge.contract.Session
-import com.tealamore.nudge.contract.SessionState
 import com.tealamore.nudge.contract.StartReply
 import com.tealamore.nudge.contract.Task
 import com.tealamore.nudge.contract.TaskList
@@ -66,7 +65,7 @@ class FakeAssistant : AutoCloseable {
     val controls = mutableListOf<Pair<String, String>>()
     var status = """
         {"rest_until": null, "quiet_hours": {"start": "22:30", "end": "08:30"}, "quiet_now": false,
-         "nudges_today": 2, "nudge_cap": 6, "nudge_engine": "shadow",
+         "nudges_today": 2, "nudge_engine": "shadow",
          "asana": {"on": true, "last_sync": "2026-12-24T01:00:00Z", "failures": 0}, "weather_updated_at": null,
          "updates": "on", "pushes": "on", "at_home": null, "versions": [
             {"part": "assistant", "device": null, "version": 40, "seen_at": null},
@@ -238,6 +237,11 @@ class FakeAssistant : AutoCloseable {
         }
     }
 
+    /** The real clock goes on in some tests, whatever the time of day. */
+    fun noQuietHours() {
+        status = status.replace("22:30", "08:30")
+    }
+
     private fun control(request: RecordedRequest): MockResponse {
         val body = request.body.readUtf8()
         controls += "${request.method} ${request.path}" to body
@@ -307,7 +311,7 @@ class FakeAssistant : AutoCloseable {
         if (task.pick == null) others = others + task else tasks = tasks + task
     }
 
-    /** Whatever else it asks about a chore makes way, and a game is paused for it. */
+    /** Whatever else it asks about a chore makes way. */
     private fun start(request: RecordedRequest): MockResponse {
         val start = ContractJson.decodeFromString(NewStart.serializer(), request.body.readUtf8())
         val again = questions[start.id]
@@ -316,10 +320,9 @@ class FakeAssistant : AutoCloseable {
                 it.gid == start.taskGid && it.pick?.subtask == start.subtask && it.pick?.blockMinutes == start.blockMinutes
             } ?: return error(409, "not_started")
             started[start.id] = start
-            questions.replaceAll { _, q -> if (q.status == "open" && q.kind != "deadline") q.copy(status = "replaced") else q }
-            session = session?.copy(state = SessionState.PAUSED, ringAt = null)
+            questions.replaceAll { _, q -> if (q.status == "open" && q.kind !in HOUSE) q.copy(status = "replaced") else q }
             questions[start.id] = Question(
-                start.id, Kind.IN_PROGRESS, alert = "silent", sessionId = session?.id, text = "Doing: ${task.name}",
+                start.id, Kind.IN_PROGRESS, alert = "silent", text = "Doing: ${task.name}",
                 options = listOf(Option("completed", "Done"), Option("stop", "Stop for now"), Option("running", "It's running")),
                 tasks = listOf(task), createdAt = start.startedAt
             )
@@ -383,9 +386,8 @@ class FakeAssistant : AutoCloseable {
         return json(reply)
     }
 
-    /** The loudest one, then the newest. */
-    private fun due(): Question? = questions.values.reversed().filter { it.status == "open" }
-        .maxByOrNull { listOf("silent", "normal", "ring").indexOf(it.alert) }
+    /** The newest one, and one without a sound last. */
+    private fun due(): Question? = questions.values.reversed().filter { it.status == "open" }.minByOrNull { it.alert == "silent" }
 
     fun json(body: String, code: Int = 200): MockResponse =
         MockResponse().setResponseCode(code).setHeader("Content-Type", "application/json").setBody(body)
@@ -393,4 +395,9 @@ class FakeAssistant : AutoCloseable {
     fun error(status: Int, code: String) = json("""{"error": {"code": "$code", "message": "No"}}""", status)
 
     override fun close() = server.shutdown()
+
+    private companion object {
+        /** Laundry, timers and problems stay up whatever you're doing. */
+        val HOUSE = setOf("workflow", "timer", "notice")
+    }
 }

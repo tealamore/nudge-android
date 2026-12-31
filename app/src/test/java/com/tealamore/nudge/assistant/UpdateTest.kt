@@ -2,10 +2,7 @@ package com.tealamore.nudge.assistant
 
 import com.tealamore.nudge.breaks.BreakSession
 import com.tealamore.nudge.breaks.BreakState
-import com.tealamore.nudge.contract.Alert
 import com.tealamore.nudge.contract.PartVersion
-import com.tealamore.nudge.contract.Question
-import com.tealamore.nudge.contract.Session
 import com.tealamore.nudge.contract.SettingsRequest
 import com.tealamore.nudge.contract.Update
 import org.junit.After
@@ -108,18 +105,13 @@ class UpdateTest {
     }
 
     @Test
-    fun `never while it rings, or within 15 minutes of a ring`() {
-        val ring = Question("q", "time_up", alert = Alert.RING, text = "Pause")
-        fun rings(minutes: Long) = BreakState(session = BreakSession("s", now, ringAt = now + Duration.ofMinutes(minutes)))
-        assertTrue(UpdateRules.isQuiet(BreakState(), AssistantState(), now))
-        assertTrue(UpdateRules.isQuiet(rings(16), AssistantState(), now))
-        assertFalse(UpdateRules.isQuiet(rings(14), AssistantState(), now))
-        assertFalse(UpdateRules.isQuiet(BreakState(question = ring), AssistantState(), now))
-        assertFalse(UpdateRules.isQuiet(BreakState(), AssistantState(questions = listOf(ring)), now))
-        val game = Session("s", "game", "playing", ringAt = now + Duration.ofMinutes(5))
-        assertFalse(UpdateRules.isQuiet(BreakState(), AssistantState(session = game), now))
-        val question = ring.copy(alert = Alert.NORMAL)
-        assertTrue(UpdateRules.isQuiet(BreakState(), AssistantState(questions = listOf(question)), now))
+    fun `not when the phone's own notification is about to come`() {
+        fun playing(minutes: Long) = BreakState(session = BreakSession("s", now, tellAt = now + Duration.ofMinutes(minutes)))
+        assertTrue(UpdateRules.isQuiet(BreakState(), now))
+        assertTrue(UpdateRules.isQuiet(playing(6), now))
+        assertFalse(UpdateRules.isQuiet(playing(5), now))
+        assertFalse(UpdateRules.isQuiet(playing(0), now))
+        assertTrue("one that's long over never holds it up", UpdateRules.isQuiet(playing(-6), now))
     }
 
     @Test
